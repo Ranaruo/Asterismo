@@ -200,6 +200,7 @@ h3{font-family:Cinzel,serif;font-size:14px;letter-spacing:.08em;color:var(--gold
 <div id="trk" class="hide"><div class="box">
   <h3>FAIXAS DO VÍDEO</h3>
   <div class="hint" id="trkName"></div>
+  <div id="trkWarn" class="hide" style="background:rgba(255,120,120,.12);border:1px solid #ff8a8a;border-radius:10px;padding:10px;font-size:13px;line-height:1.45;margin:8px 0"></div>
   <div id="trkAud">
     <div class="row"><label>Áudio do modo <b>Legendado</b> (original)</label><select id="trkOrig"></select></div>
     <div class="row"><label>Áudio do modo <b>Dublado</b></label><select id="trkDub"></select></div>
@@ -568,7 +569,7 @@ function onRtc(m){
   }
 }
 function startHosting(file,aud,resumeAt){
-  if(!file)return;
+  if(!file)return;window.__warnedCodec=0;
   if(!window.RTCPeerConnection){toast('Seu navegador não suporta transmissão.');return}
   if(cur){cur.destroy();cur=null;curUrl=''}
   closeRx();clearSubs();
@@ -621,7 +622,14 @@ function openFile(f){
   if(!window.MKV||!/\.(mkv|webm|mka)$/i.test(f.name)){startHosting(f,pendingAlt?{dub:pendingAlt}:null);return}
   MKV.probe(f).then(function(info){
     var au=info.tracks.filter(function(t){return t.type===2}),sb=info.tracks.filter(function(t){return t.type===17});
-    if(au.length<2&&!sb.length){startHosting(f,pendingAlt?{dub:pendingAlt}:null);return}
+    var vt=info.tracks.filter(function(t){return t.type===1})[0],bad='';
+    if(vt){
+      if(/HEVC/.test(vt.codec))bad='H.265 (HEVC)';
+      else if(/AVC/.test(vt.codec)&&vt.priv&&vt.priv.length>1&&vt.priv[1]>=110)bad='H.264 de 10 bits';
+    }
+    if(au.length<2&&!sb.length&&!bad){startHosting(f,pendingAlt?{dub:pendingAlt}:null);return}
+    var wn=$('trkWarn');wn.classList.toggle('hide',!bad);
+    wn.textContent=bad?('⚠ O vídeo deste arquivo é '+bad+'. O Chrome não consegue mostrar a imagem (só o som), então ela não vai aparecer nem para você nem para a sua amiga. Converta o arquivo para H.264 de 8 bits antes: use o "Converter para Sala.bat" (arraste o arquivo em cima dele).'):'';
     trkInfo=info;trkFile=f;$('trkName').textContent=f.name;
     $('trkMsg').textContent='';$('trkBarWrap').classList.add('hide');$('trkGo').disabled=false;
     // áudio
@@ -691,6 +699,10 @@ var outPrev={};
 setInterval(function(){
   if(!hosting)return;
   if(actx&&actx.state==='suspended')actx.resume().catch(function(){});
+  if(strVideoEl&&!strVideoEl.paused&&strVideoEl.currentTime>2&&strVideoEl.getVideoPlaybackQuality&&!window.__warnedCodec){
+    var q=strVideoEl.getVideoPlaybackQuality();
+    if(q.totalVideoFrames===0){window.__warnedCodec=1;sys('⚠ O seu Chrome não está decodificando o vídeo deste arquivo (provavelmente H.265 ou 10 bits). Só o som funciona. Converta para H.264 de 8 bits com o "Converter para Sala.bat".');toast('Este vídeo não tem imagem no Chrome (H.265 / 10-bit). Converta para H.264 de 8 bits.')}
+  }
   var ids=Object.keys(peersRtc);if(!ids.length)return;
   var vb=0,ab=0,vf=0,n=0,pend=ids.length;
   ids.forEach(function(k){
