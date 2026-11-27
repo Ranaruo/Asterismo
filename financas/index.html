@@ -299,6 +299,15 @@ html,body{overflow-x:hidden;max-width:100%}
         <span class="hint" id="gmailStatus" style="margin:0"></span>
       </div>
     </div>
+    <div class="card" id="manualInvBox" style="margin-bottom:18px">
+      <h2>📎 Sem Gmail? Envie a fatura direto</h2>
+      <div class="hint">Não precisa criar nada no Google nem compartilhar e-mail com ninguém: baixe o PDF da fatura no seu próprio e-mail e escolha o arquivo aqui. O Mapa Estelar lê os dados sozinho e manda pra fila de revisão aí embaixo.</div>
+      <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;align-items:center">
+        <select id="miBank" style="max-width:170px"></select>
+        <label class="filebtn sm" style="margin-top:0">📄 Escolher PDF<input id="miFile" type="file" accept="application/pdf"></label>
+        <span class="hint" id="miStatus" style="margin:0"></span>
+      </div>
+    </div>
     <div class="card hide" id="emailBox" style="margin-bottom:18px">
       <h2>✉ DETECTADO NO SEU E-MAIL</h2>
       <div class="hint">Confira cada item: só entra na sua fatura se você confirmar.</div>
@@ -1107,9 +1116,36 @@ function gmailPushPendingPurchase(bank,desc,val,date){
   S.pendingPurchases.push({id:uid(),bankName:bank,desc:desc,val:val,date:d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate()),note:'Lido automaticamente do e-mail.'});
 }
 
+/* ---------- envio manual de PDF de fatura (sem precisar de Gmail/Google) ---------- */
+if($('miFile'))$('miFile').onchange=function(){
+  var f=this.files&&this.files[0];var input=this;if(!f)return;
+  var st=$('miStatus');st.textContent='Lendo PDF…';
+  var bk=bankById($('miBank').value);
+  var reader=new FileReader();
+  reader.onload=function(){
+    var bytes=new Uint8Array(reader.result);
+    pdfTextFromBytes(bytes).catch(function(){
+      var pw=S.user.cpf6||'';
+      if(pw)return pdfTextFromBytes(bytes,pw);
+      return Promise.reject(new Error('protegido'));
+    }).then(function(text){
+      var inf=extractInvoiceFromText(text);
+      S.pendingInv=S.pendingInv||[];
+      S.pendingInv.push({id:uid(),bankName:bk?bk.name:'Banco',val:inf.val,close:inf.close,due:inf.due,note:'Enviado manualmente por você.'});
+      save();render();st.textContent='';
+      toast(inf.val?'Fatura lida! Confira a fila de revisão.':'PDF lido, mas não achei os valores sozinho — preencha na fila de revisão.');
+    }).catch(function(){
+      st.textContent='';
+      toast(S.user.cpf6?'PDF protegido e não consegui abrir com o CPF salvo no perfil.':'Esse PDF é protegido por senha — salve os 6 primeiros dígitos do CPF no seu perfil e tente de novo.');
+    });
+  };
+  reader.readAsArrayBuffer(f);input.value='';
+};
+
 function renderInvoices(){
   renderEmailQueue();
   gmailUpdateUI(!!(function(){try{return localStorage.getItem('gmailConnected')==='1'}catch(e){return false}})());
+  fillBankSelect('miBank');
   renderInvChips();
   $('iMonthTxt').textContent=label(cur);
   if(invFor!==cur){invFor=cur;setInvDates()}
