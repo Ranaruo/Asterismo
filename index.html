@@ -226,13 +226,22 @@ function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 /* ---------- conexão ---------- */
 var cfg=window.APP_CONFIG||{};
 var configured=!!(window.supabase&&cfg.SUPABASE_URL&&cfg.SUPABASE_ANON_KEY&&String(cfg.SUPABASE_URL).indexOf('COLE')<0);
-var sb=configured?window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY,{realtime:{params:{eventsPerSecond:10}}}):null;
+var sb=configured?window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY,{realtime:{params:{eventsPerSecond:30}}}):null;
 var me={id:rid(10),name:lsGet('sala-nome','')};
 var code='',ch=null;
 var cur=null,curUrl='',want=false,vol=+lsGet('sala-vol',80),muted=lsGet('sala-mudo','0')==='1';
 var hist=[];
 
-function send(m){if(!ch)return;m.from=me.id;m.name=me.name;try{ch.send({type:'broadcast',event:'m',payload:m})}catch(e){}}
+var qHi=[],qLo=[];
+function send(m){
+  if(!ch)return;m.from=me.id;m.name=me.name;
+  (m.t==='sub'?qLo:qHi).push(m);
+}
+setInterval(function(){
+  if(!ch)return;
+  var m=qHi.shift()||qLo.shift();if(!m)return;
+  try{ch.send({type:'broadcast',event:'m',payload:m})}catch(e){}
+},70);
 function peers(){try{return Object.keys(ch.presenceState()).sort()}catch(e){return[me.id]}}
 function isLeader(){var p=peers();return !p.length||p[0]===me.id}
 
@@ -340,6 +349,7 @@ function remote(m){
 
 /* ---------- transmitir arquivo do PC (P2P, WebRTC) ---------- */
 var lastAud={},lang=lsGet('sala-lang','leg'),altAvail=false,hostAlt=false,hostSid='',rxSid='',rxAud=[],lastMain=null,pendingAlt=null;
+var icePend={};
 var hosting=false,pendingWant={},peersRtc={},rxHostId='',strVideoEl=null,gainNode=null,actx=null,strStream=null;
 var ICE=(cfg.ICE_SERVERS&&cfg.ICE_SERVERS.length)?cfg.ICE_SERVERS:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp','turns:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}];
 function hqSdp(sdp){return sdp.replace(/a=fmtp:(\d+) ([^\r\n]*useinbandfec=1[^\r\n]*)/g,function(m,pt,rest){return rest.indexOf('stereo')>=0?m:'a=fmtp:'+pt+' '+rest+';stereo=1;sprop-stereo=1;maxaveragebitrate=256000'})}
@@ -465,17 +475,22 @@ function makeRx(host){
   return o;
 }
 var rxPc=null;
-function closeRx(){if(rxPc){try{rxPc.close()}catch(e){}rxPc=null}rxHostId='';rxAud=[]}
+function closeRx(){if(rxPc){try{rxPc.close()}catch(e){}rxPc=null}rxHostId='';rxAud=[];icePend={}}
 setInterval(function(){
   var b=$('rxst');
   if(!cur||cur.kind!=='rx'){b.classList.add('hide');return}
   var v=cur.v;
   if(v.videoWidth>0&&v.readyState>=2){b.classList.add('hide');return}
-  var age=(Date.now()-cur.born)/1000;
-  b.textContent=age<15?'Conectando ao PC de quem está transmitindo…':'A imagem ainda não chegou. Confira se o PC está com a aba aberta e o vídeo carregado, e se você está no Wi-Fi. Toque aqui para tentar de novo.';
+  var age=(Date.now()-cur.born)/1000,now=Date.now();
+  // pede de novo se o PC não respondeu ou a conexão caiu
+  var st=rxPc?rxPc.iceConnectionState:'sem resposta do PC';
+  var bad=!rxPc||st==='failed'||st==='disconnected'||st==='closed';
+  if(rxHostId&&bad&&now-(cur.lastWant||cur.born)>5000){cur.lastWant=now;sendRtc(rxHostId,'want',1)}
+  if(st==='failed'&&age>12)b.textContent='Não consegui abrir a conexão direta com o PC (a rede do celular pode estar bloqueando). Tente o Wi-Fi. Toque aqui para tentar de novo.';
+  else b.textContent=age<20?'Conectando ao PC de quem está transmitindo… ('+st+')':'A imagem ainda não chegou ('+st+'). Confira se o PC está com a aba aberta e o vídeo carregado. Toque aqui para tentar de novo.';
   b.classList.remove('hide');
 },700);
-$('rxst').onclick=function(){if(cur&&cur.kind==='rx'&&rxHostId){cur.born=Date.now();sendRtc(rxHostId,'want',1)}};
+$('rxst').onclick=function(){if(cur&&cur.kind==='rx'&&rxHostId){cur.born=Date.now();cur.lastWant=Date.now();sendRtc(rxHostId,'want',1)}};
 function sendRtc(to,k,data){send({t:'rtc',to:to,k:k,d:data})}
 function hostConnect(viewerId){
   if(!hosting||!strStream)return;
@@ -504,6 +519,7 @@ function applyQuality(pc){
     }catch(e){}
   });
 }
+function flushIce(id,pc){var l=icePend[id]||[];delete icePend[id];l.forEach(function(c){pc.addIceCandidate(c).catch(function(){})})}
 function onRtc(m){
   if(m.to!==me.id)return;
   if(m.k==='want'){hostConnect(m.from)}
@@ -525,10 +541,14 @@ function onRtc(m){
     pc.onicecandidate=function(e){if(e.candidate)sendRtc(m.from,'ice',e.candidate.toJSON())};
     pc.onconnectionstatechange=function(){if(pc.connectionState==='connected')setConn(true,'conectado · recebendo vídeo');if(pc.connectionState==='failed')toast('Não consegui conectar direto ao PC dele. Tente Wi-Fi em vez de 4G.')};
     var od=m.d;od.sdp=hqSdp(od.sdp);
-    pc.setRemoteDescription(od).then(function(){return pc.createAnswer()}).then(function(a){a.sdp=hqSdp(a.sdp);return pc.setLocalDescription(a)}).then(function(){sendRtc(m.from,'answer',{type:pc.localDescription.type,sdp:pc.localDescription.sdp})});
+    pc.setRemoteDescription(od).then(function(){pc._rd=1;flushIce(m.from,pc);return pc.createAnswer()}).then(function(a){a.sdp=hqSdp(a.sdp);return pc.setLocalDescription(a)}).then(function(){sendRtc(m.from,'answer',{type:pc.localDescription.type,sdp:pc.localDescription.sdp})});
   }
-  else if(m.k==='answer'){var p1=peersRtc[m.from];if(p1)p1.setRemoteDescription(m.d).catch(function(){})}
-  else if(m.k==='ice'){var p2=(hosting?peersRtc[m.from]:rxPc);if(p2)p2.addIceCandidate(m.d).catch(function(){})}
+  else if(m.k==='answer'){var p1=peersRtc[m.from];if(p1)p1.setRemoteDescription(m.d).then(function(){p1._rd=1;flushIce(m.from,p1)}).catch(function(){})}
+  else if(m.k==='ice'){
+    var p2=hosting?peersRtc[m.from]:rxPc;
+    if(p2&&p2._rd)p2.addIceCandidate(m.d).catch(function(){});
+    else(icePend[m.from]=icePend[m.from]||[]).push(m.d);
+  }
 }
 function startHosting(file,aud,resumeAt){
   if(!file)return;
@@ -704,7 +724,7 @@ function shareSub(x,to){
   if(total>2000000){toast('Legenda gigante demais para compartilhar; só você vai vê-la.');return false}
   chunks.forEach(function(ch2,i){
     var m={t:'sub',id:x.id,label:x.label,i:i,n:chunks.length,cues:ch2};if(to)m.to=to;
-    setTimeout(function(){send(m)},i*150);
+    send(m);
   });
   return true;
 }
