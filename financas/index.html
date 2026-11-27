@@ -427,6 +427,8 @@ html,body{overflow-x:hidden;max-width:100%}
     <div style="margin-top:14px"><label for="pName">Seu nome</label><input id="pName" maxlength="30" placeholder="Como quer ser chamado(a)"></div>
     <div style="margin-top:10px"><label for="pCpf">6 primeiros dígitos do CPF (opcional)</label><input id="pCpf" maxlength="6" inputmode="numeric" placeholder="Ex.: 123456"></div>
     <div class="hint">Só isso, nunca o CPF inteiro. Alguns bancos protegem o PDF da fatura com esses 6 números — guardando aqui, o Claude consegue abrir o PDF quando você pedir para checar o e-mail.</div>
+    <div style="margin-top:10px"><label for="pGid">Client ID do Google (opcional)</label><input id="pGid" placeholder="algo.apps.googleusercontent.com"></div>
+    <div class="hint">Pra ler seu Gmail automaticamente na aba Faturas. Cada pessoa cria o próprio, de graça, em console.cloud.google.com — assim ninguém precisa compartilhar e-mail com o dono do site. Em branco, usa o padrão do site (se houver).</div>
     <div class="sep"></div>
     <div class="hint" id="pMail"></div>
     <div class="mini"><button class="ghost sm" id="pReset" type="button">Trocar senha (enviar e-mail)</button></div>
@@ -449,6 +451,16 @@ html,body{overflow-x:hidden;max-width:100%}
       <button id="pwConfirmGo" style="flex:1">Confirmar exclusão</button>
       <button id="pwConfirmCancel" class="ghost">Cancelar</button>
     </div>
+  </div>
+</div>
+
+<!-- MENSAGEM ESTELAR DA CHECAGEM DE E-MAIL -->
+<div class="ov hide" id="gmailStarMsg">
+  <div class="box" style="text-align:center">
+    <div style="font-size:42px;line-height:1;margin-bottom:10px" id="gmailStarIcon">✨</div>
+    <h3 id="gmailStarTitle">Céu limpo por aqui</h3>
+    <div class="hint" id="gmailStarText" style="font-size:14px;line-height:1.5"></div>
+    <button id="gmailStarClose" style="margin-top:16px;width:100%">Entendi</button>
   </div>
 </div>
 
@@ -489,7 +501,7 @@ var cfg=window.APP_CONFIG||{};
 var configured=!!(window.supabase&&cfg.SUPABASE_URL&&cfg.SUPABASE_ANON_KEY&&String(cfg.SUPABASE_URL).indexOf('COLE')<0&&String(cfg.SUPABASE_ANON_KEY).indexOf('COLE')<0);
 var sb=configured?window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
 var userId='',userMail='',KEY='',recovering=false;
-function blank(){return {income:{},expenses:[],fixed:[],goals:[],sel:'',banks:[],invoices:[],subs:[],invDays:{close:10,due:17},user:{name:'',photo:'',cpf6:''},updated:0,pendingInv:[],pendingPaid:[],pendingPurchases:[],gmailLastCheck:0,gmailSeen:[]}}
+function blank(){return {income:{},expenses:[],fixed:[],goals:[],sel:'',banks:[],invoices:[],subs:[],invDays:{close:10,due:17},user:{name:'',photo:'',cpf6:'',googleClientId:''},updated:0,pendingInv:[],pendingPaid:[],pendingPurchases:[],gmailLastCheck:0,gmailSeen:[]}}
 function normalize(d){
   var b=blank();d=d||{};
   Object.keys(b).forEach(function(k){if(d[k]===undefined||d[k]===null)d[k]=b[k]});
@@ -870,20 +882,22 @@ function renderEmailQueue(){
 
 /* ========================================================================
    LEITURA AUTOMÁTICA DE E-MAIL (Gmail), direto do navegador
-   Opcional: só liga se GOOGLE_CLIENT_ID estiver preenchido no config.js.
+   Cada conta pode usar o próprio Client ID do Google (campo no perfil) —
+   assim ninguém precisa compartilhar e-mail com o dono do site. Se a
+   pessoa não tiver o próprio, cai no padrão do config.js (se houver).
    Lê fatura fechada / pagamento confirmado / compra aprovada e joga na
    mesma fila de revisão acima — nada entra na conta sem você confirmar.
    ======================================================================== */
-var GOOGLE_CLIENT_ID=cfg.GOOGLE_CLIENT_ID||'';
-var gmailTokenClient=null,gmailToken='',gmailTokenExp=0,gmailPendingInteractive=false;
+var gmailTokenClient=null,gmailToken='',gmailTokenExp=0,gmailPendingInteractive=false,gmailInitedWith='';
 var GMAIL_CHECK_MS=2*24*60*60*1000; /* a cada 2 dias */
 
-function gmailReady(){return !!(GOOGLE_CLIENT_ID&&window.google&&google.accounts&&google.accounts.oauth2)}
+function gmailClientId(){return (S.user&&S.user.googleClientId&&S.user.googleClientId.trim())||cfg.GOOGLE_CLIENT_ID||''}
+function gmailReady(){return !!(gmailClientId()&&window.google&&google.accounts&&google.accounts.oauth2)}
 function gmailHasValidToken(){return gmailToken&&Date.now()<gmailTokenExp-5000}
 function gmailUpdateUI(connected){
   var cb=$('gmailConnectBtn'),xb=$('gmailCheckBtn'),st=$('gmailStatus');
   if(!cb)return;
-  if(!GOOGLE_CLIENT_ID){cb.classList.add('hide');xb.classList.add('hide');st.textContent='';return}
+  if(!gmailClientId()){cb.classList.add('hide');xb.classList.add('hide');st.textContent='Pra ativar, salve um Client ID do Google no seu perfil.';return}
   if(connected){
     cb.classList.add('hide');xb.classList.remove('hide');
     var d=S.gmailLastCheck?new Date(S.gmailLastCheck):null;
@@ -893,9 +907,12 @@ function gmailUpdateUI(connected){
   }
 }
 function gmailInitClient(){
-  if(!gmailReady()||gmailTokenClient)return;
+  if(!gmailReady())return;
+  var id=gmailClientId();
+  if(gmailTokenClient&&gmailInitedWith===id)return;
+  gmailInitedWith=id;gmailToken='';gmailTokenExp=0;
   gmailTokenClient=google.accounts.oauth2.initTokenClient({
-    client_id:GOOGLE_CLIENT_ID,
+    client_id:id,
     scope:'https://www.googleapis.com/auth/gmail.readonly',
     callback:function(resp){
       var ok=resp&&resp.access_token;
@@ -918,7 +935,7 @@ function gmailRequestToken(interactive){
   gmailTokenClient.requestAccessToken({prompt:interactive?'consent':''});
 }
 if($('gmailConnectBtn'))$('gmailConnectBtn').onclick=function(){
-  if(!GOOGLE_CLIENT_ID){toast('Falta configurar o Google Client ID no config.js.');return}
+  if(!gmailClientId()){toast('Salve um Client ID do Google no seu perfil primeiro.');return}
   gmailRequestToken(true);
 };
 if($('gmailCheckBtn'))$('gmailCheckBtn').onclick=function(){
@@ -926,7 +943,7 @@ if($('gmailCheckBtn'))$('gmailCheckBtn').onclick=function(){
 };
 /* tenta sozinho, sem popup, a cada 2 dias (só funciona se a sessão Google do navegador ainda estiver válida) */
 function gmailMaybeAutoCheck(){
-  if(!GOOGLE_CLIENT_ID)return;
+  if(!gmailClientId())return;
   var was=false;try{was=localStorage.getItem('gmailConnected')==='1'}catch(e){}
   if(!was)return;
   gmailUpdateUI(true);
@@ -1012,15 +1029,34 @@ function gmailRunCheck(){
   var q='(fatura OR "pagamento realizado" OR "pagamento confirmado" OR "compra aprovada" OR "compra realizada") newer_than:60d';
   gmailApi('messages',{q:q,maxResults:25}).then(function(r){
     var msgs=(r.messages||[]).filter(function(m){return (S.gmailSeen||[]).indexOf(m.id)<0});
-    if(!msgs.length){S.gmailLastCheck=Date.now();save();gmailUpdateUI(true);toast('Gmail checado — nada novo.');return}
+    if(!msgs.length){S.gmailLastCheck=Date.now();save();gmailUpdateUI(true);gmailShowStarMessage();return}
     var chain=Promise.resolve();
     msgs.forEach(function(mm){chain=chain.then(function(){return gmailProcessMessage(mm.id)})});
     return chain.then(function(){
       S.gmailLastCheck=Date.now();save();render();gmailUpdateUI(true);
-      toast('Gmail checado — '+msgs.length+' e-mail(s) revisado(s). Confira a fila de revisão.');
+      gmailShowStarMessage();
     });
   }).catch(function(){toast('Não consegui checar o Gmail agora.')});
 }
+function gmailShowStarMessage(){
+  var icon=$('gmailStarIcon'),title=$('gmailStarTitle'),txt=$('gmailStarText'),box=$('gmailStarMsg');
+  if(!icon||!box)return;
+  var n=(S.pendingInv||[]).length;
+  if(n>0){
+    icon.textContent='🌠';
+    title.textContent=n===1?'Uma fatura caiu do céu':'Faturas caíram do céu';
+    txt.textContent=(n===1
+      ?'Encontrei 1 fatura no seu e-mail que ainda não está lançada no Mapa Estelar.'
+      :'Encontrei '+n+' faturas no seu e-mail que ainda não estão lançadas no Mapa Estelar.')
+      +' Dá uma olhadinha na fila de revisão, logo ali em cima, pra trazê-la'+(n===1?'':'s')+' pro seu mapa.';
+  }else{
+    icon.textContent='✨';
+    title.textContent='Céu limpo por aqui';
+    txt.textContent='Suas faturas estão em dia — não encontrei nenhuma pendente de lançamento no seu e-mail.';
+  }
+  box.classList.remove('hide');
+}
+if($('gmailStarClose'))$('gmailStarClose').onclick=function(){$('gmailStarMsg').classList.add('hide')};
 function gmailProcessMessage(id){
   return gmailApi('messages/'+id,{format:'full'}).then(function(msg){
     S.gmailSeen=S.gmailSeen||[];S.gmailSeen.push(id);
@@ -1268,7 +1304,7 @@ $('depBtn').onclick=function(){
 var tmpPhoto=null;
 function openProfile(){
   tmpPhoto=S.user.photo||'';
-  $('pName').value=S.user.name||'';$('pCpf').value=S.user.cpf6||'';$('pErr').textContent='';
+  $('pName').value=S.user.name||'';$('pCpf').value=S.user.cpf6||'';$('pGid').value=S.user.googleClientId||'';$('pErr').textContent='';
   $('pMail').textContent=userMail?('Conta: '+userMail):'';
   setAv($('pAv'),{name:$('pName').value,photo:tmpPhoto});
   $('profile').classList.remove('hide');
@@ -1282,7 +1318,7 @@ $('pImg').onchange=function(){
 };
 $('pImgDel').onclick=function(){tmpPhoto='';setAv($('pAv'),{name:$('pName').value,photo:''})};
 $('pCpf').addEventListener('input',function(){this.value=this.value.replace(/\D/g,'').slice(0,6)});
-$('pSave').onclick=function(){S.user.name=$('pName').value.trim();S.user.photo=tmpPhoto;S.user.cpf6=$('pCpf').value.replace(/\D/g,'').slice(0,6);save();render();$('profile').classList.add('hide')};
+$('pSave').onclick=function(){S.user.name=$('pName').value.trim();S.user.photo=tmpPhoto;S.user.cpf6=$('pCpf').value.replace(/\D/g,'').slice(0,6);S.user.googleClientId=$('pGid').value.trim();save();render();$('profile').classList.add('hide')};
 $('pReset').onclick=function(){
   if(!sb||!userMail)return;
   sb.auth.resetPasswordForEmail(userMail,{redirectTo:location.origin+location.pathname}).then(function(r){
