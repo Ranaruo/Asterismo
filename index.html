@@ -157,7 +157,7 @@ h3{font-family:Cinzel,serif;font-size:14px;letter-spacing:.08em;color:var(--gold
               <button class="ghost" id="bMute" title="Mudo (só para você)">🔊</button>
               <input type="range" id="vol" min="0" max="100" value="80" aria-label="Volume (só para você)">
             </div>
-            <button class="ghost" id="bFit" title="Preencher a tela (corta as bordas) / ajustar">⤢</button>
+            <button class="ghost hide" id="bNext" title="Próximo episódio">⏭ Próximo</button><button class="ghost" id="bFit" title="Preencher a tela (corta as bordas) / ajustar">⤢</button>
             <button class="ghost" id="bFull" title="Tela cheia (F)">⛶</button>
           </div>
         </div>
@@ -177,6 +177,8 @@ h3{font-family:Cinzel,serif;font-size:14px;letter-spacing:.08em;color:var(--gold
         <div class="filebar">
           <button class="ghost" id="fileBtn">📁 Transmitir vídeo do meu PC</button>
           <input type="file" id="fileIn" accept="video/*,.mkv" class="hide">
+          <button class="ghost" id="dirBtn" title="Escolha a pasta com os episódios: eles tocam em ordem, sozinhos">📂 Pasta de episódios</button>
+          <input type="file" id="dirIn" webkitdirectory multiple class="hide">
           <button class="ghost" id="altBtn" title="Escolha o arquivo com o áudio dublado (antes ou depois do vídeo)">🎙 Áudio dublado</button>
           <input type="file" id="altIn" accept="video/*,audio/*,.mkv,.mka" class="hide">
           <select id="qual" title="Qualidade da transmissão"><option value="3000000">Boa (3 Mbps)</option><option value="6000000" selected>Alta (6 Mbps)</option><option value="10000000">Máxima (10 Mbps)</option></select>
@@ -191,6 +193,7 @@ h3{font-family:Cinzel,serif;font-size:14px;letter-spacing:.08em;color:var(--gold
           <div id="chat"></div>
           <form class="chatin" id="chatForm"><input id="chatIn" type="text" maxlength="300" placeholder="Escreva algo…" autocomplete="off"><button type="submit" class="sm">Enviar</button></form>
         </div>
+        <div class="card hide" id="plBox"><h3>EPISÓDIOS</h3><ul id="plList" style="list-style:none;padding:0;margin:0;max-height:260px;overflow:auto"></ul></div>
         <div class="card" id="histBox"><h3>VÍDEOS DA SESSÃO</h3><ul id="hist"></ul></div>
       </div>
     </div>
@@ -329,7 +332,7 @@ function renderHist(){
   if(!hist.length){ul.appendChild(el('li',null,'Nenhum ainda.'));return}
   hist.forEach(function(u){var li=el('li',null,u);li.title=u;li.onclick=function(){if(loadVideo(u,false))$('url').value=''};ul.appendChild(li)});
 }
-function ended(){want=false;ui()}
+function ended(){want=false;ui();if(hosting&&pl&&pl.i<pl.files.length-1)setTimeout(function(){plNext=1;plPlay(pl.i+1)},1200)}
 function applyVol(){if(cur)cur.setVol(vol,muted)}
 
 /* ações locais: sempre vão para o outro lado */
@@ -579,6 +582,7 @@ function startHosting(file,aud,resumeAt){
   curUrl='local:'+me.id;want=false;applyVol();
   send({t:'stream',fname:file.name,sid:hostSid,alt:hostAlt});
   sys('Você está transmitindo: '+file.name+(hostAlt?' (com áudio dublado)':''));strInfo('Aguardando a outra pessoa…');ui();
+  if(plNext){plNext=0;setTimeout(function(){$('bPlay').click()},700)}
 }
 function setAlt(v){altAvail=!!v;updLang()}
 function updLang(){
@@ -613,12 +617,46 @@ $('altIn').addEventListener('change',function(){
 $('fileBtn').onclick=function(){$('fileIn').click()};
 $('fileIn').addEventListener('change',function(){var f=this.files&&this.files[0];this.value='';if(f)openFile(f)});
 
+/* ---------- pasta de episódios ---------- */
+var pl=null,plNext=0;
+function natCmp(a,b){return a.localeCompare(b,undefined,{numeric:true,sensitivity:'base'})}
+$('dirBtn').onclick=function(){$('dirIn').click()};
+$('dirIn').addEventListener('change',function(){
+  var all=[].slice.call(this.files||[]);this.value='';
+  var vids=all.filter(function(f){return /\.(mkv|mp4|m4v|webm|mov|avi)$/i.test(f.name)});
+  var conv=vids.filter(function(f){return /(^|\/)_sala\//.test(f.webkitRelativePath||'')});
+  if(conv.length)vids=conv;
+  if(!vids.length){toast('Não achei vídeos nessa pasta.');return}
+  vids.sort(function(a,b){return natCmp(a.webkitRelativePath||a.name,b.webkitRelativePath||b.name)});
+  var root=((vids[0].webkitRelativePath||'').split('/')[0])||'pasta',saved=+(lsGet('sala-pl-'+root)||0);
+  pl={files:vids,i:0,root:root};
+  var li=$('plList');li.textContent='';
+  vids.forEach(function(f,k){
+    var it=el('li',null,(k+1)+'. '+f.name.replace(/\.[^.]+$/,''));
+    it.style.cssText='padding:6px 8px;border-radius:8px;cursor:pointer;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap';
+    it.onclick=function(){plPlay(k)};li.appendChild(it);
+  });
+  $('plBox').classList.remove('hide');$('bNext').classList.remove('hide');
+  if(!conv.length&&vids.some(function(f){return /\.(mkv)$/i.test(f.name)}))toast('Dica: se o vídeo ficar sem imagem, rode o "Converter pasta para Sala.bat" nessa pasta e escolha-a de novo.');
+  plPlay(saved>0&&saved<vids.length?saved:0);
+});
+function plPlay(k){
+  if(!pl||k<0||k>=pl.files.length)return;
+  pl.i=k;lsSet('sala-pl-'+pl.root,k);
+  [].slice.call($('plList').children).forEach(function(x,j){x.style.background=j===k?'rgba(140,160,255,.25)':'';x.style.fontWeight=j===k?'700':''});
+  toast('Episódio '+(k+1)+' de '+pl.files.length);
+  openFile(pl.files[k],true);
+}
+$('bNext').onclick=function(){if(pl)plPlay(pl.i+1);else toast('Escolha uma pasta primeiro.')};
+
 /* ---------- ler faixas do próprio arquivo (MKV) ---------- */
 var LANGS={por:'Português',pt:'Português',eng:'Inglês',en:'Inglês',jpn:'Japonês',ja:'Japonês',spa:'Espanhol',es:'Espanhol',fre:'Francês',fra:'Francês',ger:'Alemão',deu:'Alemão',ita:'Italiano',kor:'Coreano',chi:'Chinês',zho:'Chinês',rus:'Russo',und:'Idioma não informado'};
 function trkLabel(t){return (LANGS[t.lang]||t.lang||'?')+(t.name?' – '+t.name:'')+' ('+t.codec.replace(/^[AS]_/,'')+(t.ch?', '+t.ch+'ch':'')+')'}
 var trkCancel=false,trkInfo=null,trkFile=null;
 function trkClose(){$('trk').classList.add('hide');trkCancel=false}
-function openFile(f){
+var plAuto=false;
+function openFile(f,auto){
+  plAuto=!!auto;
   if(!window.MKV||!/\.(mkv|webm|mka)$/i.test(f.name)){startHosting(f,pendingAlt?{dub:pendingAlt}:null);return}
   MKV.probe(f).then(function(info){
     var au=info.tracks.filter(function(t){return t.type===2}),sb=info.tracks.filter(function(t){return t.type===17});
@@ -650,7 +688,10 @@ function openFile(f){
       var c=document.createElement('input');c.type='checkbox';c.value=t.num;c.checked=ok&&i<6;c.disabled=!ok;
       lb.appendChild(c);lb.appendChild(document.createTextNode(trkLabel(t)+(ok?'':' — imagem (não dá para ler)')));box.appendChild(lb);
     });
-    $('trk').classList.remove('hide');
+    if(auto&&!bad){
+      $('trkGo').onclick();
+      if(!$('trkGo').disabled)$('trk').classList.remove('hide');
+    }else $('trk').classList.remove('hide');
   }).catch(function(){startHosting(f,pendingAlt?{dub:pendingAlt}:null)});
 }
 $('trkCancel').onclick=function(){if($('trkGo').disabled)trkCancel=true;else trkClose()};
@@ -666,7 +707,7 @@ $('trkGo').onclick=function(){
   subNums.forEach(function(n){want.add(n)});
   if(!want.size){trkClose();startHosting(f,pendingAlt?{dub:pendingAlt}:null);return}
   $('trkGo').disabled=true;trkCancel=false;$('trkBarWrap').classList.remove('hide');$('trkMsg').textContent='Lendo o vídeo… (fica tudo no seu computador)';
-  MKV.extract(f,info,want,function(p){$('trkBar').style.width=Math.round(p*100)+'%'},function(){return trkCancel}).then(function(frames){
+  MKV.extract(f,info,want,function(p){$('trkBar').style.width=Math.round(p*100)+'%';if(plAuto)strInfo('Preparando o episódio… '+Math.round(p*100)+'%')},function(){return trkCancel}).then(function(frames){
     var aud=null;
     try{
       if(useAud){
