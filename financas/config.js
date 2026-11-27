@@ -10,5 +10,5 @@ window.APP_CONFIG = {
   // ative a "Gmail API", configure a tela de consentimento OAuth (modo "Testes"),
   // crie uma credencial "ID do cliente OAuth" do tipo "Aplicativo da Web",
   // e coloque este domínio (o link do seu GitHub Pages) em "Origens JavaScript autorizadas".
-  GOOGLE_CLIENT_ID: ''
+  GOOGLE_CLIENT_ID: '755612348410-soif9rbhd4ep4ciuundldc0vbfcgcgri.apps.googleusercontent.com'
 };
