@@ -117,6 +117,39 @@ footer{text-align:center;color:var(--muted);font-size:12px;margin-top:26px}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1d1948;border:1px solid var(--panel-b);padding:10px 16px;border-radius:10px;z-index:60;font-size:14px}
 .sep{height:1px;background:rgba(255,255,255,.08);margin:16px 0}
 .off{opacity:.45}
+
+/* ---- celular: nada pode sair da tela ---- */
+html,body{overflow-x:hidden;max-width:100%}
+.card div[style*="display:flex"]{flex-wrap:wrap}
+@media(max-width:600px){
+  .wrap{padding:14px 12px 50px}
+  .card{padding:14px}
+  .tabs{flex-wrap:nowrap;overflow-x:auto;justify-content:flex-start;scrollbar-width:none;margin:12px -12px 4px;padding:2px 12px 6px;-webkit-overflow-scrolling:touch}
+  .tabs::-webkit-scrollbar{display:none}
+  .tabs button{flex:none;padding:9px 16px}
+  .monthbar{gap:8px}
+  #monthLabel{min-width:0;flex:1;font-size:17px}
+  .mini{flex-wrap:wrap}.mini button{flex:1 1 auto}
+  .gc .acts button,.chips .chip{max-width:100%}
+  button{padding:10px 12px}
+  .banks{grid-template-columns:1fr}
+  li.item{gap:8px}
+  .ov .box{max-width:100%}
+}
+/* ---- mascotes nos cantinhos ---- */
+.pal{position:fixed;z-index:40;width:64px;height:64px;pointer-events:none;opacity:0;transition:transform .45s cubic-bezier(.2,1.4,.4,1),opacity .25s;bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+.pal.l{left:8px;transform:translate(-90px,40px) rotate(-18deg)}
+.pal.r{right:8px;transform:translate(90px,40px) rotate(18deg)}
+.pal.in{opacity:1;transform:translate(0,0) rotate(0)}
+.pal img,.pal svg{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 4px 10px rgba(0,0,0,.5))}
+.pal.in.wob{animation:wob .6s ease .45s}
+@keyframes wob{0%,100%{rotate:0deg}30%{rotate:-8deg}60%{rotate:7deg}}
+@media(min-width:900px){.pal{width:76px;height:76px}}
+@media(prefers-reduced-motion:reduce){.pal{transition:opacity .2s}.pal.in.wob{animation:none}}
+#mascOv .grid8{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}
+#mascOv .grid8 div{position:relative;aspect-ratio:1;background:rgba(255,255,255,.05);border-radius:10px;display:flex;align-items:center;justify-content:center}
+#mascOv .grid8 img{width:80%;height:80%;object-fit:contain}
+#mascOv .grid8 button{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;padding:0;font-size:13px}
 </style>
 </head>
 <body>
@@ -984,6 +1017,72 @@ if(!reduce)requestAnimationFrame(loop);
 
 $('app').classList.add('hide');
 startAuth();
+})();
+
+/* ---------- mascotes nos cantinhos ---------- */
+(function(){
+  var KEYM='mascotes-v1',OFFK='mascotes-off';
+  function ld(){try{return JSON.parse(localStorage.getItem(KEYM)||'[]')}catch(e){return[]}}
+  function sv(a){try{localStorage.setItem(KEYM,JSON.stringify(a))}catch(e){toast&&toast('Sem espaço para mais imagens.')}}
+  function off(){try{return localStorage.getItem(OFFK)==='1'}catch(e){return false}}
+  var mouths=['<path d="M24 38q8 8 16 0" fill="#7a3b00"/>','<ellipse cx="32" cy="40" rx="5" ry="6" fill="#7a3b00"/>','<path d="M25 40q7 -5 14 0" stroke="#7a3b00" stroke-width="2.5" fill="none" stroke-linecap="round"/>','<path d="M25 39h14" stroke="#7a3b00" stroke-width="2.5" stroke-linecap="round"/>'];
+  var eyes=['<circle cx="25" cy="30" r="3" fill="#3a2200"/><circle cx="39" cy="30" r="3" fill="#3a2200"/>','<circle cx="25" cy="29" r="4" fill="#3a2200"/><circle cx="39" cy="29" r="4" fill="#3a2200"/><circle cx="26" cy="28" r="1.3" fill="#fff"/><circle cx="40" cy="28" r="1.3" fill="#fff"/>','<path d="M21 31q4 -5 8 0M35 31q4 -5 8 0" stroke="#3a2200" stroke-width="2.5" fill="none" stroke-linecap="round"/>','<circle cx="25" cy="30" r="3" fill="#3a2200"/><path d="M35 30h8" stroke="#3a2200" stroke-width="2.5" stroke-linecap="round"/>'];
+  function star(i){
+    return '<svg viewBox="0 0 64 64"><defs><radialGradient id="sg'+i+'" cx="40%" cy="35%"><stop offset="0" stop-color="#fff6d6"/><stop offset="1" stop-color="#f4c95d"/></radialGradient></defs><path d="M32 3l7.5 17.5L58 22.5 44 35.5l4 18.5L32 44.5 16 54l4-18.5L6 22.5l18.5-2z" fill="url(#sg'+i+')" stroke="#e0a93a" stroke-width="2" stroke-linejoin="round"/>'+eyes[i%4]+mouths[i%4]+'<circle cx="20" cy="36" r="3" fill="#ff9ec4" opacity=".6"/><circle cx="44" cy="36" r="3" fill="#ff9ec4" opacity=".6"/></svg>';
+  }
+  var last=-1,side='r',busy=0;
+  function pop(dir){
+    if(off()||busy)return;
+    var custom=ld(),n=custom.length||4,k;
+    do{k=Math.floor(Math.random()*n)}while(n>1&&k===last);last=k;
+    var d=document.createElement('div');d.className='pal '+(dir||(side=side==='r'?'l':'r'));
+    if(custom.length){var im=new Image();im.src=custom[k];d.appendChild(im)}else d.innerHTML=star(k);
+    document.body.appendChild(d);busy=1;
+    requestAnimationFrame(function(){requestAnimationFrame(function(){d.classList.add('in','wob')})});
+    setTimeout(function(){d.classList.remove('in','wob')},1900);
+    setTimeout(function(){d.remove();busy=0},2500);
+  }
+  var tabs=[].slice.call(document.querySelectorAll('.tabs button')),curI=0;
+  tabs.forEach(function(b,i){b.addEventListener('click',function(){if(i===curI)return;var dir=i>curI?'r':'l';curI=i;pop(dir)})});
+  var pv=document.getElementById('prev'),nx=document.getElementById('next');
+  if(pv)pv.addEventListener('click',function(){pop('l')});
+  if(nx)nx.addEventListener('click',function(){pop('r')});
+  /* painel para escolher as imagens (ficam só neste aparelho) */
+  var top=document.querySelector('.top'),out=document.getElementById('outBtn');
+  var mb=document.createElement('button');mb.className='ghost sm';mb.textContent='✦ Mascotes';mb.title='Personagens que aparecem nos cantinhos';
+  var wrapR=document.createElement('div');wrapR.style.cssText='display:flex;gap:8px';
+  if(top&&out){top.replaceChild(wrapR,out);wrapR.appendChild(mb);wrapR.appendChild(out)}
+  var ov=null;
+  function openPanel(){
+    if(!ov){
+      ov=document.createElement('div');ov.id='mascOv';ov.className='ov hide';
+      ov.innerHTML='<div class="card box" style="max-width:420px;width:100%"><h2>Mascotes dos cantinhos</h2><div class="hint">Eles aparecem pequenos nos cantos quando você troca de aba ou de mês. Escolha imagens suas (PNG com fundo transparente fica ótimo). As imagens ficam só neste aparelho. Sem nenhuma, aparecem as estrelinhas.</div><div class="grid8" id="mGrid"></div><label class="chk"><input type="checkbox" id="mOn"> Mostrar mascotes</label><div style="display:flex;gap:8px;margin-top:12px;flex-wrap:wrap"><button id="mAdd" type="button">＋ Adicionar imagens</button><button class="ghost" id="mTest" type="button">Testar</button><button class="ghost" id="mClose" type="button">Fechar</button></div><input type="file" id="mIn" accept="image/*" multiple class="hide"></div>';
+      document.body.appendChild(ov);
+      ov.querySelector('#mClose').onclick=function(){ov.classList.add('hide')};
+      ov.querySelector('#mTest').onclick=function(){ov.classList.add('hide');setTimeout(function(){pop()},200)};
+      ov.querySelector('#mAdd').onclick=function(){ov.querySelector('#mIn').click()};
+      ov.querySelector('#mOn').onchange=function(){try{localStorage.setItem(OFFK,this.checked?'0':'1')}catch(e){}};
+      ov.querySelector('#mIn').onchange=function(){
+        var fs=[].slice.call(this.files);this.value='';
+        fs.forEach(function(f){
+          var r=new FileReader();r.onload=function(){var im=new Image();im.onload=function(){
+            var a=ld();if(a.length>=8){toast('No máximo 8 imagens.');return}
+            var sc=Math.min(1,160/Math.max(im.width,im.height)),c=document.createElement('canvas');
+            c.width=Math.max(1,Math.round(im.width*sc));c.height=Math.max(1,Math.round(im.height*sc));
+            c.getContext('2d').drawImage(im,0,0,c.width,c.height);a.push(c.toDataURL('image/png'));sv(a);draw();
+          };im.src=r.result};r.readAsDataURL(f);
+        });
+      };
+    }
+    ov.querySelector('#mOn').checked=!off();draw();ov.classList.remove('hide');
+  }
+  function draw(){
+    var g=ov.querySelector('#mGrid');g.textContent='';var a=ld();
+    if(!a.length){for(var i=0;i<4;i++){var d=document.createElement('div');d.innerHTML=star(i+10);g.appendChild(d)}return}
+    a.forEach(function(u,i){var d=document.createElement('div'),im=new Image();im.src=u;d.appendChild(im);
+      var x=document.createElement('button');x.textContent='×';x.className='ghost';x.onclick=function(){var b=ld();b.splice(i,1);sv(b);draw()};d.appendChild(x);g.appendChild(d)});
+  }
+  mb.onclick=openPanel;
 })();
 </script>
 </body>
