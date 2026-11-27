@@ -290,6 +290,11 @@ html,body{overflow-x:hidden;max-width:100%}
 
   <!-- FATURAS -->
   <div id="tab-faturas" class="hide">
+    <div class="card hide" id="emailBox" style="margin-bottom:18px">
+      <h2>✉ DETECTADO NO SEU E-MAIL</h2>
+      <div class="hint">O Claude lê isso quando você pede, no chat, para checar seu e-mail. Confira cada item: só entra na sua fatura se você confirmar.</div>
+      <ul id="emailList" style="margin-top:10px"></ul>
+    </div>
     <div class="grid">
       <div class="col">
         <section class="card">
@@ -457,7 +462,7 @@ var cfg=window.APP_CONFIG||{};
 var configured=!!(window.supabase&&cfg.SUPABASE_URL&&cfg.SUPABASE_ANON_KEY&&String(cfg.SUPABASE_URL).indexOf('COLE')<0&&String(cfg.SUPABASE_ANON_KEY).indexOf('COLE')<0);
 var sb=configured?window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
 var userId='',userMail='',KEY='',recovering=false;
-function blank(){return {income:{},expenses:[],fixed:[],goals:[],sel:'',banks:[],invoices:[],subs:[],invDays:{close:10,due:17},user:{name:'',photo:''},updated:0}}
+function blank(){return {income:{},expenses:[],fixed:[],goals:[],sel:'',banks:[],invoices:[],subs:[],invDays:{close:10,due:17},user:{name:'',photo:''},updated:0,pendingInv:[],pendingPaid:[]}}
 function normalize(d){
   var b=blank();d=d||{};
   Object.keys(b).forEach(function(k){if(d[k]===undefined||d[k]===null)d[k]=b[k]});
@@ -727,7 +732,61 @@ function renderInvChips(){
     box.appendChild(b);
   });
 }
+
+/* ---------- faturas detectadas por e-mail (revisão manual) ---------- */
+function renderEmailQueue(){
+  var box=$('emailBox'),ul=$('emailList');
+  var n=(S.pendingInv||[]).length+(S.pendingPaid||[]).length;
+  box.classList.toggle('hide',!n);
+  if(!n)return;
+  ul.textContent='';
+  (S.pendingInv||[]).forEach(function(p){
+    var li=el('li','item');li.style.cssText='flex-wrap:wrap;gap:8px';
+    var box2=el('div','d');box2.style.cssText='flex:1;min-width:160px';
+    var t=el('span',null,(p.bankName||'Banco não identificado'));
+    t.appendChild(el('span','tag','detectado'));
+    box2.appendChild(t);
+    if(p.note)box2.appendChild(el('small',null,p.note));
+    li.appendChild(box2);
+    var vi=document.createElement('input');vi.type='number';vi.min='0';vi.step='0.01';vi.placeholder='Valor (R$)';vi.value=p.val||'';vi.style.cssText='width:110px';
+    var ci=document.createElement('input');ci.type='date';ci.value=p.close||'';ci.title='Fecha em';
+    var di=document.createElement('input');di.type='date';di.value=p.due||'';di.title='Vence em';
+    [vi,ci,di].forEach(function(x){li.appendChild(x)});
+    var ok=el('button','sm','✓ Confirmar');
+    ok.onclick=function(){
+      var val=parseFloat(vi.value),cl=ci.value,du=di.value;
+      if(!(val>0)||!cl||!du){toast('Preencha valor, fechamento e vencimento.');return}
+      var bk=S.banks.filter(function(b){return b.name.toLowerCase()===(p.bankName||'').toLowerCase()})[0];
+      if(!bk){var preset=PRESETS.filter(function(x){return x[0].toLowerCase()===(p.bankName||'').toLowerCase()})[0];
+        bk={id:uid(),name:p.bankName||'Banco',color:preset?preset[1]:'#7c6cf0',nick:'',balance:0};S.banks.push(bk)}
+      S.invoices.push({id:uid(),bank:bk.id,month:du.slice(0,7),val:val,close:cl,due:du,paid:false});
+      S.pendingInv=S.pendingInv.filter(function(z){return z.id!==p.id});
+      save();toast('Fatura adicionada.');render();
+    };
+    var no=el('button','ghost sm','× Remover');
+    no.onclick=function(){S.pendingInv=S.pendingInv.filter(function(z){return z.id!==p.id});save();toast('Removido.');render()};
+    li.appendChild(ok);li.appendChild(no);ul.appendChild(li);
+  });
+  (S.pendingPaid||[]).forEach(function(p){
+    var li=el('li','item');
+    var box2=el('div','d');
+    var t=el('span',null,'Pagamento: '+(p.bankName||'banco')+' · '+(p.month?label(p.month):''));
+    t.appendChild(el('span','tag ok','pagamento'));
+    box2.appendChild(t);
+    box2.appendChild(el('small',null,p.note||'E-mail de confirmação de pagamento.'));
+    var ok=el('button','sm','✓ Marcar como paga');
+    ok.onclick=function(){
+      var m=S.invoices.filter(function(i){var bk=bankById(i.bank);return bk&&bk.name.toLowerCase()===(p.bankName||'').toLowerCase()&&i.month===p.month})[0];
+      if(m){m.paid=true;toast('Fatura marcada como paga.')}else toast('Não achei a fatura correspondente; marque manualmente.');
+      S.pendingPaid=S.pendingPaid.filter(function(z){return z.id!==p.id});save();render();
+    };
+    var no=el('button','ghost sm','× Ignorar');
+    no.onclick=function(){S.pendingPaid=S.pendingPaid.filter(function(z){return z.id!==p.id});save();render()};
+    li.appendChild(box2);li.appendChild(ok);li.appendChild(no);ul.appendChild(li);
+  });
+}
 function renderInvoices(){
+  renderEmailQueue();
   renderInvChips();
   $('iMonthTxt').textContent=label(cur);
   if(invFor!==cur){invFor=cur;setInvDates()}
@@ -749,12 +808,28 @@ function renderInvoices(){
       if(days<0)t.appendChild(el('span','tag bad','vencida'));
       else if(days<=5)t.appendChild(el('span','tag warn',days===0?'vence hoje':'vence em '+days+'d'));
     }
-    box.appendChild(t);box.appendChild(el('small',null,'Fecha '+fmtDate(i.close)+' · Vence '+fmtDate(i.due)));
+    var dates=el('small',null,'Fecha '+fmtDate(i.close)+' · Vence '+fmtDate(i.due)+' ');
+    var ed=el('button','ghost sm','✎');ed.title='Alterar as datas desta fatura';ed.style.cssText='padding:1px 7px;font-size:11px;margin-left:4px';
+    dates.appendChild(ed);box.appendChild(t);box.appendChild(dates);
     var v=el('div','v',brl.format(i.val));
     var pb=el('button','ghost sm',i.paid?'Desfazer':'Paguei');
     pb.onclick=function(){i.paid=!i.paid;save();render()};
     var x=el('button','x','×');x.title='Remover';x.onclick=function(){S.invoices=S.invoices.filter(function(z){return z.id!==i.id});save();render()};
     li.appendChild(l);li.appendChild(box);li.appendChild(v);li.appendChild(pb);li.appendChild(x);ul.appendChild(li);
+    var ef=document.createElement('li');ef.className='item hide';ef.style.cssText='flex-wrap:wrap;gap:8px';
+    ef.innerHTML='<div class="row2" style="flex:1;min-width:220px"><div><label>Fecha em</label><input type="date" class="eclose"></div><div><label>Vence em</label><input type="date" class="edue"></div></div>';
+    var sv=el('button','sm','Salvar'),cc=el('button','ghost sm','Cancelar');
+    ef.appendChild(sv);ef.appendChild(cc);ul.appendChild(ef);
+    ed.onclick=function(){
+      ef.querySelector('.eclose').value=i.close;ef.querySelector('.edue').value=i.due;
+      ef.classList.remove('hide');
+    };
+    cc.onclick=function(){ef.classList.add('hide')};
+    sv.onclick=function(){
+      var nc=ef.querySelector('.eclose').value,nd=ef.querySelector('.edue').value;
+      if(!nc||!nd){toast('Preencha as duas datas.');return}
+      i.close=nc;i.due=nd;save();toast('Datas atualizadas.');render();
+    };
   });
 }
 $('fi').addEventListener('submit',function(e){
