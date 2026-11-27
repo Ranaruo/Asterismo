@@ -770,21 +770,39 @@ function renderEmailQueue(){
     li.appendChild(ok);li.appendChild(no);ul.appendChild(li);
   });
   (S.pendingPaid||[]).forEach(function(p){
-    var li=el('li','item');
-    var box2=el('div','d');
-    var t=el('span',null,'Pagamento: '+(p.bankName||'banco')+' · '+(p.month?label(p.month):''));
+    var li=el('li','item');li.style.cssText='flex-wrap:wrap;gap:8px';
+    var box2=el('div','d');box2.style.cssText='flex:1;min-width:160px';
+    var t=el('span',null,'Pagamento: '+(p.bankName||'banco'));
     t.appendChild(el('span','tag ok','pagamento'));
     box2.appendChild(t);
     box2.appendChild(el('small',null,p.note||'E-mail de confirmação de pagamento.'));
+    li.appendChild(box2);
+    var vi=document.createElement('input');vi.type='number';vi.min='0';vi.step='0.01';vi.placeholder='Valor pago (R$)';vi.value=p.val||'';vi.style.cssText='width:130px';
+    var mi=document.createElement('input');mi.type='month';mi.value=p.month||'';mi.title='Mês da fatura';
+    [vi,mi].forEach(function(x){li.appendChild(x)});
     var ok=el('button','sm','✓ Marcar como paga');
     ok.onclick=function(){
-      var m=S.invoices.filter(function(i){var bk=bankById(i.bank);return bk&&bk.name.toLowerCase()===(p.bankName||'').toLowerCase()&&i.month===p.month})[0];
-      if(m){m.paid=true;toast('Fatura marcada como paga.')}else toast('Não achei a fatura correspondente; marque manualmente.');
+      var val=parseFloat(vi.value),mo=mi.value;
+      if(!mo){toast('Escolha o mês dessa fatura.');return}
+      var m=S.invoices.filter(function(i){var bk=bankById(i.bank);return bk&&bk.name.toLowerCase()===(p.bankName||'').toLowerCase()&&i.month===mo})[0];
+      if(m){
+        m.paid=true;toast('Fatura marcada como paga.');
+      }else if(val>0){
+        /* não havia fatura lançada pra esse mês: cria uma já quitada, do valor pago, pra zerar a dívida */
+        var bk=S.banks.filter(function(b){return b.name.toLowerCase()===(p.bankName||'').toLowerCase()})[0];
+        if(!bk){var preset=PRESETS.filter(function(x){return x[0].toLowerCase()===(p.bankName||'').toLowerCase()})[0];
+          bk={id:uid(),name:p.bankName||'Banco',color:preset?preset[1]:'#7c6cf0',nick:'',balance:0};S.banks.push(bk)}
+        var dt=mo+'-01';
+        S.invoices.push({id:uid(),bank:bk.id,month:mo,val:val,close:dt,due:dt,paid:true});
+        toast('Não tinha fatura lançada nesse mês — criei uma já paga de '+brl.format(val)+' pra não ficar devendo à toa.');
+      }else{
+        toast('Não achei a fatura correspondente. Preencha o valor pago para quitar mesmo sem fatura lançada.');return;
+      }
       S.pendingPaid=S.pendingPaid.filter(function(z){return z.id!==p.id});save();render();
     };
     var no=el('button','ghost sm','× Ignorar');
     no.onclick=function(){S.pendingPaid=S.pendingPaid.filter(function(z){return z.id!==p.id});save();render()};
-    li.appendChild(box2);li.appendChild(ok);li.appendChild(no);ul.appendChild(li);
+    li.appendChild(ok);li.appendChild(no);ul.appendChild(li);
   });
 }
 function renderInvoices(){
