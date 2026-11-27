@@ -429,7 +429,7 @@ function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2
 
 /* ---------- utilidades ---------- */
 var CATS=[['Moradia','#b9a8ff'],['Alimentação','#f4d58d'],['Transporte','#7fb2ff'],['Contas','#8be0c2'],['Saúde','#ff9ec4'],['Estudos','#ffc38a'],['Lazer','#d6a8ff'],['Outros','#a5b4d4']];
-CATS.push(['Faturas de cartão','#ff8fb8'],['Assinaturas','#9fe3ff']);
+CATS.push(['Faturas de cartão','#ff8fb8']);
 var colorOf={};CATS.forEach(function(c){colorOf[c[0]]=c[1]});
 var SCATS=[['Streaming','#ff8fa3'],['Música','#8be0c2'],['Jogos','#7fb2ff'],['Trabalho','#f4d58d'],['Sites','#b9a8ff'],['Nuvem','#ffc38a'],['Outros','#a5b4d4']];
 var scolor={};SCATS.forEach(function(c){scolor[c[0]]=c[1]});
@@ -520,8 +520,7 @@ function monthItems(){
   var a=S.expenses.filter(function(e){return e.date.slice(0,7)===cur}).map(function(e){return {id:e.id,desc:e.desc,cat:e.cat,val:e.val,date:e.date,bank:e.bank||'',fixed:false}});
   var f=S.fixed.filter(function(x){return x.from<=cur}).map(function(x){return {id:x.id,desc:x.desc,cat:x.cat,val:x.val,date:'',bank:x.bank||'',fixed:true}});
   var iv=monthInvoices().map(function(i){var bk=bankById(i.bank);return {id:i.id,desc:'Fatura '+(bk?bankName(bk):'do cartão'),cat:'Faturas de cartão',val:i.val,date:i.due||'',bank:i.bank||'',auto:'fatura'}});
-  var sb=S.subs.filter(function(x){return x.active}).map(function(x){return {id:x.id,desc:x.name,cat:'Assinaturas',val:x.price,date:'',bank:'',auto:'assinatura'}});
-  return f.concat(a.sort(function(x,y){return y.date<x.date?-1:1}),iv,sb);
+  return f.concat(a.sort(function(x,y){return y.date<x.date?-1:1}),iv);
 }
 function monthInvoices(){return S.invoices.filter(function(i){return i.month===cur}).sort(function(a,b){return a.due<b.due?-1:1})}
 function subsTotal(){return sum(S.subs.filter(function(s){return s.active}),function(s){return s.price})}
@@ -554,7 +553,7 @@ function renderPainel(){
   $('usedBar').style.width=pct+'%';
   $('usedTxt').textContent=inc>0?('Você usou '+(total/inc*100).toFixed(0)+'% da renda do mês.'):'Informe sua renda para ver quanto já usou.';
   var inv=sum(monthInvoices(),function(i){return i.val}),sb=subsTotal();
-  $('extraTxt').textContent='Já incluídos no total: faturas de cartão '+brl.format(inv)+' · assinaturas '+brl.format(sb)+'/mês.';
+  $('extraTxt').textContent='Faturas de cartão já somadas no total: '+brl.format(inv)+'. As assinaturas ('+brl.format(sb)+'/mês) já estão dentro das faturas, por isso não são somadas de novo.';
 
   var ul=$('list');ul.textContent='';
   if(!items.length)ul.appendChild(el('div','empty','Nenhum custo ainda. O céu está tranquilo ✦'));
