@@ -25,6 +25,7 @@ if(-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)){
 $item=Get-Item -LiteralPath $inp
 if($item.PSIsContainer){$dir=$item.FullName;$files=Get-ChildItem -LiteralPath $dir -File | Where-Object {$_.Extension -match '^\.(mkv|mp4|m4v|webm|mov|avi)$'}}
 else{$dir=$item.DirectoryName;$files=@($item)}
+$ffexe=(Get-Command ffmpeg).Source
 $files=$files | Sort-Object { [regex]::Replace($_.Name,'\d+',{param($m) $m.Value.PadLeft(10,'0')}) }
 if(-not $files){Write-Host ' Nao achei videos nessa pasta.';return}
 $out=Join-Path $dir '_sala'
@@ -52,17 +53,21 @@ foreach($f in $files){
   $ac=@(& ffprobe -v error -select_streams a -show_entries stream=codec_name -of csv=p=0 $f.FullName)
   $vOk=($v -match '^h264,yuv420p,?$')
   $aOk=($ac.Count -gt 0) -and -not ($ac | Where-Object {$_ -notmatch '^(aac|opus|flac)'})
-  $fa=@('-hide_banner','-loglevel','error','-stats','-y','-i',$f.FullName,'-map','0:v:0','-map','0:a?')
-  if($f.Extension -ieq '.mkv'){$fa+=@('-map','0:s?')}
-  if($vOk){$fa+=@('-c:v','copy')}else{$fa+=@('-vf','format=yuv420p')+$enc}
-  if($aOk){$fa+=@('-c:a','copy')}else{$fa+=@('-c:a','aac','-b:a','192k')}
-  if($f.Extension -ieq '.mkv'){$fa+=@('-c:s','copy')}else{$fa+=@('-sn')}
-  $fa+=@('-max_muxing_queue_size','2048')
+  $L=New-Object System.Collections.ArrayList
+  [void]$L.AddRange(@('-hide_banner','-loglevel','error','-stats','-y','-i',('"'+$f.FullName+'"'),'-map','0:v:0','-map','0:a?'))
+  if($f.Extension -ieq '.mkv'){[void]$L.AddRange(@('-map','0:s?'))}
+  if($vOk){[void]$L.AddRange(@('-c:v','copy'))}else{[void]$L.AddRange(@('-vf','format=yuv420p'));[void]$L.AddRange([string[]]$enc)}
+  if($aOk){[void]$L.AddRange(@('-c:a','copy'))}else{[void]$L.AddRange(@('-c:a','aac','-b:a','192k'))}
+  if($f.Extension -ieq '.mkv'){[void]$L.AddRange(@('-c:s','copy'))}else{[void]$L.AddRange(@('-sn'))}
   $tmp=Join-Path $out ($f.BaseName+'.part.mkv')
+  [void]$L.AddRange(@('-max_muxing_queue_size','2048','-f','matroska',('"'+$tmp+'"')))
   $what=if($vOk -and $aOk){'copiando'}elseif($vOk){'ajustando o audio'}else{'convertendo'}
   Write-Host (" [$i/"+$files.Count+'] '+$what+': '+$f.Name) -ForegroundColor Green
-  & ffmpeg @args $tmp
-  if($LASTEXITCODE -eq 0 -and (Test-Path -LiteralPath $tmp)){Move-Item -LiteralPath $tmp -Destination $dest -Force}
+  $cmdline=($L -join ' ')
+  Write-Host ('   ffmpeg '+$cmdline) -ForegroundColor DarkGray
+  $pr=Start-Process -FilePath $ffexe -ArgumentList $cmdline -NoNewWindow -Wait -PassThru
+  $ok=($pr.ExitCode -eq 0)
+  if($ok -and (Test-Path -LiteralPath $tmp)){Move-Item -LiteralPath $tmp -Destination $dest -Force}
   else{Remove-Item -LiteralPath $tmp -ErrorAction SilentlyContinue;$bad+=$f.Name;Write-Host '   deu erro neste arquivo' -ForegroundColor Red}
 }
 Write-Host ''
