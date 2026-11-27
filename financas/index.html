@@ -464,7 +464,7 @@ var cfg=window.APP_CONFIG||{};
 var configured=!!(window.supabase&&cfg.SUPABASE_URL&&cfg.SUPABASE_ANON_KEY&&String(cfg.SUPABASE_URL).indexOf('COLE')<0&&String(cfg.SUPABASE_ANON_KEY).indexOf('COLE')<0);
 var sb=configured?window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
 var userId='',userMail='',KEY='',recovering=false;
-function blank(){return {income:{},expenses:[],fixed:[],goals:[],sel:'',banks:[],invoices:[],subs:[],invDays:{close:10,due:17},user:{name:'',photo:'',cpf6:''},updated:0,pendingInv:[],pendingPaid:[]}}
+function blank(){return {income:{},expenses:[],fixed:[],goals:[],sel:'',banks:[],invoices:[],subs:[],invDays:{close:10,due:17},user:{name:'',photo:'',cpf6:''},updated:0,pendingInv:[],pendingPaid:[],pendingPurchases:[]}}
 function normalize(d){
   var b=blank();d=d||{};
   Object.keys(b).forEach(function(k){if(d[k]===undefined||d[k]===null)d[k]=b[k]});
@@ -602,6 +602,12 @@ function monthItems(){
   return f.concat(a.sort(function(x,y){return y.date<x.date?-1:1}),iv);
 }
 function monthInvoices(){return S.invoices.filter(function(i){return i.month===cur}).sort(function(a,b){return a.due<b.due?-1:1})}
+/* quando uma fatura fecha, as compras avulsas detectadas por e-mail daquele cartão até a data de fechamento
+   somem da lista de gastos soltos — elas já estão embutidas no valor final da fatura, então não contam 2x */
+function absorbCardPurchases(inv){
+  if(!inv||!inv.bank||!inv.close)return;
+  S.expenses=S.expenses.filter(function(e){return !(e.cardAuto&&e.bank===inv.bank&&e.date&&e.date<=inv.close)});
+}
 function subsTotal(){return sum(S.subs.filter(function(s){return s.active}),function(s){return s.price})}
 function render(){
   $('monthLabel').textContent=label(cur);
@@ -738,10 +744,37 @@ function renderInvChips(){
 /* ---------- faturas detectadas por e-mail (revisão manual) ---------- */
 function renderEmailQueue(){
   var box=$('emailBox'),ul=$('emailList');
-  var n=(S.pendingInv||[]).length+(S.pendingPaid||[]).length;
+  var n=(S.pendingInv||[]).length+(S.pendingPaid||[]).length+(S.pendingPurchases||[]).length;
   box.classList.toggle('hide',!n);
   if(!n)return;
   ul.textContent='';
+  (S.pendingPurchases||[]).forEach(function(p){
+    var li=el('li','item');li.style.cssText='flex-wrap:wrap;gap:8px';
+    var box2=el('div','d');box2.style.cssText='flex:1;min-width:160px';
+    var t=el('span',null,(p.desc||'Compra')+' · '+(p.bankName||'Banco'));
+    t.appendChild(el('span','tag','compra'));
+    box2.appendChild(t);
+    if(p.note)box2.appendChild(el('small',null,p.note));
+    li.appendChild(box2);
+    var vi=document.createElement('input');vi.type='number';vi.min='0';vi.step='0.01';vi.placeholder='Valor (R$)';vi.value=p.val||'';vi.style.cssText='width:110px';
+    var di=document.createElement('input');di.type='date';di.value=p.date||'';di.title='Data da compra';
+    var ci=document.createElement('select');CATS.forEach(function(c){var o=document.createElement('option');o.value=c[0];o.textContent=c[0];ci.appendChild(o)});ci.value=p.cat||'Outros';
+    [vi,di,ci].forEach(function(x){li.appendChild(x)});
+    var ok=el('button','sm','✓ Confirmar');
+    ok.onclick=function(){
+      var val=parseFloat(vi.value),dt=di.value;
+      if(!(val>0)||!dt){toast('Preencha valor e data.');return}
+      var bk=S.banks.filter(function(b){return b.name.toLowerCase()===(p.bankName||'').toLowerCase()})[0];
+      if(!bk){var preset=PRESETS.filter(function(x){return x[0].toLowerCase()===(p.bankName||'').toLowerCase()})[0];
+        bk={id:uid(),name:p.bankName||'Banco',color:preset?preset[1]:'#7c6cf0',nick:'',balance:0};S.banks.push(bk)}
+      S.expenses.push({id:uid(),desc:p.desc||'Compra no cartão',cat:ci.value,val:val,date:dt,bank:bk.id,cardAuto:true});
+      S.pendingPurchases=S.pendingPurchases.filter(function(z){return z.id!==p.id});
+      save();toast('Compra adicionada. Some na fatura até ela fechar; depois fica só dentro do valor da fatura.');render();
+    };
+    var no=el('button','ghost sm','× Remover');
+    no.onclick=function(){S.pendingPurchases=S.pendingPurchases.filter(function(z){return z.id!==p.id});save();toast('Removido.');render()};
+    li.appendChild(ok);li.appendChild(no);ul.appendChild(li);
+  });
   (S.pendingInv||[]).forEach(function(p){
     var li=el('li','item');li.style.cssText='flex-wrap:wrap;gap:8px';
     var box2=el('div','d');box2.style.cssText='flex:1;min-width:160px';
@@ -761,7 +794,8 @@ function renderEmailQueue(){
       var bk=S.banks.filter(function(b){return b.name.toLowerCase()===(p.bankName||'').toLowerCase()})[0];
       if(!bk){var preset=PRESETS.filter(function(x){return x[0].toLowerCase()===(p.bankName||'').toLowerCase()})[0];
         bk={id:uid(),name:p.bankName||'Banco',color:preset?preset[1]:'#7c6cf0',nick:'',balance:0};S.banks.push(bk)}
-      S.invoices.push({id:uid(),bank:bk.id,month:du.slice(0,7),val:val,close:cl,due:du,paid:false});
+      var newInv={id:uid(),bank:bk.id,month:du.slice(0,7),val:val,close:cl,due:du,paid:false};
+      S.invoices.push(newInv);absorbCardPurchases(newInv);
       S.pendingInv=S.pendingInv.filter(function(z){return z.id!==p.id});
       save();toast('Fatura adicionada.');render();
     };
@@ -786,14 +820,15 @@ function renderEmailQueue(){
       if(!mo){toast('Escolha o mês dessa fatura.');return}
       var m=S.invoices.filter(function(i){var bk=bankById(i.bank);return bk&&bk.name.toLowerCase()===(p.bankName||'').toLowerCase()&&i.month===mo})[0];
       if(m){
-        m.paid=true;toast('Fatura marcada como paga.');
+        m.paid=true;absorbCardPurchases(m);toast('Fatura marcada como paga.');
       }else if(val>0){
         /* não havia fatura lançada pra esse mês: cria uma já quitada, do valor pago, pra zerar a dívida */
         var bk=S.banks.filter(function(b){return b.name.toLowerCase()===(p.bankName||'').toLowerCase()})[0];
         if(!bk){var preset=PRESETS.filter(function(x){return x[0].toLowerCase()===(p.bankName||'').toLowerCase()})[0];
           bk={id:uid(),name:p.bankName||'Banco',color:preset?preset[1]:'#7c6cf0',nick:'',balance:0};S.banks.push(bk)}
         var dt=mo+'-01';
-        S.invoices.push({id:uid(),bank:bk.id,month:mo,val:val,close:dt,due:dt,paid:true});
+        var newInv={id:uid(),bank:bk.id,month:mo,val:val,close:dt,due:dt,paid:true};
+        S.invoices.push(newInv);absorbCardPurchases(newInv);
         toast('Não tinha fatura lançada nesse mês — criei uma já paga de '+brl.format(val)+' pra não ficar devendo à toa.');
       }else{
         toast('Não achei a fatura correspondente. Preencha o valor pago para quitar mesmo sem fatura lançada.');return;
@@ -847,7 +882,7 @@ function renderInvoices(){
     sv.onclick=function(){
       var nv=parseFloat(ef.querySelector('.eval').value),nc=ef.querySelector('.eclose').value,nd=ef.querySelector('.edue').value;
       if(!(nv>0)||!nc||!nd){toast('Preencha valor, fechamento e vencimento.');return}
-      i.val=nv;i.close=nc;i.due=nd;save();toast('Fatura atualizada.');ef.classList.add('hide');render();
+      i.val=nv;i.close=nc;i.due=nd;absorbCardPurchases(i);save();toast('Fatura atualizada.');ef.classList.add('hide');render();
     };
   });
 }
@@ -861,7 +896,8 @@ $('fi').addEventListener('submit',function(e){
     var nb={id:uid(),name:pn,color:pp[1],nick:'',balance:0};
     S.banks.push(nb);bank=nb.id;invBank=bank;
   }
-  S.invoices.push({id:uid(),bank:bank,month:cur,val:val,close:c,due:d,paid:false});
+  var newInv={id:uid(),bank:bank,month:d.slice(0,7),val:val,close:c,due:d,paid:false};
+  S.invoices.push(newInv);absorbCardPurchases(newInv);
   S.invDays={close:+c.slice(8),due:+d.slice(8)};
   save();$('ival').value='';toast('Fatura adicionada. Use › para ir ao próximo mês.');render();
 });
