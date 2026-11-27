@@ -486,6 +486,23 @@ setInterval(function(){
   var st=rxPc?rxPc.iceConnectionState:'sem resposta do PC';
   var bad=!rxPc||st==='failed'||st==='disconnected'||st==='closed';
   if(rxHostId&&bad&&now-(cur.lastWant||cur.born)>5000){cur.lastWant=now;sendRtc(rxHostId,'want',1)}
+  if(rxPc&&rxPc.connectionState==='connected'){
+    rxPc.getStats().then(function(r){
+      var o={vb:0,vf:0,vd:0,ab:0};
+      r.forEach(function(x){if(x.type==='inbound-rtp'){if(x.kind==='video'){o.vb=x.bytesReceived||0;o.vf=x.framesReceived||0;o.vd=x.framesDecoded||0}else if(x.kind==='audio')o.ab+=x.bytesReceived||0}});
+      if(cur)cur.stats=o;
+    }).catch(function(){});
+    var q=cur.stats;
+    if(q){
+      var kb=function(n){return Math.round(n/1024)+' KB'};
+      var diag=q.vb===0?'O PC não está enviando imagem. O arquivo pode não ser compatível com o navegador do PC (H.265 ou 10-bit). No PC, a imagem aparece?':
+               q.vd===0?'A imagem chegou, mas o celular não conseguiu decodificar.':
+               'A imagem chegou, mas não abriu na tela. Toque aqui para tentar de novo.';
+      b.textContent='Conectado ao PC, mas sem imagem. Vídeo: '+q.vf+' quadros ('+kb(q.vb)+') · Áudio: '+kb(q.ab)+'. '+diag;
+      if(q.vd>0&&v.videoWidth===0&&!cur.kicked){cur.kicked=1;try{var ms=v.srcObject;v.srcObject=null;v.srcObject=ms;v.muted=true;v.play().catch(function(){})}catch(e){}}
+      b.classList.remove('hide');return;
+    }
+  }
   if(st==='failed'&&age>12)b.textContent='Não consegui abrir a conexão direta com o PC (a rede do celular pode estar bloqueando). Tente o Wi-Fi. Toque aqui para tentar de novo.';
   else b.textContent=age<20?'Conectando ao PC de quem está transmitindo… ('+st+')':'A imagem ainda não chegou ('+st+'). Confira se o PC está com a aba aberta e o vídeo carregado. Toque aqui para tentar de novo.';
   b.classList.remove('hide');
