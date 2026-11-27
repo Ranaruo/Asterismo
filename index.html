@@ -687,6 +687,24 @@ $('trkGo').onclick=function(){
 };
 $('qual').addEventListener('change',function(){Object.keys(peersRtc).forEach(function(k){applyQuality(peersRtc[k])})});
 setInterval(function(){if(hosting&&cur&&ch)send({t:'sh',time:cur.time(),dur:cur.dur(),playing:want})},1000);
+var outPrev={};
+setInterval(function(){
+  if(!hosting)return;
+  if(actx&&actx.state==='suspended')actx.resume().catch(function(){});
+  var ids=Object.keys(peersRtc);if(!ids.length)return;
+  var vb=0,ab=0,vf=0,n=0,pend=ids.length;
+  ids.forEach(function(k){
+    var pc=peersRtc[k];if(pc.connectionState==='connected')n++;
+    pc.getStats().then(function(r){
+      r.forEach(function(x){if(x.type==='outbound-rtp'){if(x.kind==='video'){vb+=x.bytesSent||0;vf+=x.framesEncoded||0}else if(x.kind==='audio')ab+=x.bytesSent||0}});
+      if(--pend===0){
+        var d=(vb-(outPrev.vb||0))/1024;outPrev={vb:vb};
+        var v=strVideoEl,info=v?(v.videoWidth?(v.videoWidth+'x'+v.videoHeight):'SEM IMAGEM no navegador')+(document.hidden?' · ABA EM SEGUNDO PLANO':''):'';
+        strInfo('Transmitindo para '+n+' · enviado: vídeo '+Math.round(vb/1024)+' KB ('+vf+' quadros), áudio '+Math.round(ab/1024)+' KB · '+info+(actx?' · som: '+actx.state:''));
+      }
+    }).catch(function(){pend--});
+  });
+},2000);
 
 
 /* ---------- legendas e faixas de áudio ---------- */
