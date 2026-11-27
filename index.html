@@ -623,7 +623,7 @@ function natCmp(a,b){return a.localeCompare(b,undefined,{numeric:true,sensitivit
 $('dirBtn').onclick=function(){$('dirIn').click()};
 $('dirIn').addEventListener('change',function(){
   var all=[].slice.call(this.files||[]);this.value='';
-  var vids=all.filter(function(f){return /\.(mkv|mp4|m4v|webm|mov|avi)$/i.test(f.name)});
+  var vids=all.filter(function(f){return /\.(mkv|mp4|m4v|webm|mov|avi)$/i.test(f.name)&&!/\.part\.mkv$/i.test(f.name)});
   var conv=vids.filter(function(f){return /(^|\/)_sala\//.test(f.webkitRelativePath||'')});
   if(conv.length)vids=conv;
   if(!vids.length){toast('Não achei vídeos nessa pasta.');return}

@@ -57,8 +57,8 @@ foreach($f in $files){
   if($vOk){$fa+=@('-c:v','copy')}else{$fa+=@('-vf','format=yuv420p')+$enc}
   if($aOk){$fa+=@('-c:a','copy')}else{$fa+=@('-c:a','aac','-b:a','192k')}
   if($f.Extension -ieq '.mkv'){$fa+=@('-c:s','copy')}else{$fa+=@('-sn')}
-  $fa+=@('-max_muxing_queue_size','2048','-f','matroska')
-  $tmp=$dest+'.part'
+  $fa+=@('-max_muxing_queue_size','2048')
+  $tmp=Join-Path $out ($f.BaseName+'.part.mkv')
   $what=if($vOk -and $aOk){'copiando'}elseif($vOk){'ajustando o audio'}else{'convertendo'}
   Write-Host (" [$i/"+$files.Count+'] '+$what+': '+$f.Name) -ForegroundColor Green
   & ffmpeg @args $tmp
