@@ -416,6 +416,8 @@ html,body{overflow-x:hidden;max-width:100%}
       <button class="x" id="pImgDel" type="button" title="Remover foto">remover</button>
     </div>
     <div style="margin-top:14px"><label for="pName">Seu nome</label><input id="pName" maxlength="30" placeholder="Como quer ser chamado(a)"></div>
+    <div style="margin-top:10px"><label for="pCpf">6 primeiros dígitos do CPF (opcional)</label><input id="pCpf" maxlength="6" inputmode="numeric" placeholder="Ex.: 123456"></div>
+    <div class="hint">Só isso, nunca o CPF inteiro. Alguns bancos protegem o PDF da fatura com esses 6 números — guardando aqui, o Claude consegue abrir o PDF quando você pedir para checar o e-mail.</div>
     <div class="sep"></div>
     <div class="hint" id="pMail"></div>
     <div class="mini"><button class="ghost sm" id="pReset" type="button">Trocar senha (enviar e-mail)</button></div>
@@ -462,7 +464,7 @@ var cfg=window.APP_CONFIG||{};
 var configured=!!(window.supabase&&cfg.SUPABASE_URL&&cfg.SUPABASE_ANON_KEY&&String(cfg.SUPABASE_URL).indexOf('COLE')<0&&String(cfg.SUPABASE_ANON_KEY).indexOf('COLE')<0);
 var sb=configured?window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
 var userId='',userMail='',KEY='',recovering=false;
-function blank(){return {income:{},expenses:[],fixed:[],goals:[],sel:'',banks:[],invoices:[],subs:[],invDays:{close:10,due:17},user:{name:'',photo:''},updated:0,pendingInv:[],pendingPaid:[]}}
+function blank(){return {income:{},expenses:[],fixed:[],goals:[],sel:'',banks:[],invoices:[],subs:[],invDays:{close:10,due:17},user:{name:'',photo:'',cpf6:''},updated:0,pendingInv:[],pendingPaid:[]}}
 function normalize(d){
   var b=blank();d=d||{};
   Object.keys(b).forEach(function(k){if(d[k]===undefined||d[k]===null)d[k]=b[k]});
@@ -808,27 +810,26 @@ function renderInvoices(){
       if(days<0)t.appendChild(el('span','tag bad','vencida'));
       else if(days<=5)t.appendChild(el('span','tag warn',days===0?'vence hoje':'vence em '+days+'d'));
     }
-    var dates=el('small',null,'Fecha '+fmtDate(i.close)+' · Vence '+fmtDate(i.due)+' ');
-    var ed=el('button','ghost sm','✎');ed.title='Alterar as datas desta fatura';ed.style.cssText='padding:1px 7px;font-size:11px;margin-left:4px';
-    dates.appendChild(ed);box.appendChild(t);box.appendChild(dates);
+    box.appendChild(t);box.appendChild(el('small',null,'Fecha '+fmtDate(i.close)+' · Vence '+fmtDate(i.due)));
     var v=el('div','v',brl.format(i.val));
+    var ed=el('button','ghost sm','✎ Editar');
     var pb=el('button','ghost sm',i.paid?'Desfazer':'Paguei');
     pb.onclick=function(){i.paid=!i.paid;save();render()};
     var x=el('button','x','×');x.title='Remover';x.onclick=function(){S.invoices=S.invoices.filter(function(z){return z.id!==i.id});save();render()};
-    li.appendChild(l);li.appendChild(box);li.appendChild(v);li.appendChild(pb);li.appendChild(x);ul.appendChild(li);
-    var ef=document.createElement('li');ef.className='item hide';ef.style.cssText='flex-wrap:wrap;gap:8px';
-    ef.innerHTML='<div class="row2" style="flex:1;min-width:220px"><div><label>Fecha em</label><input type="date" class="eclose"></div><div><label>Vence em</label><input type="date" class="edue"></div></div>';
+    li.appendChild(l);li.appendChild(box);li.appendChild(v);li.appendChild(ed);li.appendChild(pb);li.appendChild(x);ul.appendChild(li);
+    var ef=document.createElement('li');ef.className='item hide';ef.style.cssText='flex-wrap:wrap;gap:8px;background:rgba(255,255,255,.03)';
+    ef.innerHTML='<div class="row3" style="flex:1;min-width:260px;margin-top:0"><div><label>Valor (R$)</label><input type="number" min="0.01" step="0.01" class="eval"></div><div><label>Fecha em</label><input type="date" class="eclose"></div><div><label>Vence em</label><input type="date" class="edue"></div></div>';
     var sv=el('button','sm','Salvar'),cc=el('button','ghost sm','Cancelar');
     ef.appendChild(sv);ef.appendChild(cc);ul.appendChild(ef);
     ed.onclick=function(){
-      ef.querySelector('.eclose').value=i.close;ef.querySelector('.edue').value=i.due;
-      ef.classList.remove('hide');
+      ef.querySelector('.eval').value=i.val;ef.querySelector('.eclose').value=i.close;ef.querySelector('.edue').value=i.due;
+      ef.classList.remove('hide');ed.scrollIntoView&&ed.scrollIntoView({block:'nearest'});
     };
     cc.onclick=function(){ef.classList.add('hide')};
     sv.onclick=function(){
-      var nc=ef.querySelector('.eclose').value,nd=ef.querySelector('.edue').value;
-      if(!nc||!nd){toast('Preencha as duas datas.');return}
-      i.close=nc;i.due=nd;save();toast('Datas atualizadas.');render();
+      var nv=parseFloat(ef.querySelector('.eval').value),nc=ef.querySelector('.eclose').value,nd=ef.querySelector('.edue').value;
+      if(!(nv>0)||!nc||!nd){toast('Preencha valor, fechamento e vencimento.');return}
+      i.val=nv;i.close=nc;i.due=nd;save();toast('Fatura atualizada.');ef.classList.add('hide');render();
     };
   });
 }
@@ -981,7 +982,7 @@ $('depBtn').onclick=function(){
 var tmpPhoto=null;
 function openProfile(){
   tmpPhoto=S.user.photo||'';
-  $('pName').value=S.user.name||'';$('pErr').textContent='';
+  $('pName').value=S.user.name||'';$('pCpf').value=S.user.cpf6||'';$('pErr').textContent='';
   $('pMail').textContent=userMail?('Conta: '+userMail):'';
   setAv($('pAv'),{name:$('pName').value,photo:tmpPhoto});
   $('profile').classList.remove('hide');
@@ -994,7 +995,8 @@ $('pImg').onchange=function(){
   readImg(f,200,true,function(u){if(!u){$('pErr').textContent='Não consegui ler essa imagem.';return}tmpPhoto=u;setAv($('pAv'),{name:$('pName').value,photo:u})});
 };
 $('pImgDel').onclick=function(){tmpPhoto='';setAv($('pAv'),{name:$('pName').value,photo:''})};
-$('pSave').onclick=function(){S.user.name=$('pName').value.trim();S.user.photo=tmpPhoto;save();render();$('profile').classList.add('hide')};
+$('pCpf').addEventListener('input',function(){this.value=this.value.replace(/\D/g,'').slice(0,6)});
+$('pSave').onclick=function(){S.user.name=$('pName').value.trim();S.user.photo=tmpPhoto;S.user.cpf6=$('pCpf').value.replace(/\D/g,'').slice(0,6);save();render();$('profile').classList.add('hide')};
 $('pReset').onclick=function(){
   if(!sb||!userMail)return;
   sb.auth.resetPasswordForEmail(userMail,{redirectTo:location.origin+location.pathname}).then(function(r){
