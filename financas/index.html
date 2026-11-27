@@ -429,6 +429,20 @@ html,body{overflow-x:hidden;max-width:100%}
   </div>
 </div>
 
+<!-- CONFIRMAÇÃO DE EXCLUSÃO POR SENHA -->
+<div class="ov hide" id="pwConfirm">
+  <div class="box">
+    <h3>Confirme sua senha</h3>
+    <div class="hint" id="pwConfirmWhat">Por segurança, digite sua senha pra confirmar essa exclusão.</div>
+    <div style="margin-top:12px"><label for="pwConfirmInput">Senha</label><input id="pwConfirmInput" type="password" autocomplete="current-password"></div>
+    <div class="err" id="pwConfirmErr"></div>
+    <div style="display:flex;gap:8px;margin-top:10px">
+      <button id="pwConfirmGo" style="flex:1">Confirmar exclusão</button>
+      <button id="pwConfirmCancel" class="ghost">Cancelar</button>
+    </div>
+  </div>
+</div>
+
 <!-- LOGIN -->
 <div class="ov hide" id="auth">
   <div class="box">
@@ -653,9 +667,11 @@ function renderPainel(){
     var x=el('button','x','×');x.title=i.auto?'Gerencie na aba '+(i.auto==='fatura'?'Faturas':'Assinaturas'):'Remover';
     if(i.auto){x.onclick=function(){setTab(i.auto==='fatura'?'faturas':'assinaturas')};x.textContent='›'}
     else x.onclick=function(){
-      if(i.fixed)S.fixed=S.fixed.filter(function(f){return f.id!==i.id});
-      else S.expenses=S.expenses.filter(function(f){return f.id!==i.id});
-      save();render();
+      confirmDelete('excluir "'+i.desc+'"',function(){
+        if(i.fixed)S.fixed=S.fixed.filter(function(f){return f.id!==i.id});
+        else S.expenses=S.expenses.filter(function(f){return f.id!==i.id});
+        save();render();
+      });
     };
     li.appendChild(d);li.appendChild(box);li.appendChild(el('div','v',brl.format(i.val)));li.appendChild(x);ul.appendChild(li);
   });
@@ -713,7 +729,7 @@ function renderConst(){
     var li=el('li','item');
     var box=el('div','d');box.appendChild(el('span',null,'Guardado'));box.appendChild(el('small',null,fmtDate(d.date)));
     li.appendChild(box);li.appendChild(el('div','v pos','+'+brl.format(d.val)));
-    var x=el('button','x','×');x.title='Remover';x.onclick=function(){g.deposits=g.deposits.filter(function(z){return z.id!==d.id});save();render()};
+    var x=el('button','x','×');x.title='Remover';x.onclick=function(){confirmDelete('remover esse depósito',function(){g.deposits=g.deposits.filter(function(z){return z.id!==d.id});save();render()})};
     li.appendChild(x);ul.appendChild(li);
   });
 }
@@ -868,7 +884,7 @@ function renderInvoices(){
     var ed=el('button','ghost sm','✎ Editar');
     var pb=el('button','ghost sm',i.paid?'Desfazer':'Paguei');
     pb.onclick=function(){i.paid=!i.paid;save();render()};
-    var x=el('button','x','×');x.title='Remover';x.onclick=function(){S.invoices=S.invoices.filter(function(z){return z.id!==i.id});save();render()};
+    var x=el('button','x','×');x.title='Remover';x.onclick=function(){confirmDelete('excluir essa fatura',function(){S.invoices=S.invoices.filter(function(z){return z.id!==i.id});save();render()})};
     li.appendChild(l);li.appendChild(box);li.appendChild(v);li.appendChild(ed);li.appendChild(pb);li.appendChild(x);ul.appendChild(li);
     var ef=document.createElement('li');ef.className='item hide';ef.style.cssText='flex-wrap:wrap;gap:8px;background:rgba(255,255,255,.03)';
     ef.innerHTML='<div class="row3" style="flex:1;min-width:260px;margin-top:0"><div><label>Valor (R$)</label><input type="number" min="0.01" step="0.01" class="eval"></div><div><label>Fecha em</label><input type="date" class="eclose"></div><div><label>Vence em</label><input type="date" class="edue"></div></div>';
@@ -914,7 +930,7 @@ function renderSubs(){
     var box=el('div','d');var t=el('span',null,s.name);if(!s.active)t.appendChild(el('span','tag','pausada'));
     box.appendChild(t);box.appendChild(el('small',null,s.cat));
     var tg=el('button','ghost sm',s.active?'Pausar':'Ativar');tg.onclick=function(){s.active=!s.active;save();render()};
-    var x=el('button','x','×');x.title='Remover';x.onclick=function(){S.subs=S.subs.filter(function(z){return z.id!==s.id});save();render()};
+    var x=el('button','x','×');x.title='Remover';x.onclick=function(){confirmDelete('excluir a assinatura "'+s.name+'"',function(){S.subs=S.subs.filter(function(z){return z.id!==s.id});save();render()})};
     li.appendChild(d);li.appendChild(box);li.appendChild(el('div','v',brl.format(s.price)));li.appendChild(tg);li.appendChild(x);ul.appendChild(li);
   });
   var cats=$('subCats');cats.textContent='';
@@ -955,7 +971,7 @@ function renderGoalsTab(){
     var e=el('button','ghost sm','Editar');e.onclick=function(){editId=g.id;pendingImg=g.image||'';$('gn').value=g.name;$('gt').value=g.target||'';$('gd').value=g.deadline||'';setPrev(g.image);$('gfTitle').textContent='EDITAR META';$('gcancel').classList.remove('hide');$('gn').scrollIntoView({behavior:'smooth',block:'center'})};
     var d=el('button','ghost sm','Excluir');
     d.onclick=function(){
-      if(d.dataset.sure){S.goals=S.goals.filter(function(z){return z.id!==g.id});if(S.sel===g.id)S.sel='';save();render()}
+      if(d.dataset.sure){confirmDelete('excluir a meta "'+g.name+'"',function(){S.goals=S.goals.filter(function(z){return z.id!==g.id});if(S.sel===g.id)S.sel='';save();render()})}
       else{d.dataset.sure=1;d.textContent='Confirmar?';setTimeout(function(){d.dataset.sure='';d.textContent='Excluir'},3000)}
     };
     a.appendChild(v);a.appendChild(e);a.appendChild(d);bd.appendChild(a);
@@ -994,7 +1010,7 @@ function renderBanks(){
     var c=el('div','card bk');
     var hd=el('div','hd');var l=logo(bk.name,bk.color);
     hd.appendChild(l);hd.appendChild(el('b',null,bk.name));
-    var x=el('button','x','×');x.title='Remover banco';x.onclick=function(){S.banks=S.banks.filter(function(z){return z.id!==bk.id});save();render()};
+    var x=el('button','x','×');x.title='Remover banco';x.onclick=function(){confirmDelete('excluir o banco "'+bk.name+'"',function(){S.banks=S.banks.filter(function(z){return z.id!==bk.id});save();render()})};
     hd.appendChild(x);c.appendChild(hd);
     var n=document.createElement('div');n.appendChild(el('label',null,'Apelido / conta (opcional)'));
     var ni=document.createElement('input');ni.maxLength=30;ni.value=bk.nick||'';ni.placeholder='Ex.: Conta principal';
@@ -1058,6 +1074,30 @@ $('pReset').onclick=function(){
     if(!r.error)toast('Enviamos um e-mail para você trocar a senha.');
   });
 };
+
+/* ---------- confirmação de exclusão por senha ---------- */
+var pwOk=null;
+function confirmDelete(what,cb){
+  if(!sb||!userMail){cb();return} /* sem login configurado, não dá pra checar senha: segue sem bloquear */
+  pwOk=cb;
+  $('pwConfirmWhat').textContent=what?('Digite sua senha pra confirmar: '+what):'Por segurança, digite sua senha pra confirmar essa exclusão.';
+  $('pwConfirmInput').value='';$('pwConfirmErr').textContent='';
+  $('pwConfirm').classList.remove('hide');
+  setTimeout(function(){$('pwConfirmInput').focus()},50);
+}
+$('pwConfirmCancel').onclick=function(){pwOk=null;$('pwConfirm').classList.add('hide')};
+$('pwConfirmGo').onclick=function(){
+  var pw=$('pwConfirmInput').value;
+  if(!pw){$('pwConfirmErr').textContent='Digite sua senha.';return}
+  if(!sb||!userMail||!pwOk){$('pwConfirm').classList.add('hide');return}
+  var go=$('pwConfirmGo');go.disabled=true;
+  sb.auth.signInWithPassword({email:userMail,password:pw}).then(function(r){
+    go.disabled=false;
+    if(r.error){$('pwConfirmErr').textContent='Senha incorreta. Tente de novo.';return}
+    var cb=pwOk;pwOk=null;$('pwConfirm').classList.add('hide');cb();
+  });
+};
+$('pwConfirmInput').addEventListener('keydown',function(e){if(e.key==='Enter')$('pwConfirmGo').click()});
 
 /* ---------- login (Supabase) ---------- */
 var mode='in';
