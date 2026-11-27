@@ -150,9 +150,44 @@ html,body{overflow-x:hidden;max-width:100%}
 #mascOv .grid8 div{position:relative;aspect-ratio:1;background:rgba(255,255,255,.05);border-radius:10px;display:flex;align-items:center;justify-content:center}
 #mascOv .grid8 img{width:80%;height:80%;object-fit:contain}
 #mascOv .grid8 button{position:absolute;top:-6px;right:-6px;width:22px;height:22px;border-radius:50%;padding:0;font-size:13px}
+
+#bgscene{position:fixed;inset:0;z-index:0;pointer-events:none;overflow:hidden;opacity:.6;background:radial-gradient(ellipse at 80% 8%,#241a5e 0%,#140f3e 38%,#0a0824 66%,#05040f 100%)}
+#bgscene svg{position:absolute;bottom:0;left:60%;width:max(150%,1500px);height:auto;transform:translateX(-50%)}
+#bgscene .moon{position:absolute;top:86px;right:4%;width:48px;height:48px;border-radius:50%;background:radial-gradient(circle at 38% 35%,#fff8e6,#f4d58d 55%,#caa65c 100%);box-shadow:0 0 50px 14px rgba(244,213,141,.3),0 0 110px 40px rgba(185,168,255,.1)}
+@media(max-width:600px){#bgscene .moon{width:30px;height:30px;top:150px;right:5%}#bgscene svg{left:76%}}
 </style>
 </head>
 <body>
+<div id="bgscene"><div class="moon"></div><svg viewBox="0 0 1400 760" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="xMidYMax slice">
+  <defs>
+    <linearGradient id="duneFar" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2a2166"/><stop offset="1" stop-color="#1a1448"/>
+    </linearGradient>
+    <linearGradient id="duneNear" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#171240"/><stop offset="1" stop-color="#0b0930"/>
+    </linearGradient>
+    <linearGradient id="towerG" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f275f"/><stop offset="1" stop-color="#15123a"/>
+    </linearGradient>
+  </defs>
+  <path d="M0 520 Q180 470 380 500 T760 480 T1120 510 T1400 470 V760 H0 Z" fill="url(#duneFar)" opacity=".75"/>
+  <g transform="translate(980,170)">
+    <path d="M-10 0 h20 l10 36 h-40 Z" fill="url(#towerG)"/>
+    <path d="M-30 36 h60 l8 34 h-76 Z" fill="url(#towerG)"/>
+    <path d="M-38 70 h76 l10 40 h-96 Z" fill="url(#towerG)"/>
+    <path d="M-48 110 h96 l14 300 h-124 Z" fill="url(#towerG)"/>
+    <path d="M-62 410 h148 l20 46 h-188 Z" fill="url(#towerG)"/>
+    <rect x="-10" y="130" width="8" height="18" fill="#f4d58d" opacity=".55"/>
+    <rect x="6" y="160" width="8" height="18" fill="#f4d58d" opacity=".4"/>
+    <rect x="-18" y="200" width="8" height="18" fill="#f4d58d" opacity=".5"/>
+    <rect x="4" y="250" width="8" height="18" fill="#f4d58d" opacity=".35"/>
+  </g>
+  <path d="M0 620 Q220 560 460 600 T900 570 T1400 610 V760 H0 Z" fill="url(#duneNear)"/>
+  <g fill="#f4d58d" opacity=".7">
+    <circle cx="120" cy="110" r="1.6"/><circle cx="260" cy="70" r="1.3"/><circle cx="980" cy="90" r="1.6"/>
+    <circle cx="1180" cy="140" r="1.3"/><circle cx="1300" cy="60" r="1.6"/><circle cx="60" cy="220" r="1.2"/>
+  </g>
+</svg></div>
 <canvas id="sky"></canvas>
 
 <div class="wrap" id="app">
