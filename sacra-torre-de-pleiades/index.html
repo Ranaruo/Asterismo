@@ -60,9 +60,9 @@ button.x{background:none;border:0;padding:4px 8px;color:var(--muted);font-size:1
 button.x:hover{color:var(--bad);box-shadow:none;transform:none}
 button.sm{padding:6px 12px;font-size:13px}
 .row{display:grid;gap:10px;grid-template-columns:2fr 1.3fr 1fr}
-.row2{display:grid;gap:10px;grid-template-columns:1fr 1fr;margin-top:10px}
-.row3{display:grid;gap:10px;grid-template-columns:1fr 1fr 1fr;margin-top:10px}
-@media(max-width:520px){.row,.row2,.row3{grid-template-columns:1fr}}
+.row2{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));margin-top:10px}
+.row3{display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(100px,1fr));margin-top:10px}
+@media(max-width:520px){.row{grid-template-columns:1fr}}
 .chk{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:13px;margin:0}
 .chk input{width:auto}
 .add{margin-top:12px;width:100%}
@@ -1244,10 +1244,11 @@ function renderInvoices(){
     pb.onclick=function(){i.paid=!i.paid;save();render()};
     var x=el('button','x','×');x.title='Remover';x.onclick=function(){confirmDelete('excluir essa fatura',function(){S.invoices=S.invoices.filter(function(z){return z.id!==i.id});save();render()})};
     li.appendChild(l);li.appendChild(box);li.appendChild(v);li.appendChild(ed);li.appendChild(pb);li.appendChild(x);ul.appendChild(li);
-    var ef=document.createElement('li');ef.className='item hide';ef.style.cssText='flex-wrap:wrap;gap:8px;background:rgba(255,255,255,.03)';
-    ef.innerHTML='<div class="row3" style="flex:1;min-width:260px;margin-top:0"><div><label>Valor (R$)</label><input type="number" min="0.01" step="0.01" class="eval"></div><div><label>Fecha em</label><input type="date" class="eclose"></div><div><label>Vence em</label><input type="date" class="edue"></div></div>';
+    var ef=document.createElement('li');ef.className='item hide';ef.style.cssText='display:flex;flex-direction:column;align-items:stretch;gap:10px;background:rgba(255,255,255,.03)';
+    ef.innerHTML='<div class="row3" style="width:100%;margin-top:0"><div><label>Valor (R$)</label><input type="number" min="0.01" step="0.01" class="eval"></div><div><label>Fecha em</label><input type="date" class="eclose"></div><div><label>Vence em</label><input type="date" class="edue"></div></div>';
+    var efBtns=el('div',null,null);efBtns.style.cssText='display:flex;gap:8px';
     var sv=el('button','sm','Salvar'),cc=el('button','ghost sm','Cancelar');
-    ef.appendChild(sv);ef.appendChild(cc);ul.appendChild(ef);
+    efBtns.appendChild(sv);efBtns.appendChild(cc);ef.appendChild(efBtns);ul.appendChild(ef);
     ed.onclick=function(){
       ef.querySelector('.eval').value=i.val;ef.querySelector('.eclose').value=i.close;ef.querySelector('.edue').value=i.due;
       ef.classList.remove('hide');ed.scrollIntoView&&ed.scrollIntoView({block:'nearest'});
