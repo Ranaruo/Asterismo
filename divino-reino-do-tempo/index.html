@@ -1545,8 +1545,24 @@ function ytQuality(o){
   var W=YTW[q],H=W*9/16,ex=Math.max(H*.13,62),cw=host.clientWidth,chh=host.clientHeight,sc=Math.min(cw/W,chh/H);
   f.style.width=W+'px';f.style.height=(H+2*ex)+'px';f.style.transformOrigin='0 0';f.style.transform='scale('+sc+')';
   f.style.left=((cw-W*sc)/2)+'px';f.style.top=((chh-H*sc)/2-ex*sc)+'px';
-  try{o.p.setPlaybackQuality({'2160':'hd2160','1440':'hd1440','1080':'hd1080','720':'hd720','480':'large','360':'medium','240':'small'}[q])}catch(e){}
+  ytForceQ(o,{'2160':'hd2160','1440':'hd1440','1080':'hd1080','720':'hd720','480':'large','360':'medium','240':'small'}[q]);
 }
+/* comandos internos do player (o YouTube não documenta, mas ainda aceita em muitos casos) */
+function ytForceQ(o,k){
+  if(!k)return;
+  try{o.p.setPlaybackQuality(k)}catch(e){}
+  try{if(o.p.setPlaybackQualityRange)o.p.setPlaybackQualityRange(k,k)}catch(e){}
+  try{var w=o.p.getIframe().contentWindow;
+    w.postMessage(JSON.stringify({event:'command',func:'setPlaybackQualityRange',args:[k,k],id:1,channel:'widget'}),'*');
+    w.postMessage(JSON.stringify({event:'command',func:'setPlaybackQuality',args:[k],id:1,channel:'widget'}),'*');
+  }catch(e){}
+}
+/* reaplica de tempos em tempos enquanto não pega */
+setInterval(function(){
+  if(!cur||cur.kind!=='yt'||!want)return;var q=lsGet('sala-ytq','auto');if(!YTW[q])return;
+  var k={'2160':'hd2160','1440':'hd1440','1080':'hd1080','720':'hd720','480':'large','360':'medium','240':'small'}[q],now='';try{now=cur.p.getPlaybackQuality()}catch(e){}
+  if(now&&now!==k)ytForceQ(cur,k);
+},4000);
 if(window.ResizeObserver){ytRO=new ResizeObserver(function(){if(cur&&cur.kind==='yt')ytQuality(cur)});ytRO.observe($('host'))}
 
 var QL=[['3000000','Boa','3 Mbps'],['6000000','Alta','6 Mbps'],['10000000','Máxima','10 Mbps'],['16000000','Ultra','16 Mbps']];
