@@ -2993,7 +2993,11 @@ startAuth();
 (function(){
   var btn=document.getElementById('installBtn'),ov=document.getElementById('installOv'),txt=document.getElementById('installTxt'),deferred=null;
   var standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
-  if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(function(){});
+  if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(function(rg){
+    /* versão nova publicada: recarrega uma vez sozinho */
+    var had=!!navigator.serviceWorker.controller;navigator.serviceWorker.addEventListener('controllerchange',function(){if(had&&!window.__swReloaded){window.__swReloaded=1;location.reload()}});
+    document.addEventListener('visibilitychange',function(){if(!document.hidden)rg.update().catch(function(){})});
+  }).catch(function(){});
   if(standalone){try{localStorage.setItem('pwa-installed','1')}catch(e){}document.getElementById('pwaCard').classList.add('hide');return} /* já está aberto como app */
   btn.classList.remove('hide');
   addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e});
