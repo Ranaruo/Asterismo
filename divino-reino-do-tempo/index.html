@@ -376,14 +376,16 @@ ol.steps{margin:0;padding-left:20px;color:#d6d1f6;font-size:13px;line-height:1.6
 
 <div id="acvM" class="modal hide"><div class="box">
   <h3>🎞 ADICIONAR AO ACERVO</h3>
-  <div class="hint">Suba o vídeo no R2 da Cloudflare (balde <b>divino-reino-videos</b>) e cole aqui o link público dele. De preferência .mp4 (H.264), que toca em qualquer celular.</div>
+  <div class="hint">Envie o vídeo do seu PC por aqui (vai direto pro R2 da Cloudflare) ou cole um link: R2, YouTube ou Spotify. De preferência .mp4 (H.264), que toca em qualquer celular.</div>
   <div class="row" style="display:grid;gap:10px;margin-top:10px">
     <div><label for="aTit">Título do episódio</label><input id="aTit" type="text" maxlength="160" placeholder="Ex.: O começo de tudo"></div>
     <div style="display:grid;grid-template-columns:1fr 110px;gap:10px"><div><label for="aSer">Série / coleção</label><input id="aSer" type="text" maxlength="120" placeholder="Opcional" list="aSerList"><datalist id="aSerList"></datalist></div><div><label for="aEp">Episódio</label><input id="aEp" type="text" maxlength="20" placeholder="Ex.: 1"></div></div>
-    <div><label for="aLeg">Link do vídeo (original / legendado)</label><input id="aLeg" type="url" placeholder="https://pub-….r2.dev/episodio1.mp4"></div>
-    <div><label for="aDub">Link da versão dublada (opcional)</label><input id="aDub" type="url" placeholder="https://pub-….r2.dev/episodio1-dub.mp4"></div>
-    <div><label for="aSubs">Legendas (opcional) — uma por linha: <i>nome | link .srt/.vtt</i></label><textarea id="aSubs" rows="3" style="width:100%;background:rgba(8,7,30,.75);border:1px solid var(--panel-b);border-radius:12px;padding:10px 12px;color:var(--text);font:inherit" placeholder="Português | https://pub-….r2.dev/episodio1.pt.vtt"></textarea></div>
+    <div><label for="aLeg">Vídeo (original / legendado)</label><div class="urlbar"><input id="aLeg" type="url" placeholder="https://pub-….r2.dev/episodio1.mp4"><button type="button" class="ghost sm" data-up="aLeg">📁 Do PC</button></div></div>
+    <div><label for="aDub">Versão dublada (opcional)</label><div class="urlbar"><input id="aDub" type="url" placeholder="https://pub-….r2.dev/episodio1-dub.mp4"><button type="button" class="ghost sm" data-up="aDub">📁 Do PC</button></div></div>
+    <div><label for="aSubs">Legendas (opcional) — uma por linha: <i>nome | link .srt/.vtt</i> <button type="button" class="ghost sm" data-up="aSubs" style="margin-left:6px;padding:3px 10px">📁 Legenda do PC</button></label><textarea id="aSubs" rows="3" style="width:100%;background:rgba(8,7,30,.75);border:1px solid var(--panel-b);border-radius:12px;padding:10px 12px;color:var(--text);font:inherit" placeholder="Português | https://pub-….r2.dev/episodio1.pt.vtt"></textarea></div>
   </div>
+  <div id="aUpW" class="hide" style="margin-top:10px"><div class="hint" id="aUpT"></div><div style="height:8px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:6px"><i id="aUpB" style="display:block;height:100%;width:0;background:linear-gradient(90deg,#6d5bff,#e8c872)"></i></div></div>
+  <input type="file" id="aUpIn" class="hide">
   <div class="err" id="aErr"></div>
   <div class="hint">Use o acervo só com vídeos seus, dos seus amigos ou que vocês podem compartilhar.</div>
   <div class="acts"><button id="aGo">Guardar no acervo</button><button class="ghost" id="aCancel">Cancelar</button></div>
@@ -1479,7 +1481,34 @@ $('acvAdd').onclick=function(){
   ['aTit','aSer','aEp','aLeg','aDub','aSubs'].forEach(function(i){$(i).value=''});$('aErr').textContent='';$('aGo').disabled=false;$('acvM').classList.remove('hide');
 };
 $('aLeg').addEventListener('change',function(){if(!$('aTit').value){var n=decodeURIComponent(this.value.split('?')[0].split('/').pop()||'').replace(/\.[a-z0-9]+$/i,'').replace(/[_.-]+/g,' ').trim();$('aTit').value=n}});
-$('aCancel').onclick=function(){$('acvM').classList.add('hide')};
+$('aCancel').onclick=function(){if(upXhr&&!confirm('Cancelar o envio em andamento?'))return;if(upXhr){try{upXhr.abort()}catch(e){}upXhr=null}$('acvM').classList.add('hide')};
+/* envio direto do PC pro R2: o Supabase gera uma autorização temporária e o navegador manda o arquivo */
+var upXhr=null,upTarget='';
+[].slice.call(document.querySelectorAll('[data-up]')).forEach(function(b){b.onclick=function(){if(upXhr){toast('Espere o envio atual terminar.');return}upTarget=b.dataset.up;var i=$('aUpIn');i.accept=upTarget==='aSubs'?'.srt,.vtt':'video/*,.mkv,.mp4,.webm,.m4v,.mov';i.click()}});
+$('aUpIn').addEventListener('change',function(){
+  var f=this.files[0];this.value='';if(!f)return;var tgt=upTarget;
+  if(tgt!=='aSubs'&&/\.(mkv|avi|mov)$/i.test(f.name)&&!confirm('“'+f.name+'” não é .mp4: pode não tocar no celular (principalmente iPhone). Enviar mesmo assim?'))return;
+  if(tgt==='aLeg'&&!$('aTit').value)$('aTit').value=f.name.replace(/\.[^.]+$/,'').replace(/[_.]+/g,' ').trim();
+  $('aErr').textContent='';$('aUpW').classList.remove('hide');$('aUpB').style.width='0';$('aUpT').textContent='Pedindo autorização…';$('aGo').disabled=true;
+  sb.functions.invoke('r2-upload',{body:{name:f.name,size:f.size}}).then(function(r){
+    var d=r.data;if(r.error||!d||!d.url){var m=d&&d.error;if(!m&&r.error&&r.error.context&&r.error.context.json)return r.error.context.json().then(function(j){throw new Error(j.error||'falhou')});throw new Error(m||(r.error&&r.error.message)||'falhou')}
+    return new Promise(function(res,rej){
+      var x=new XMLHttpRequest();upXhr=x;x.open('PUT',d.url);x.setRequestHeader('Content-Type',f.type||(/\.vtt$/i.test(f.name)?'text/vtt':/\.srt$/i.test(f.name)?'application/x-subrip':'video/mp4'));
+      var t0=Date.now();
+      x.upload.onprogress=function(e){if(!e.lengthComputable)return;var p=e.loaded/e.total,sp=e.loaded/Math.max(1,(Date.now()-t0)/1000),left=(e.total-e.loaded)/Math.max(1,sp);
+        $('aUpB').style.width=(p*100).toFixed(1)+'%';$('aUpT').textContent='Enviando '+f.name+' — '+Math.round(p*100)+'% · '+(sp/1048576).toFixed(1)+' MB/s · falta '+(left>90?Math.round(left/60)+' min':Math.round(left)+' s')};
+      x.onload=function(){upXhr=null;if(x.status>=200&&x.status<300)res(d.publicUrl);else rej(new Error('a Cloudflare recusou ('+x.status+'). Confira o CORS do balde (precisa liberar PUT).'))};
+      x.onerror=function(){upXhr=null;rej(new Error('falha de conexão. Confira o CORS do balde (precisa liberar PUT) e a internet.'))};
+      x.onabort=function(){upXhr=null;rej(new Error('envio cancelado'))};
+      $('aUpT').textContent='Enviando '+f.name+'…';x.send(f);
+    });
+  }).then(function(u){
+    if(tgt==='aSubs'){var n=/\.pt|port|pt-br/i.test(f.name)?'Português':/\.en|ingl|eng/i.test(f.name)?'Inglês':f.name.replace(/\.[^.]+$/,'');$('aSubs').value=($('aSubs').value.trim()?$('aSubs').value.trim()+'\n':'')+n+' | '+u}
+    else $(tgt).value=u;
+    $('aUpT').textContent='✓ '+f.name+' enviado.';$('aUpB').style.width='100%';$('aGo').disabled=false;
+  }).catch(function(e){$('aGo').disabled=false;$('aUpW').classList.add('hide');$('aErr').textContent='Não consegui enviar: '+(e.message||e)});
+});
+window.addEventListener('beforeunload',function(e){if(upXhr){e.preventDefault();e.returnValue=''}});
 $('aGo').onclick=function(){
   var t=$('aTit').value.trim(),lg=$('aLeg').value.trim(),db=$('aDub').value.trim();
   if(!t){$('aErr').textContent='Dê um título.';return}
