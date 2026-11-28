@@ -548,6 +548,7 @@ function makeFile(url,host){
   var v=document.createElement('video');v.src=url;v.playsInline=true;v.preload='auto';
   host.appendChild(v);
   v.addEventListener('ended',ended);
+  v.addEventListener('waiting',function(){if(cur&&cur.el===v&&!v.seeking)onStall()});
   v.addEventListener('error',function(){
     var c=v.error&&v.error.code,msg;
     if(c===4&&/\.mkv(\?|$)/i.test(v.currentSrc||url))msg='Esse .mkv não toca no navegador (provavelmente H.265/10 bits ou áudio incompatível). Converta para MP4 H.264 (HandBrake) e suba de novo.';
@@ -644,16 +645,39 @@ function applyVol(){if(cur)cur.setVol(vol,muted)}
 
 /* ações locais: sempre vão para o outro lado */
 function lPlay(){if(!cur)return;want=true;cur.play();send({t:'ctl',a:'play',time:cur.time()});ui()}
-function lPause(){if(!cur)return;want=false;cur.pause();send({t:'ctl',a:'pause',time:cur.time()});ui()}
-function lSeek(t){if(!cur)return;t=Math.max(0,t);cur.seek(t);send({t:'ctl',a:'seek',time:t});ui()}
+function lPause(){if(!cur)return;want=false;lPause2();cur.pause();send({t:'ctl',a:'pause',time:cur.time()});ui()}
+function lSeek(t){if(!cur)return;t=Math.max(0,t);cur.seek(t);send({t:'ctl',a:'seek',time:t});holdStart(true);ui()}
+function lPause2(){hold.on=false;hold.peers={}}
+/* ---------- esperar todo mundo carregar ----------
+   ao voltar/avançar (ou quando o vídeo de alguém trava pra carregar), todos pausam no mesmo ponto
+   e só dão play juntos quando o mais lento estiver pronto (máx. 12 s) */
+var hold={on:false,peers:{},self:true,t0:0,told:false};
+function holdStart(all){
+  if(!cur||cur.kind!=='file'||!want||!ch)return;
+  hold.on=true;hold.t0=Date.now();hold.self=false;hold.told=false;
+  if(all)peers().forEach(function(id){if(id!==me.id)hold.peers[id]=1});
+  cur.pause();
+}
+function holdEnd(){hold.on=false;hold.peers={};if(want&&cur){cur.play()}ui()}
+function onStall(){if(!want||hold.on||!ch||!cur||cur.kind!=='file')return;hold.on=true;hold.t0=Date.now();hold.self=false;hold.told=false;send({t:'buf',on:1,time:cur.time()})}
+setInterval(function(){
+  if(!hold.on)return;
+  var v=cur&&cur.el;if(!v||!want){hold.on=false;hold.peers={};return}
+  var pr=peers();Object.keys(hold.peers).forEach(function(id){if(pr.indexOf(id)<0)delete hold.peers[id]});
+  if(!hold.self&&v.readyState>=3&&!v.seeking){hold.self=true;send({t:'buf',on:0,time:cur.time()})}
+  var waitN=Object.keys(hold.peers).length;
+  if(!hold.told&&Date.now()-hold.t0>800&&(waitN||!hold.self)){hold.told=true;toast(hold.self?'⏳ Esperando o vídeo dos outros carregar…':'⏳ Carregando… os outros esperam você.',2500)}
+  if(Date.now()-hold.t0>12000){hold.peers={};hold.self=true}
+  if(hold.self&&!Object.keys(hold.peers).length)holdEnd();
+},200);
 function toggle(){want?lPause():lPlay()}
 /* ações remotas */
 function remote(m){
   if(!cur)return;
   var who=m.name||'Alguém';
   if(m.a==='play'){want=true;if(Math.abs(cur.time()-m.time)>0.8)cur.seek(m.time);cur.play();sys(who+' deu play.')}
-  else if(m.a==='pause'){want=false;cur.pause();if(Math.abs(cur.time()-m.time)>0.5)cur.seek(m.time);sys(who+' pausou.')}
-  else if(m.a==='seek'){cur.seek(m.time);sys(who+' foi para '+fmt(m.time)+'.')}
+  else if(m.a==='pause'){want=false;lPause2();cur.pause();if(Math.abs(cur.time()-m.time)>0.5)cur.seek(m.time);sys(who+' pausou.')}
+  else if(m.a==='seek'){cur.seek(m.time);holdStart(true);sys(who+' foi para '+fmt(m.time)+'.')}
   ui();
 }
 
@@ -1302,6 +1326,11 @@ $('audSel').addEventListener('change',function(){
 function onMsg(m){
   if(!m||m.from===me.id)return;
   if(m.t==='ctl')remote(m);
+  else if(m.t==='buf'){
+    if(!cur||cur.kind!=='file')return;
+    if(m.on){if(!want)return;hold.peers[m.from]=1;if(!hold.on){hold.on=true;hold.t0=Date.now();hold.self=true;hold.told=false;cur.pause()}}
+    else{delete hold.peers[m.from];if(hold.on&&m.time!=null&&Math.abs(cur.time()-m.time)>0.6&&!Object.keys(hold.peers).length){cur.seek(m.time);hold.self=false}}
+  }
   else if(m.t==='load'){loadVideo(m.url,true);sys((m.name||'Alguém')+' carregou um vídeo.')}
   else if(m.t==='chat'){chatLine(m.name||'?',m.text,false);if(/^\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}]*$/u.test(m.text||''))floatEmo(m.text)}
   else if(m.t==='sub'){
@@ -1351,6 +1380,7 @@ function onMsg(m){
     }
   }
   else if(m.t==='hb'){
+    if(hold.on)return;
     if(cur&&cur.kind!=='rx'&&want&&Math.abs(cur.time()-m.time)>2)cur.seek(m.time);
   }
 }
@@ -1538,7 +1568,9 @@ $('acvQ').addEventListener('input',renderAcv);
 if(sb){sb.auth.getSession().then(function(r){acvUser=r.data.session?r.data.session.user:null;renderAcv()});sb.auth.onAuthStateChange(function(ev,ss){acvUser=ss?ss.user:null;renderAcv()})}
 acvFetch();
 var acvAfter=null;
+var ACV_DONO='70a2fa55-7163-41d1-b439-1f3376ce199d';
 $('acvAdd').onclick=function(){
+  if(acvUser&&acvUser.id!==ACV_DONO){toast('Só o dono do site pode adicionar vídeos ao acervo.',4000);return}
   if(!acvUser){acvAfter=function(){$('acvAdd').click()};$('lgErr').textContent='';$('logM').classList.remove('hide');setTimeout(function(){$('lgMail').focus()},50);return}
   ['aTit','aSer','aEp','aLeg','aDub','aSubs','aAudLeg','aAudDub','aAuds'].forEach(function(i){$(i).value=''});$('aUpL').textContent='';$('aAudInfo').classList.add('hide');$('aErr').textContent='';$('aUpW').classList.add('hide');$('aUpW').classList.add('hide');$('aGo').disabled=false;$('acvM').classList.remove('hide');
 };
