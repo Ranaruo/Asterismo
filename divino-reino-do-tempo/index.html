@@ -701,7 +701,7 @@ function remote(m){
 
 
 /* ---------- transmitir arquivo do PC (P2P, WebRTC) ---------- */
-var lastAud={},lang=lsGet('sala-lang','leg'),altAvail=false,hostAlt=false,hostSid='',rxSid='',rxAud=[],lastMain=null,pendingAlt=null;
+var lastAud={},lang='dub',altAvail=false,hostAlt=false,hostSid='',rxSid='',rxAud=[],lastMain=null,pendingAlt=null;
 var icePend={};
 var hosting=false,pendingWant={},peersRtc={},rxHostId='',strVideoEl=null,gainNode=null,actx=null,strStream=null;
 var ICE=(cfg.ICE_SERVERS&&cfg.ICE_SERVERS.length)?cfg.ICE_SERVERS:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'},{urls:['turn:openrelay.metered.ca:80','turn:openrelay.metered.ca:443','turn:openrelay.metered.ca:443?transport=tcp','turns:openrelay.metered.ca:443?transport=tcp'],username:'openrelayproject',credential:'openrelayproject'}];
@@ -1012,8 +1012,7 @@ $('bLang').onclick=function(){
   audPref='';lsSet('sala-audpref','');
   if(cur&&cur.acv&&acvAud(cur.acv)&&cur.setAud){cur.setAud(acvAud(cur.acv));renderAudPick()}
   else if(cur&&cur.acv&&cur.swap)cur.swap(lang==='dub'&&cur.acv.url_dub?cur.acv.url_dub:cur.acv.url_leg);
-  if(lang==='dub'){subSel='';$('subSel').value='';clearSubTxt()}
-  else if(!subSel&&subs.length){subSel=subs[0].id;$('subSel').value=subSel}
+  if(!subSel&&subs.length){subSel=subs[0].id;$('subSel').value=subSel}
   toast(lang==='dub'?'Áudio dublado (só para você).':'Áudio original com legenda (só para você).');
 };
 $('altBtn').onclick=function(){$('altIn').click()};
@@ -1141,7 +1140,7 @@ $('trkGo').onclick=function(){
     });
     if(subNums.length){
       var first=subs.filter(function(x){return x.mine})[0];
-      if(first&&lang!=='dub'){subSel=first.id;$('subSel').value=first.id}
+      if(first&&!subSel){subSel=first.id;$('subSel').value=first.id}
     }
     sys('Faixas extraídas: '+(useAud?'áudio original + dublado, ':'')+subNums.length+' legenda(s).');
   }).catch(function(e){
@@ -1213,9 +1212,17 @@ function renderSubSel(){
 function addSub(x,announce){
   if(subs.some(function(y){return y.id===x.id}))return;
   subs.push(x);renderSubSel();
-  if(!subSel&&announce){subSel=x.id;$('subSel').value=x.id}
+  if(announce&&!subSel){subSel=x.id;$('subSel').value=x.id}
+  else if(!x.mine)autoSub(x.id,x.label||'');
 }
-function clearSubs(){subs=[];subSel='';renderSubSel();clearSubTxt();embSig=''}
+/* legenda sempre ligada ao começar: escolhe a primeira, e troca pra uma em português se aparecer */
+function isPt(n){return /portugu|pt-?br|\bpor\b|brazil|brasil/i.test(n||'')}
+function autoSub(id,label){
+  var curS=subs.filter(function(y){return y.id===subSel})[0];
+  if(!subSel||(!isPt(curS&&curS.label)&&isPt(label)&&!subUserPick)){subSel=id;$('subSel').value=id}
+}
+var subUserPick=false;
+function clearSubs(){subs=[];subSel='';subUserPick=false;renderSubSel();clearSubTxt();embSig=''}
 function shareSub(x,to){
   // manda em pedaços pequenos para não estourar o limite de mensagem
   var chunks=[],cur2=[],len=0,total=0;
@@ -1246,7 +1253,7 @@ $('subIn').addEventListener('change',function(){
     });
   });
 });
-$('subSel').addEventListener('change',function(){subSel=this.value;clearSubTxt()});
+$('subSel').addEventListener('change',function(){subSel=this.value;subUserPick=true;clearSubTxt()});
 function clearSubTxt(){$('subtxt').textContent='';$('subtop').textContent='';$('subtxt').setAttribute('data-t','');}
 function bgr2rgb(h){h=('000000'+h).slice(-6);return '#'+h.slice(4,6)+h.slice(2,4)+h.slice(0,2)}
 // transforma o texto (com marcas <i>, {\i1}, \an8 etc.) em linhas de trechos estilizados
@@ -1552,7 +1559,7 @@ function acvAudList(it){
   else if(it.url_dub){L.push({key:'leg',nome:'Original (legendado)',url:it.url_leg});L.push({key:'dub',nome:'Dublado',url:it.url_dub})}
   return L;
 }
-var audPref=lsGet('sala-audpref')||'';
+var audPref='';
 function acvAudPick(it){
   var L=acvAudList(it);if(!L.length)return null;
   var x=L.filter(function(a){return a.key===audPref})[0];
@@ -1588,7 +1595,7 @@ function acvSubs(a){
     fetch(L.url).then(function(r){if(!r.ok)throw 0;return r.arrayBuffer()}).then(function(buf){
       var cues=parseSubs(decodeText(buf),L.url.split('?')[0]);if(!cues.length)return;
       addSub({id:'acv:'+a.id+':'+k,label:L.nome||('Legenda '+(k+1)),cues:cues,mine:false},false);
-      if(k===0&&lang!=='dub'&&!subSel){subSel='acv:'+a.id+':0';$('subSel').value=subSel}
+      autoSub('acv:'+a.id+':'+k,L.nome||'');
     }).catch(function(){sys('⚠ Não consegui baixar a legenda “'+(L.nome||L.url)+'”. Confira se o link está público e se o CORS do balde está liberado.')});
   });
 }
