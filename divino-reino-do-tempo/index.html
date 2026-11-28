@@ -1490,6 +1490,7 @@ $('aUpIn').addEventListener('change',function(){
   if(tgt!=='aSubs'&&/\.(mkv|avi|mov)$/i.test(f.name)&&!confirm('“'+f.name+'” não é .mp4: pode não tocar no celular (principalmente iPhone). Enviar mesmo assim?'))return;
   if(tgt==='aLeg'&&!$('aTit').value)$('aTit').value=f.name.replace(/\.[^.]+$/,'').replace(/[_.]+/g,' ').trim();
   $('aErr').textContent='';$('aUpW').classList.remove('hide');$('aUpB').style.width='0';$('aUpT').textContent='Pedindo autorização…';$('aGo').disabled=true;
+  var mkvSubs=(tgt!=='aSubs'&&window.MKV&&/\.(mkv|webm)$/i.test(f.name));
   sb.functions.invoke('r2-upload',{body:{name:f.name,size:f.size}}).then(function(r){
     var d=r.data;if(r.error||!d||!d.url){var m=d&&d.error;if(!m&&r.error&&r.error.context&&r.error.context.json)return r.error.context.json().then(function(j){throw new Error(j.error||'falhou')});throw new Error(m||(r.error&&r.error.message)||'falhou')}
     return new Promise(function(res,rej){
@@ -1505,9 +1506,44 @@ $('aUpIn').addEventListener('change',function(){
   }).then(function(u){
     if(tgt==='aSubs'){var n=/\.pt|port|pt-br/i.test(f.name)?'Português':/\.en|ingl|eng/i.test(f.name)?'Inglês':f.name.replace(/\.[^.]+$/,'');$('aSubs').value=($('aSubs').value.trim()?$('aSubs').value.trim()+'\n':'')+n+' | '+u}
     else $(tgt).value=u;
-    $('aUpT').textContent='✓ '+f.name+' enviado.';$('aUpB').style.width='100%';$('aGo').disabled=false;
+    $('aUpT').textContent='✓ '+f.name+' enviado.';$('aUpB').style.width='100%';
+    if(mkvSubs)return mkvSubsToR2(f).then(function(){$('aGo').disabled=false});
+    $('aGo').disabled=false;
   }).catch(function(e){$('aGo').disabled=false;$('aUpW').classList.add('hide');$('aErr').textContent='Não consegui enviar: '+(e.message||e)});
 });
+/* tira as legendas de texto de dentro do .mkv (no seu PC), converte pra .vtt e sobe pro R2 */
+function toVtt(cues){
+  function ts(x){x=Math.max(0,x);var h=Math.floor(x/3600),m=Math.floor(x%3600/60),s=(x%60).toFixed(3);return (h<10?'0':'')+h+':'+(m<10?'0':'')+m+':'+(s<10?'0':'')+s}
+  return 'WEBVTT\n\n'+cues.map(function(c){return ts(c[0])+' --> '+ts(c[1])+'\n'+String(c[2]).replace(/-->/g,'->').replace(/\n{2,}/g,'\n')}).join('\n\n')+'\n';
+}
+function r2Put(name,blob,type){
+  return sb.functions.invoke('r2-upload',{body:{name:name,size:blob.size}}).then(function(r){
+    var d=r.data;if(r.error||!d||!d.url)throw new Error((d&&d.error)||'sem autorização');
+    return fetch(d.url,{method:'PUT',headers:{'Content-Type':type},body:blob}).then(function(x){if(!x.ok)throw new Error('a Cloudflare recusou ('+x.status+')');return d.publicUrl});
+  });
+}
+function mkvSubsToR2(f){
+  $('aUpT').textContent='Procurando legendas dentro do vídeo…';$('aUpB').style.width='0';
+  return MKV.probe(f).then(function(info){
+    var subs=info.tracks.filter(function(t){return t.type===17&&MKV.isTextSub(t.codec)});
+    var img=info.tracks.filter(function(t){return t.type===17&&!MKV.isTextSub(t.codec)}).length;
+    if(!subs.length){$('aUpT').textContent='✓ Vídeo enviado. '+(img?'As legendas dele são em imagem e não dá pra usar; envie um .srt/.vtt separado.':'Ele não tem legendas dentro.');return}
+    var want=new Set(subs.map(function(t){return t.num}));
+    return MKV.extract(f,info,want,function(p){$('aUpB').style.width=Math.round(p*100)+'%';$('aUpT').textContent='Lendo as legendas do vídeo… '+Math.round(p*100)+'% (no seu PC)'},function(){return false}).then(function(frames){
+      var base=f.name.replace(/\.[^.]+$/,''),ch=Promise.resolve(),n=0,lines=[];
+      subs.forEach(function(t){ch=ch.then(function(){
+        var cues=MKV.subToCues(t,frames[t.num]||[]);if(!cues.length)return;
+        var nome=(LANGS[t.lang]||t.lang||'Legenda')+(t.name?' – '+t.name:'');
+        $('aUpT').textContent='Enviando legenda: '+nome+'…';
+        return r2Put(base+'.'+(t.lang||'sub')+'.'+t.num+'.vtt',new Blob([toVtt(cues)],{type:'text/vtt'}),'text/vtt').then(function(u){n++;lines.push(nome.replace(/\|/g,'/')+' | '+u)});
+      })});
+      return ch.then(function(){
+        if(lines.length){var cur2=$('aSubs').value.trim();$('aSubs').value=(cur2?cur2+'\n':'')+lines.join('\n')}
+        $('aUpB').style.width='100%';$('aUpT').textContent='✓ Vídeo enviado + '+n+' legenda(s) de dentro dele'+(img?' ('+img+' em imagem ficaram de fora)':'')+'.';
+      });
+    });
+  }).catch(function(e){$('aUpT').textContent='✓ Vídeo enviado, mas não consegui ler as legendas de dentro dele ('+(e.message||e)+'). Envie um .srt/.vtt separado.'});
+}
 window.addEventListener('beforeunload',function(e){if(upXhr){e.preventDefault();e.returnValue=''}});
 $('aGo').onclick=function(){
   var t=$('aTit').value.trim(),lg=$('aLeg').value.trim(),db=$('aDub').value.trim();
