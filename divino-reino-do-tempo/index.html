@@ -1499,7 +1499,21 @@ function wake(){
 function fsState(){
   var st=$('stage'),on=!!(document.fullscreenElement||document.webkitFullscreenElement)||st.classList.contains('pfs');
   st.classList.toggle('fsOn',on);wake();
+  /* alguns PCs (vídeo H.265 com aceleração de hardware) perdem a imagem ao sair da tela cheia: força redesenhar */
+  [80,400,1200].forEach(function(ms){setTimeout(kickVideo,ms)});
 }
+function kickVideo(){
+  var v=cur&&cur.el;if(!v||v.tagName!=='VIDEO'||v.srcObject)return;
+  v.style.transform='translateZ(0)';v.style.opacity='0.999';
+  requestAnimationFrame(function(){requestAnimationFrame(function(){v.style.transform='';v.style.opacity=''})});
+  if(v.paused&&v.readyState>=2){try{v.currentTime=v.currentTime+0.001}catch(e){}}
+  else if(!v.paused&&v.requestVideoFrameCallback){
+    /* se nenhum quadro novo aparecer em 700 ms, dá um empurrãozinho no tempo pra o decodificador mandar imagem de novo */
+    var got=false;v.requestVideoFrameCallback(function(){got=true});
+    setTimeout(function(){if(!got&&!v.paused&&cur&&cur.el===v){try{v.currentTime=v.currentTime}catch(e){}}},700);
+  }
+}
+document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(kickVideo,200)});
 ['mousemove','click','keydown'].forEach(function(ev){$('stage').addEventListener(ev,wake,{passive:true})});
 $('ov').addEventListener('touchstart',function(e){if(e.target.closest&&e.target.closest('button,input'))wake()},{passive:true});
 document.addEventListener('webkitfullscreenchange',fsState);
