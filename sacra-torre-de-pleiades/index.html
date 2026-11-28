@@ -631,6 +631,15 @@ button.no{background:rgba(255,143,163,.16);color:#ffc2cd;border:1px solid rgba(2
               <div><label for="cbN">Parcelas</label><select id="cbN"></select></div>
               <div><label for="cbCat">Categoria</label><select id="cbCat"></select></div>
             </div>
+            <div style="margin-top:10px"><label for="cbSkip">Como foi cobrado</label><select id="cbSkip">
+              <option value="0">Compra normal no cartão</option>
+              <option value="1">Pix no crédito / cobrar na fatura seguinte à atual</option>
+              <option value="2">Cobrar 2 faturas depois da atual</option>
+              <option value="3">Cobrar 3 faturas depois da atual</option>
+              <option value="4">Cobrar 4 faturas depois da atual</option>
+              <option value="5">Cobrar 5 faturas depois da atual</option>
+              <option value="6">Cobrar 6 faturas depois da atual</option>
+            </select></div>
             <div class="hint" id="cbPrev" style="color:var(--gold)"></div>
             <button class="add" type="submit">Adicionar compra</button>
           </form>
@@ -1043,10 +1052,10 @@ function renderBankStars(){
   var box=$('bankStarsChart');if(!box)return;
   box.textContent='';
   var totals={};
-  monthInvoices().forEach(function(i){totals[i.bank]=(totals[i.bank]||0)+invTotal(i)});
+  monthItems().forEach(function(i){if(i.auto==='fatura'&&i.bank)totals[i.bank]=(totals[i.bank]||0)+(i.val||0)});
   var rows=Object.keys(totals).map(function(id){return {bank:bankById(id),val:totals[id]}})
     .filter(function(r){return r.bank&&r.val>0}).sort(function(a,b){return b.val-a.val});
-  if(!rows.length){box.appendChild(el('div','empty','Nenhuma fatura lançada neste mês ainda.'));return}
+  if(!rows.length){box.appendChild(el('div','empty','Nenhuma fatura (lançada ou prevista) neste mês.'));return}
   var max=rows[0].val;
   var W=600,H=rows.length<=3?170:(rows.length<=5?220:270);
   var NS='http://www.w3.org/2000/svg';
@@ -1067,7 +1076,7 @@ function renderBankStars(){
   function mkStop(off,color,op){var s=document.createElementNS(NS,'stop');s.setAttribute('offset',off);s.setAttribute('stop-color',color);s.setAttribute('stop-opacity',op);return s}
   pts.forEach(function(p,i){
     var frac=p.r.val/max;
-    var radius=10+frac*22;
+    var radius=14+Math.sqrt(frac)*18;
     var c=p.r.bank.color||'#f4d58d';
     var gid='starglow'+i;
     var grad=document.createElementNS(NS,'radialGradient');grad.setAttribute('id',gid);
@@ -1914,7 +1923,7 @@ function cardDue(c,ym){return nextBiz(cardDueRaw(c,ym))}
 function buyCloseYm(c,dateStr){var ym=dateStr.slice(0,7);return parseD(dateStr)<cardClose(c,ym)?ym:shift(ym,1)}
 function installments(b){
   var c=b._c||cardById(b.card);if(!c||!b.date)return[];
-  var n=Math.max(1,parseInt(b.n,10)||1),tot=Math.round((b.total||0)*100),base=Math.floor(tot/n),m0=buyCloseYm(c,b.date),out=[];
+  var n=Math.max(1,parseInt(b.n,10)||1),tot=Math.round((b.total||0)*100),base=Math.floor(tot/n),m0=shift(buyCloseYm(c,b.date),Math.max(0,Math.min(12,parseInt(b.skip,10)||0))),out=[];
   for(var k=0;k<n;k++){
     var ym=shift(m0,k),due=cardDue(c,ym);
     out.push({k:k+1,n:n,val:(k===n-1?tot-base*(n-1):base)/100,closeYm:ym,close:cardClose(c,ym),due:due,dueYm:ymd(due).slice(0,7)});
@@ -2183,18 +2192,18 @@ function buyPreview(){
   var c=selCard($('cbCard').value),v=parseFloat($('cbVal').value),n=+$('cbN').value||1,d=$('cbDate').value,out=$('cbPrev');
   if(!S.cards.length&&!S.banks.length){out.textContent='Adicione um banco (aba Bancos) ou cadastre um cartão lá em cima ✦';return}
   if(!c||!d){out.textContent='';return}
-  var ins=installments({_c:c,total:v>0?v:0,n:n,date:d}),f=ins[0],l=ins[ins.length-1];
+  var sk=+$('cbSkip').value||0,ins=installments({_c:c,total:v>0?v:0,n:n,date:d,skip:sk}),f=ins[0],l=ins[ins.length-1];
   out.textContent=(v>0?(n>1?n+'x de '+brl.format(f.val)+' · ':'À vista · '):'')+'1ª parcela na fatura que vence '+fmtDW(f.due)+(n>1?' · última em '+label(l.dueYm):'')+(c.virtual?' · (vou criar o cartão desse banco com fechamento dia '+c.closeDay+' — dá pra ajustar no ✎ depois)':'');
 }
-['cbCard','cbVal','cbN','cbDate'].forEach(function(id){$(id).addEventListener('input',buyPreview);$(id).addEventListener('change',buyPreview)});
+['cbCard','cbVal','cbN','cbDate','cbSkip'].forEach(function(id){$(id).addEventListener('input',buyPreview);$(id).addEventListener('change',buyPreview)});
 $('cbForm').addEventListener('submit',function(e){
   e.preventDefault();
   var c=selCard($('cbCard').value),v=parseFloat($('cbVal').value),n=+$('cbN').value||1,d=$('cbDate').value,desc=$('cbDesc').value.trim();
   if(!c){toast('Adicione um banco ou cadastre um cartão primeiro.');return}
   if(!desc||!(v>0)||!d){toast('Preencha descrição, valor e data.');return}
-  var nb={id:uid(),at:Date.now(),card:'',desc:desc,total:Math.round(v*100)/100,n:n,date:d,cat:$('cbCat').value};
+  var nb={id:uid(),at:Date.now(),card:'',desc:desc,total:Math.round(v*100)/100,n:n,date:d,cat:$('cbCat').value};var sk=+$('cbSkip').value||0;if(sk)nb.skip=sk;
   /* já existe fatura lançada que vai receber parcela dessa compra? então pergunta se ela já está dentro do valor */
-  var hits=[];installments({_c:c,total:nb.total,n:n,date:d}).forEach(function(i){var r=S.invoices.filter(function(x){return x.bank===c.bank&&x.month===i.dueYm})[0];if(r&&hits.indexOf(r)<0)hits.push(r)});
+  var hits=[];installments({_c:c,total:nb.total,n:n,date:d,skip:nb.skip}).forEach(function(i){var r=S.invoices.filter(function(x){return x.bank===c.bank&&x.month===i.dueYm})[0];if(r&&hits.indexOf(r)<0)hits.push(r)});
   if(!hits.length){finishBuy(c,nb);return}
   var h=hits[0],more=hits.length>1?' (e mais '+(hits.length-1)+' fatura'+(hits.length>2?'s':'')+' lançada'+(hits.length>2?'s':'')+')':'';
   askChoice('Essa compra já está na fatura?','Você já lançou a fatura de '+label(h.month)+' do '+(bankById(c.bank)?bankName(bankById(c.bank)):'cartão')+' no valor de '+brl.format(invTotal(h))+more+'. “'+desc+'” ('+(n>1?n+'x de '+brl.format(nb.total/n):brl.format(nb.total))+') já está incluída nesse valor ou é uma compra nova que vai somar nela?',
@@ -2206,7 +2215,7 @@ function finishBuy(c,nb){
   var wasNew=!!c.virtual;c=realizeCard(c);if(wasNew)$('cbCard').value=c.id;
   nb.card=c.id;S.cardBuys.push(nb);
   var u=cardUsage(c),desc=nb.desc;
-  save();$('cbDesc').value='';$('cbVal').value='';$('cbN').value='1';render();
+  save();$('cbDesc').value='';$('cbVal').value='';$('cbN').value='1';$('cbSkip').value='0';render();
   toast(wasNew?'Compra adicionada ✦ Criei o cartão '+cardLabel(c)+' — toque no ✎ dele pra colocar o limite.':(nb.incIn?'Anotado ✦ já estava dentro da fatura, não somei de novo. ':'Compra adicionada ✦ ')+(c.limit>0?'Disponível no '+cardLabel(c)+': '+brl.format(c.limit-u):''));
 }
 /* caixinha de pergunta com botões */
@@ -2266,7 +2275,7 @@ function renderBuyList(){
     if(b.incIn&&b.incIn.length)t.appendChild(el('span','tag','já estava na fatura'));
     else if(S.invoices.some(function(v){return invLate(v).some(function(x){return x.b===b})}))t.appendChild(el('span','tag warn','somada à fatura'));
     box.appendChild(t);
-    box.appendChild(el('small',null,cardLabel(c)+' · '+fmtDate(b.date)+' · '+(ins.length>1?ins.length+'x de '+brl.format(ins[0].val):'à vista')+(rem>0?' · falta '+brl.format(rem):'')));
+    box.appendChild(el('small',null,cardLabel(c)+' · '+fmtDate(b.date)+(b.skip?' · '+(b.skip===1?'Pix no crédito':'cobrado '+b.skip+' faturas depois'):'')+' · '+(ins.length>1?ins.length+'x de '+brl.format(ins[0].val):'à vista')+(rem>0?' · falta '+brl.format(rem):'')));
     if(ins.length>1){var pd=el('div','pdots');ins.forEach(function(i){var dd=document.createElement('i');if(instPaid(c,i))dd.className='on';else if(i.dueYm===cur)dd.className='now';dd.title='Parcela '+i.k+': '+brl.format(i.val)+' · vence '+fmtDW(i.due);pd.appendChild(dd)});box.appendChild(pd)}
     var open;
     var x=el('button','x','×');x.title='Excluir compra';x.onclick=function(){confirmDelete('excluir a compra "'+b.desc+'"',function(){S.cardBuys=S.cardBuys.filter(function(z){return z.id!==b.id});save();render()})};
