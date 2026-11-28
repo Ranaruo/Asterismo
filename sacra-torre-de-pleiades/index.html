@@ -1927,6 +1927,13 @@ function invPaidChanged(v){
   if(v.paid&&!v.exTaken&&inExtra(c,v)){var tk=Math.min(c.extra,invTotal(v));c.extra=Math.round((c.extra-tk)*100)/100;v.exTaken={c:c.id,v:tk}}
   else if(!v.paid&&v.exTaken){var cc=cardById(v.exTaken.c);if(cc)cc.extra=Math.round(((cc.extra||0)+v.exTaken.v)*100)/100;delete v.exTaken}
 }
+/* compras parceladas cadastradas depois do "já usado": se já estavam dentro dele, o valor delas sai do "já usado" (pra não contar duas vezes) */
+function buyLeft(b){var c=cardById(b.card);if(!c)return 0;var recs={};S.invoices.forEach(function(v){if(v.bank===c.bank)recs[v.month]=1});
+  return Math.round(sum(installments(b).filter(function(i){return !recs[i.dueYm]&&!instPaid(c,i)}),function(i){return i.val})*100)/100}
+function extraBuyAsks(c){
+  if(!((c.extra||0)>0)||!firstCardOfBank(c))return[];
+  return S.cardBuys.filter(function(b){var bc=cardById(b.card);return bc&&bc.bank===c.bank&&!b.exAsk&&buyLeft(b)>0});
+}
 function cardUsage(c){
   var u=c.extra||0;
   var recs={},t0=today0();S.invoices.forEach(function(v){if(v.bank===c.bank)recs[v.month]=1});
@@ -2058,6 +2065,15 @@ function cardTile(c){
   inf.appendChild(el('small',null,'🌟 Melhor dia pra comprar: dia '+c.closeDay));
   bd.appendChild(inf);t.appendChild(bd);
   var ft=el('div','ccfoot'),bills=cardBills(c);
+  var eb=extraBuyAsks(c);
+  if(eb.length){
+    var tot=Math.round(sum(eb,function(b){return buyLeft(b)})*100)/100,r0=el('div','bill ask'),t0=el('div','bt'),b0=el('div','bb');
+    t0.appendChild(el('span',null,'💫 '+(eb.length===1?'A compra “'+eb[0].desc+'” tem ':'As compras '+eb.map(function(b){return b.desc}).join(', ')+' têm ')+brl.format(tot)+' em parcelas a vencer. '+(eb.length===1?'Ela já está':'Elas já estão')+' dentro do “já usado” de '+brl.format(c.extra)+'?'));
+    t0.appendChild(el('small',null,'Se sim, eu tiro esse valor do “já usado” e passo a contar parcela por parcela — o total fica igual ao do app do banco.'));
+    var y0=el('button','yes','✓ Sim, já estão');y0.type='button';y0.onclick=function(e){e.stopPropagation();c.extra=Math.max(0,Math.round((c.extra-tot)*100)/100);eb.forEach(function(b){b.exAsk='in'});save();render();toast('Pronto ✦ “já usado” agora é '+brl.format(c.extra)+' + as parcelas cadastradas.')};
+    var n0=el('button','no','✗ Não, são à parte');n0.type='button';n0.onclick=function(e){e.stopPropagation();eb.forEach(function(b){b.exAsk='out'});save();render();toast('Certo, somei essas compras ao limite usado.')};
+    b0.appendChild(y0);b0.appendChild(n0);r0.appendChild(t0);r0.appendChild(b0);ft.appendChild(r0);
+  }
   extraAsks(c).forEach(function(v){
     var r=el('div','bill ask'),tx=el('div','bt'),bb=el('div','bb');
     tx.appendChild(el('span',null,'💫 A fatura de '+label(v.month)+' ('+brl.format(invTotal(v))+') já está dentro do valor “já usado” de '+brl.format(c.extra)+'?'));
