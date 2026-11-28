@@ -467,7 +467,7 @@ function makeYT(id,host){
       events:{onReady:function(){
           o.ready=true;
           try{var f=o.p.getIframe();f.classList.add('ytf');f.setAttribute('allow','autoplay; encrypted-media; fullscreen; picture-in-picture');f.setAttribute('referrerpolicy','strict-origin-when-cross-origin')}catch(e){}
-          o.ccOff();
+          o.ccOff();setTimeout(function(){ytQuality(o)},0);
           try{var d=o.p.getVideoData();if(d&&d.title){nowLabel=d.title;ui()}}catch(e){}
           applyVol();o.q.splice(0).forEach(function(f){f()});
         },
@@ -1501,6 +1501,21 @@ $('lgGo').onclick=function(){
 };
 $('lgCancel').onclick=function(){$('logM').classList.add('hide');acvAfter=null};
 /* ---------- qualidade ---------- */
+/* YouTube decide a qualidade pelo tamanho do player: o iframe é montado no tamanho da qualidade escolhida e encolhido pra caber */
+var YTQ=[['auto','Automática','do YouTube'],['2160','4K','2160p'],['1440','1440p','2K'],['1080','1080p','Full HD'],['720','720p','HD'],['480','480p',''],['360','360p',''],['240','240p','economia']];
+var YTW={'2160':3840,'1440':2560,'1080':1920,'720':1280,'480':854,'360':640,'240':426};
+var ytRO=null;
+function ytQuality(o){
+  if(!o||o.kind!=='yt'||!o.p||!o.p.getIframe)return;var f;try{f=o.p.getIframe()}catch(e){return}if(!f)return;
+  var q=lsGet('sala-ytq','auto'),host=$('host');
+  if(!YTW[q]){['width','height','transform','transformOrigin','top','left'].forEach(function(k){f.style[k]=''});return}
+  var W=YTW[q],H=W*9/16,ex=Math.max(H*.13,62),cw=host.clientWidth,chh=host.clientHeight,sc=Math.min(cw/W,chh/H);
+  f.style.width=W+'px';f.style.height=(H+2*ex)+'px';f.style.transformOrigin='0 0';f.style.transform='scale('+sc+')';
+  f.style.left=((cw-W*sc)/2)+'px';f.style.top=((chh-H*sc)/2-ex*sc)+'px';
+  try{o.p.setPlaybackQuality({'2160':'hd2160','1440':'hd1440','1080':'hd1080','720':'hd720','480':'large','360':'medium','240':'small'}[q])}catch(e){}
+}
+if(window.ResizeObserver){ytRO=new ResizeObserver(function(){if(cur&&cur.kind==='yt')ytQuality(cur)});ytRO.observe($('host'))}
+
 var QL=[['3000000','Boa','3 Mbps'],['6000000','Alta','6 Mbps'],['10000000','Máxima','10 Mbps'],['16000000','Ultra','16 Mbps']];
 (function(){var s=$('qual');if(!s.querySelector('option[value="16000000"]')){var o=el('option',null,'Ultra (16 Mbps)');o.value='16000000';s.appendChild(o)}})();
 function setQual(v,announce){$('qual').value=v;Object.keys(peersRtc).forEach(function(k){applyQuality(peersRtc[k])});if(announce){var n=QL.filter(function(q){return q[0]===v})[0];sys('Qualidade da transmissão: '+(n?n[1]:v)+'.')}}
@@ -1514,7 +1529,12 @@ function renderQ(){
     note.textContent=hosting?'Mais qualidade precisa de uma internet de envio melhor no seu PC. Se travar pra ela, baixe.':'Pede pra quem está transmitindo mudar. Se travar, escolha uma menor.';
     return;
   }
-  if(cur.kind==='yt'){note.textContent='O YouTube escolhe a qualidade sozinho, pelo tamanho do player e pela sua internet. Em tela cheia ele sobe pra até 1080p.';return}
+  if(cur.kind==='yt'){
+    var cq=lsGet('sala-ytq','auto');
+    YTQ.forEach(function(q){var b=el('button',q[0]===cq?'on':'');b.type='button';b.appendChild(document.createTextNode(q[1]));b.appendChild(el('small',null,q[2]));
+      b.onclick=function(){lsSet('sala-ytq',q[0]);ytQuality(cur);renderQ()};box.appendChild(b)});
+    note.textContent='Só pra você. Se a internet não aguentar, o YouTube pode baixar mesmo assim.';return;
+  }
   if(cur.kind==='sp'){note.textContent='O Spotify ajusta a qualidade do som sozinho.';return}
   var v=cur.el;note.textContent='Este vídeo tem uma qualidade só'+(v&&v.videoHeight?' ('+v.videoHeight+'p)':'')+', a do próprio arquivo.';
 }
