@@ -556,6 +556,21 @@ function makeFile(url,host){
   v.addEventListener('waiting',function(){if(cur&&cur.el===v&&!v.seeking)onStall()});
   var retries=0;
   v.addEventListener('playing',function(){retries=0});
+  /* alguns PCs (H.265 com aceleração de hardware) ficam com a tela preta depois de pular na barra:
+     se nenhuma imagem nova aparecer, reinicia o decodificador no mesmo ponto (sem perder a sincronia) */
+  var lastReset=0;
+  o.resetDecoder=function(){
+    var now=Date.now();if(now-lastReset<8000)return;lastReset=now;
+    var t=v.currentTime,pl=!v.paused;
+    v.src=url;
+    v.addEventListener('loadedmetadata',function f(){v.removeEventListener('loadedmetadata',f);try{v.currentTime=t}catch(e){}if(pl)o.play()});
+  };
+  o.checkFrames=function(){
+    if(!v.requestVideoFrameCallback||v.paused||document.hidden)return;
+    var got=false,t0=v.currentTime;v.requestVideoFrameCallback(function(){got=true});
+    setTimeout(function(){if(cur&&cur.el===v&&!got&&!v.paused&&!document.hidden&&v.currentTime>t0+0.5)o.resetDecoder()},1600);
+  };
+  v.addEventListener('seeked',function(){setTimeout(function(){if(cur&&cur.el===v)o.checkFrames()},300)});
   v.addEventListener('error',function(){
     var c=v.error&&v.error.code,msg;
     /* queda de internet no meio do vídeo: tenta de novo do mesmo ponto, sem precisar recarregar a página */
@@ -1515,8 +1530,7 @@ function kickVideo(){
   if(v.paused&&v.readyState>=2){try{v.currentTime=v.currentTime+0.001}catch(e){}}
   else if(!v.paused&&v.requestVideoFrameCallback){
     /* se nenhum quadro novo aparecer em 700 ms, dá um empurrãozinho no tempo pra o decodificador mandar imagem de novo */
-    var got=false;v.requestVideoFrameCallback(function(){got=true});
-    setTimeout(function(){if(!got&&!v.paused&&cur&&cur.el===v){try{v.currentTime=v.currentTime}catch(e){}}},700);
+    if(cur.checkFrames)cur.checkFrames();
   }
 }
 document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(kickVideo,200)});
