@@ -68,3 +68,8 @@ html.leve .dv-modal{-webkit-backdrop-filter:none;backdrop-filter:none;background
 .dv-link>.ic:first-child{width:24px;height:24px;color:var(--gold)}
 .dv-link span{flex:1;display:flex;flex-direction:column;gap:2px}
 .dv-link small{color:var(--muted);font-size:12px}
+
+.dv-foot{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:10px;padding:26px 14px calc(26px + env(safe-area-inset-bottom));color:var(--muted);font-size:12px;letter-spacing:.06em}
+.dv-fbtn{display:inline-flex;align-items:center;gap:9px;padding:12px 20px;border-radius:99px;text-decoration:none;font-weight:600;font-size:14px;letter-spacing:0;color:var(--star);background:rgba(var(--goldrgb),.1);border:1px solid rgba(var(--goldrgb),.4);box-shadow:0 0 22px rgba(var(--goldrgb),.12)}
+.dv-fbtn:hover{background:rgba(var(--goldrgb),.18)}
+.dv-fbtn .ic{color:var(--gold);width:20px;height:20px}.dv-fbtn small{color:var(--muted);font-weight:400}
