@@ -599,12 +599,13 @@ button.no{background:rgba(255,143,163,.16);color:#ffc2cd;border:1px solid rgba(2
         </div>
         <div class="row2">
           <div><label for="ccLimit">Limite total (R$)</label><input id="ccLimit" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00"></div>
-          <div><label for="ccClose">Dia de fechamento</label><input id="ccClose" type="number" min="1" max="31" step="1" inputmode="numeric" placeholder="Ex.: 3"></div>
+          <div><label for="ccBase">Qual data você sabe?</label><select id="ccBase"><option value="close">Fechamento</option><option value="due">Vencimento</option><option value="both">Os dois</option></select></div>
         </div>
         <div class="row2">
-          <div><label for="ccDueMode">Como vence</label><select id="ccDueMode"><option value="after">Alguns dias depois do fechamento</option><option value="fixed">Sempre num dia fixo do mês</option></select></div>
-          <div><label for="ccDueN" id="ccDueNLbl">Quantos dias depois</label><input id="ccDueN" type="number" min="1" max="31" step="1" inputmode="numeric" value="7"></div>
+          <div><label for="ccDay" id="ccDayLbl">Dia do fechamento</label><input id="ccDay" type="number" min="1" max="31" step="1" inputmode="numeric" placeholder="Ex.: 3"></div>
+          <div><label for="ccGap" id="ccGapLbl">Vence quantos dias depois?</label><input id="ccGap" type="number" min="1" max="31" step="1" inputmode="numeric" value="7"></div>
         </div>
+        <div class="hint" id="ccBaseHint"></div>
         <div class="row2">
           <div><label for="ccExtra">Limite já usado fora daqui (R$, opcional)</label><input id="ccExtra" type="number" min="0" step="0.01" inputmode="decimal" placeholder="0,00"></div>
           <div></div>
@@ -2120,12 +2121,20 @@ function fillCcBank(v){
   if(v)s.value=v;
 }
 function ccFormCard(){
-  var cd=parseInt($('ccClose').value,10),n=parseInt($('ccDueN').value,10),mode=$('ccDueMode').value;
-  if(!(cd>=1&&cd<=31)||!(n>=1&&n<=31))return null;
-  return {closeDay:cd,dueMode:mode,dueAfter:mode==='after'?n:7,dueDay:mode==='fixed'?n:10};
+  var base=$('ccBase').value,d=parseInt($('ccDay').value,10),g=parseInt($('ccGap').value,10);
+  if(!(d>=1&&d<=31)||!(g>=1&&g<=31))return null;
+  if(base==='close')return {base:base,gap:g,closeDay:d,dueMode:'after',dueAfter:g,dueDay:10};
+  if(base==='due'){if(g>25)return null;var cd=d-g;if(cd<1)cd+=30;return {base:base,gap:g,closeDay:cd,dueMode:'fixed',dueAfter:7,dueDay:d}}
+  return {base:base,gap:g,closeDay:d,dueMode:'fixed',dueAfter:7,dueDay:g};
+}
+function ccBaseUpd(){
+  var b=$('ccBase').value;
+  $('ccDayLbl').textContent=b==='due'?'Dia do vencimento':'Dia do fechamento';
+  $('ccGapLbl').textContent=b==='close'?'Vence quantos dias depois?':b==='due'?'Fecha quantos dias antes?':'Dia do vencimento';
+  $('ccBaseHint').textContent=b==='both'?'':'Não sabe a diferença? A maioria dos bancos fecha uns 7 a 10 dias antes de vencer — deixei 7, dá pra mudar.';
 }
 function ccPrevUpd(){
-  $('ccDueNLbl').textContent=$('ccDueMode').value==='fixed'?'Dia do vencimento':'Quantos dias depois';
+  ccBaseUpd();
   var c=ccFormCard();if(!c){$('ccPrev').textContent='';return}
   if(c.dueMode==='fixed'&&c.dueDay===c.closeDay){$('ccPrev').textContent='O vencimento não pode ser no mesmo dia do fechamento.';return}
   var ym=buyCloseYm(c,ymd(today0()));
@@ -2133,8 +2142,10 @@ function ccPrevUpd(){
 }
 function openCcForm(c){
   ccEdit=c?c.id:'';fillCcBank(c?c.bank:'');
-  $('ccName').value=c?c.name||'':'';$('ccLimit').value=c?c.limit||'':'';$('ccClose').value=c?c.closeDay:'';
-  $('ccDueMode').value=c?c.dueMode||'after':'after';$('ccDueN').value=c?(c.dueMode==='fixed'?c.dueDay:c.dueAfter):7;
+  $('ccName').value=c?c.name||'':'';$('ccLimit').value=c?c.limit||'':'';
+  var base=c?(c.base||(c.dueMode==='fixed'?'both':'close')):'close';$('ccBase').value=base;
+  $('ccDay').value=c&&c.closeDay?(base==='due'?c.dueDay:c.closeDay):'';
+  $('ccGap').value=!c?7:base==='close'?(c.dueAfter||7):base==='due'?(c.gap||7):c.dueDay;
   $('ccExtra').value=c&&c.extra?c.extra:'';
   $('ccFormTitle').textContent=c&&c.id?'EDITAR CARTÃO':'NOVO CARTÃO';
   $('ccForm').classList.remove('hide');ccPrevUpd();
@@ -2142,16 +2153,16 @@ function openCcForm(c){
 }
 $('ccNew').onclick=function(){openCcForm(null)};
 $('ccCancel').onclick=function(){$('ccForm').classList.add('hide');ccEdit=''};
-['ccClose','ccDueN'].forEach(function(id){$(id).addEventListener('input',ccPrevUpd)});
-$('ccDueMode').addEventListener('change',function(){$('ccDueN').value=this.value==='fixed'?10:7;ccPrevUpd()});
+['ccDay','ccGap'].forEach(function(id){$(id).addEventListener('input',ccPrevUpd)});
+$('ccBase').addEventListener('change',function(){var b=this.value;$('ccGap').value=b==='both'?'':7;$('ccDay').value='';ccPrevUpd();$('ccDay').focus()});
 $('ccSave').onclick=function(){
-  var f=ccFormCard();if(!f){toast('Preencha o dia de fechamento e o vencimento (de 1 a 31).');return}
+  var f=ccFormCard();if(!f){toast($('ccBase').value==='due'?'Preencha o dia do vencimento e quantos dias antes fecha (até 25).':'Preencha os dias (de 1 a 31).');return}
   if(f.dueMode==='fixed'&&f.dueDay===f.closeDay){toast('O vencimento não pode ser no mesmo dia do fechamento.');return}
   var lim=parseFloat($('ccLimit').value);if(!(lim>0)){toast('Digite o limite total do cartão.');return}
   var bv=$('ccBank').value;if(!bv){toast('Escolha o banco.');return}
   if(bv.indexOf('p:')===0){var pn=bv.slice(2),pp=PRESETS.filter(function(p){return p[0]===pn})[0];var nb={id:uid(),name:pn,color:pp?pp[1]:'#7c6cf0',nick:'',balance:0};S.banks.push(nb);bv=nb.id}
   var ex=parseFloat($('ccExtra').value);
-  var data={bank:bv,name:$('ccName').value.trim(),limit:Math.round(lim*100)/100,closeDay:f.closeDay,dueMode:f.dueMode,dueAfter:f.dueAfter,dueDay:f.dueDay,extra:ex>0?Math.round(ex*100)/100:0};
+  var data={bank:bv,name:$('ccName').value.trim(),limit:Math.round(lim*100)/100,closeDay:f.closeDay,base:f.base,gap:f.gap,dueMode:f.dueMode,dueAfter:f.dueAfter,dueDay:f.dueDay,extra:ex>0?Math.round(ex*100)/100:0};
   if(ccEdit){var c=cardById(ccEdit);if(c)Object.keys(data).forEach(function(k){c[k]=data[k]});toast('Cartão atualizado ✦')}
   else{data.id=uid();S.cards.push(data);ccSel=data.id;toast('Cartão criado ✦ Agora lance as compras dele aí embaixo.')}
   $('ccForm').classList.add('hide');ccEdit='';save();render();
