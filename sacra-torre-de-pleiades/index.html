@@ -56,6 +56,9 @@ h1{font-family:Cinzel,serif;font-weight:700;font-size:clamp(24px,5vw,38px);lette
 .pos{color:var(--ok)} .neg{color:var(--bad)}
 label{font-size:12px;color:var(--muted);display:block;margin-bottom:4px}
 input,select,button{font:inherit;color:var(--text)}
+input[type=date]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;display:block;min-height:44px;text-align:left}
+input::-webkit-date-and-time-value{text-align:left}
+.row2>*,.row3>*{min-width:0}
 input,select{width:100%;background:rgba(8,7,30,.7);border:1px solid var(--panel-b);border-radius:10px;padding:10px 12px;outline:none}
 input:focus,select:focus{border-color:var(--lilac);box-shadow:0 0 0 3px rgba(185,168,255,.2)}
 select option{background:#14123a}
@@ -1661,7 +1664,7 @@ function renderInvoices(){
   fillBankSelect('miBank');
   renderBankStars();
   renderInvChips();
-  $('iMonthTxt').textContent=label(cur);
+  updIMonth();
   if(invFor!==cur){invFor=cur;setInvDates()}
   $('ihint').textContent='';
   var list=monthInvoices();
@@ -1702,10 +1705,12 @@ function renderInvoices(){
     sv.onclick=function(){
       var nv=parseFloat(ef.querySelector('.eval').value),nc=ef.querySelector('.eclose').value,nd=ef.querySelector('.edue').value;
       if(!(nv>0)||!nc||!nd){toast('Preencha valor, fechamento e vencimento.');return}
-      i.val=nv;i.close=nc;i.due=nd;absorbCardPurchases(i);save();toast('Fatura atualizada.');ef.classList.add('hide');render();
+      i.val=nv;i.close=nc;i.due=nd;var om=i.month;i.month=nd.slice(0,7);absorbCardPurchases(i);if(om!==i.month)cur=i.month;save();toast(om!==i.month?'Fatura movida pra '+label(i.month)+' (mês do vencimento).':'Fatura atualizada.');ef.classList.add('hide');render();
     };
   });
 }
+function updIMonth(){var d=$('idue').value;$('iMonthTxt').textContent=label(d?d.slice(0,7):cur)}
+$('idue').addEventListener('input',updIMonth);$('idue').addEventListener('change',updIMonth);
 $('fi').addEventListener('submit',function(e){
   e.preventDefault();
   var bank=invBank,val=parseFloat($('ival').value),c=$('iclose').value,d=$('idue').value;
@@ -1719,7 +1724,7 @@ $('fi').addEventListener('submit',function(e){
   var newInv={id:uid(),bank:bank,month:d.slice(0,7),val:val,close:c,due:d,paid:false};
   S.invoices.push(newInv);absorbCardPurchases(newInv);
   S.invDays={close:+c.slice(8),due:+d.slice(8)};
-  save();$('ival').value='';toast('Fatura adicionada. Use › para ir ao próximo mês.');render();
+  var mv=newInv.month!==cur;save();$('ival').value='';if(mv){cur=newInv.month}render();toast(mv?'Fatura guardada em '+label(newInv.month)+', o mês em que ela vence ✦':'Fatura adicionada ✦');
 });
 
 /* ---------- assinaturas ---------- */
