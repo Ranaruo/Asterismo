@@ -92,6 +92,7 @@ h3{font-family:Cinzel,serif;font-size:13px;letter-spacing:.12em;color:var(--gold
 #snd{position:absolute;z-index:9;top:14px;left:50%;transform:translateX(-50%);padding:10px 16px;font-size:14px}
 #unm{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:10;background:linear-gradient(135deg,#f4d58d,#e8c872);color:#1a1440;border:0;border-radius:99px;padding:10px 18px;font-weight:700;font-size:15px;box-shadow:0 6px 24px rgba(0,0,0,.45);cursor:pointer;animation:unmP 1.6s ease-in-out infinite}
 @keyframes unmP{50%{transform:translateX(-50%) scale(1.06)}}
+html.leve *{animation:none!important;transition:none!important;backdrop-filter:none!important;box-shadow:none!important}
 #tap{position:absolute;inset:0;z-index:9;background:rgba(5,4,15,.85);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;text-align:center;padding:20px}
 
 /* controles sobre o vídeo (estilo streaming) */
@@ -552,8 +553,12 @@ function makeFile(url,host){
   host.appendChild(v);
   v.addEventListener('ended',ended);
   v.addEventListener('waiting',function(){if(cur&&cur.el===v&&!v.seeking)onStall()});
+  var retries=0;
+  v.addEventListener('playing',function(){retries=0});
   v.addEventListener('error',function(){
     var c=v.error&&v.error.code,msg;
+    /* queda de internet no meio do vídeo: tenta de novo do mesmo ponto, sem precisar recarregar a página */
+    if(c===2&&retries<20){retries++;var t=v.currentTime,pl=want;setTimeout(function(){if(cur&&cur.el===v){v.src=url;v.addEventListener('loadedmetadata',function f(){v.removeEventListener('loadedmetadata',f);try{v.currentTime=t}catch(e){}if(pl&&want)o.play()})}},Math.min(10000,1500*retries));if(retries===1)sys('⚠ A internet caiu no meio do vídeo. Tentando de novo…');return}
     if(c===4&&/\.mkv(\?|$)/i.test(v.currentSrc||url))msg='Esse .mkv não toca no navegador (provavelmente H.265/10 bits ou áudio incompatível). Converta para MP4 H.264 (HandBrake) e suba de novo.';
     else if(c===4)msg='O link não abriu como vídeo. Confira se o link público (r2.dev) está ativado no balde e se o arquivo é MP4 H.264.';
     else msg='Não consegui baixar o vídeo (erro '+c+'). Abra o link numa aba nova pra ver se ele abre.';
@@ -1383,7 +1388,7 @@ function onMsg(m){
   else if(m.t==='state'){
     if(m.to&&m.to!==me.id)return;
     if(/^local:/.test(m.url))return;
-    if(cur&&curUrl===m.url)return;
+    if(cur&&curUrl===m.url){if(cur.kind==='file'&&!hold.on){if(m.playing!==want){want=!!m.playing;if(want)cur.play();else cur.pause();ui()}if(Math.abs(cur.time()-m.time)>3)cur.seek(m.time)}return}
     if(!cur||curUrl!==m.url){
       if(!loadVideo(m.url,true))return;
       var got=Date.now(),go=function(){
@@ -1886,13 +1891,44 @@ function enter(c){
   ch=sb.channel('sala-'+code,{config:{broadcast:{self:false},presence:{key:me.id}}});
   ch.on('broadcast',{event:'m'},function(p){onMsg(p.payload)});
   ch.on('presence',{event:'sync'},renderPeople);
-  ch.on('presence',{event:'join'},function(p){if(p.key===me.id)return;(p.newPresences||[]).forEach(function(x){sys((x.name||'Alguém')+' entrou.')})});
-  ch.on('presence',{event:'leave'},function(p){(p.leftPresences||[]).forEach(function(x){sys((x.name||'Alguém')+' saiu.')})});
+  ch.on('presence',{event:'join'},presJoin);
+  ch.on('presence',{event:'leave'},presLeave);
+  var myCh=ch;
   ch.subscribe(function(status){
-    if(status==='SUBSCRIBED'){setConn(true,'conectado');ch.track({name:me.name});send({t:'req'})}
-    else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){setConn(false,'sem conexão')}
+    if(ch!==myCh)return;
+    if(status==='SUBSCRIBED'){connOk=true;setConn(true,'conectado');ch.track({name:me.name});send({t:'req'})}
+    else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){connOk=false;setConn(false,'reconectando…');scheduleRejoin()}
   });
 }
+/* quedas rápidas de internet não aparecem como "saiu/entrou" */
+var leftT={};
+function presJoin(p){if(p.key===me.id)return;if(leftT[p.key]){clearTimeout(leftT[p.key]);delete leftT[p.key];return}(p.newPresences||[]).forEach(function(x){sys((x.name||'Alguém')+' entrou.')})}
+function presLeave(p){if(p.key===me.id)return;var n=((p.leftPresences||[])[0]||{}).name||'Alguém';clearTimeout(leftT[p.key]);leftT[p.key]=setTimeout(function(){delete leftT[p.key];var st={};try{st=ch.presenceState()}catch(e){}if(!st[p.key])sys(n+' saiu.')},15000)}
+/* internet oscilando: reconecta sozinho na mesma sala, sem recarregar nem perder o vídeo */
+var connOk=false,rejoinT=null;
+function scheduleRejoin(){
+  clearTimeout(rejoinT);
+  rejoinT=setTimeout(function(){
+    if(connOk||!code||!ch)return;
+    var old=ch;ch=null;try{sb.removeChannel(old)}catch(e){}
+    rejoin();
+  },4000);
+}
+function rejoin(){
+  ch=sb.channel('sala-'+code,{config:{broadcast:{self:false},presence:{key:me.id}}});
+  var myCh=ch;
+  ch.on('broadcast',{event:'m'},function(p){onMsg(p.payload)});
+  ch.on('presence',{event:'sync'},renderPeople);
+  ch.on('presence',{event:'join'},presJoin);
+  ch.on('presence',{event:'leave'},presLeave);
+  ch.subscribe(function(status){
+    if(ch!==myCh)return;
+    if(status==='SUBSCRIBED'){connOk=true;setConn(true,'conectado');ch.track({name:me.name});send({t:'req'});sys('✓ Reconectado.')}
+    else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){connOk=false;setConn(false,'reconectando…');scheduleRejoin()}
+  });
+}
+window.addEventListener('online',function(){if(code&&!connOk)scheduleRejoin()});
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&code&&ch){if(!connOk)scheduleRejoin();else send({t:'req'})}});
 function leave(){
   if(cur){cur.destroy();cur=null;curUrl=''}want=false;stopHosting();closeRx();setAlt(false);pendingAlt=null;
   if(ch){try{sb.removeChannel(ch)}catch(e){}ch=null}
@@ -1921,7 +1957,9 @@ ui();renderHist();updLang();
 
 /* ---------- céu leve ---------- */
 var cv=$('sky'),ctx=cv.getContext('2d'),stars=[],W,H,dpr=Math.min(window.devicePixelRatio||1,1.5),lines=document.createElement('canvas'),last=0;
-var reduce=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+var lowEnd=(navigator.hardwareConcurrency&&navigator.hardwareConcurrency<=4)||(navigator.deviceMemory&&navigator.deviceMemory<=2);
+var reduce=lowEnd||(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches);
+if(lowEnd)document.documentElement.classList.add('leve');
 function resize(){
   W=innerWidth;H=innerHeight;cv.width=lines.width=W*dpr;cv.height=lines.height=H*dpr;
   var n=Math.min(150,Math.round(W*H/10000));stars=[];
