@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Sala Estelar · Assistir juntos</title>
+<title>Chamado da Bruxa · Divino Reino do Tempo</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -46,6 +46,11 @@ h3{font-family:Cinzel,serif;font-size:13px;letter-spacing:.12em;color:var(--gold
 .logo svg{width:38px;height:38px;flex:none;filter:drop-shadow(0 0 10px rgba(244,213,141,.45))}
 .logo b{font-family:Cinzel,serif;font-weight:700;font-size:22px;letter-spacing:.06em;color:var(--star);text-shadow:0 0 16px rgba(244,213,141,.35)}
 .logo small{display:block;font-size:11px;color:var(--muted);letter-spacing:.04em;font-weight:400}
+.nav{display:flex;gap:6px;background:rgba(255,255,255,.04);border:1px solid var(--panel-b);border-radius:99px;padding:4px}
+.nav a{color:#cfc9f5;text-decoration:none;font-size:13px;font-weight:600;padding:7px 13px;border-radius:99px;white-space:nowrap}
+.nav a.on{background:linear-gradient(135deg,rgba(109,91,255,.6),rgba(167,139,250,.45));color:#fff;box-shadow:0 0 16px rgba(124,108,255,.35)}
+@media(max-width:700px){.nav{order:9;width:100%;justify-content:center}.nav a{flex:1;text-align:center;padding:8px 6px}}
+#joinNav{max-width:460px;margin:0 auto 10px;display:flex;justify-content:center}
 .chip{display:inline-flex;align-items:center;gap:6px;background:rgba(255,255,255,.07);border:1px solid var(--panel-b);border-radius:99px;padding:6px 12px;font-size:13px}
 .chip.code{font-family:Cinzel,serif;letter-spacing:.12em;color:var(--star)}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--ok);box-shadow:0 0 8px var(--ok)}
@@ -199,9 +204,10 @@ ol.steps{margin:0;padding-left:20px;color:#d6d1f6;font-size:13px;line-height:1.6
 <div class="wrap">
 
   <!-- ENTRADA -->
+  <nav class="nav" id="joinNav"><a href="./" class="on">🔮 Chamado da Bruxa</a><a href="biblioteca.html">📚 Biblioteca Proibida</a></nav>
   <div id="join" class="card">
     <div class="orb"><i></i></div>
-    <h1>Sala Estelar</h1>
+    <h1>Chamado da Bruxa</h1>
     <p class="sub">Assistam juntos, no mesmo segundo — cada um com o próprio volume, legenda e áudio.</p>
     <div class="row">
       <div><label for="jName">Seu nome</label><input id="jName" type="text" maxlength="20" placeholder="Como quer aparecer"></div>
@@ -216,7 +222,8 @@ ol.steps{margin:0;padding-left:20px;color:#d6d1f6;font-size:13px;line-height:1.6
   <!-- SALA -->
   <div id="room" class="hide">
     <div class="hdr">
-      <div class="logo"><svg viewBox="0 0 40 40"><defs><radialGradient id="lg" cx=".35" cy=".3"><stop offset="0" stop-color="#fff3d1"/><stop offset=".5" stop-color="#9c8cff"/><stop offset="1" stop-color="#2a1f7a"/></radialGradient></defs><circle cx="20" cy="20" r="11" fill="url(#lg)"/><ellipse cx="20" cy="21" rx="18" ry="5" fill="none" stroke="#f4d58d" stroke-width="1.6" transform="rotate(-16 20 21)"/><circle cx="33" cy="7" r="1.6" fill="#fff6d6"/><circle cx="6" cy="9" r="1" fill="#fff6d6"/></svg><div><b>Sala Estelar</b><small>assistir juntos</small></div></div>
+      <a class="logo" href="./" style="text-decoration:none;color:inherit"><svg viewBox="0 0 40 40"><defs><radialGradient id="lg" cx=".35" cy=".3"><stop offset="0" stop-color="#fff3d1"/><stop offset=".5" stop-color="#9c8cff"/><stop offset="1" stop-color="#2a1f7a"/></radialGradient></defs><circle cx="20" cy="20" r="11" fill="url(#lg)"/><ellipse cx="20" cy="21" rx="18" ry="5" fill="none" stroke="#f4d58d" stroke-width="1.6" transform="rotate(-16 20 21)"/><circle cx="33" cy="7" r="1.6" fill="#fff6d6"/><circle cx="6" cy="9" r="1" fill="#fff6d6"/></svg><div><b>Divino Reino do Tempo</b><small>assistir e ler juntos</small></div></a>
+      <nav class="nav"><a href="./" class="on">🔮 Chamado da Bruxa</a><a href="biblioteca.html">📚 Biblioteca Proibida</a></nav>
       <span class="chip code" title="Código da sala"><span class="dot off" id="rDot"></span><span id="rCode"></span></span>
       <span class="hint" id="rConn" style="font-size:12px">conectando…</span>
       <div id="people"></div>
@@ -231,7 +238,7 @@ ol.steps{margin:0;padding-left:20px;color:#d6d1f6;font-size:13px;line-height:1.6
             <div id="shield"><div id="empty"><span class="ico">🪐</span><b>Nada no ar ainda</b>Cole um link ou transmita algo do seu PC aí embaixo ✦</div></div>
             <div id="subtop"></div><div id="subtxt"></div>
             <div class="ov" id="ov">
-              <div class="ovtop"><div class="now"><small id="nowSrc">Sala Estelar</small><span id="nowTitle">—</span></div><span class="livebadge">● AO VIVO</span></div>
+              <div class="ovtop"><div class="now"><small id="nowSrc">Chamado da Bruxa</small><span id="nowTitle">—</span></div><span class="livebadge">● AO VIVO</span></div>
               <div class="ovmid"><button id="cBack" title="Voltar 10 s">⟲10</button><button id="cPlay" title="Play / Pausa">▶</button><button id="cFwd" title="Avançar 10 s">10⟳</button></div>
               <div class="ovbot">
                 <div class="seekrow"><span class="tm" id="tmA">0:00</span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="Posição do vídeo"><span class="tm" id="tm">0:00</span></div>
@@ -1255,7 +1262,7 @@ full:'<svg viewBox="0 0 24 24" width="1.1em" height="1.1em" fill="none" stroke="
 ['bBack','cBack'].forEach(function(i){document.getElementById(i).innerHTML=IC.back});['bFwd','cFwd'].forEach(function(i){document.getElementById(i).innerHTML=IC.fwd});document.getElementById('bFull').innerHTML=IC.full;
 var nowLabel='';
 function nowName(){if(!cur)return '';return nowLabel||''}
-function nowKind(){if(!cur)return 'Sala Estelar';var k=cur.kind;return k==='yt'?'YouTube':k==='sp'?'Spotify':k==='rx'?(isLive()?'Transmissão ao vivo':'Transmissão do PC'):cur.tab?'Sua aba':k==='host'?'Transmitindo do seu PC':'Vídeo'}
+function nowKind(){if(!cur)return 'Chamado da Bruxa';var k=cur.kind;return k==='yt'?'YouTube':k==='sp'?'Spotify':k==='rx'?(isLive()?'Transmissão ao vivo':'Transmissão do PC'):cur.tab?'Sua aba':k==='host'?'Transmitindo do seu PC':'Vídeo'}
 setInterval(function(){
   if(!cur||dragging)return;
   var d=cur.dur(),t=cur.time();
@@ -1396,8 +1403,8 @@ function invLink(){return location.origin+location.pathname+'#'+code}
 $('rCopy').onclick=function(){$('invCode').textContent=code;$('invLink').textContent=invLink();$('invShare').classList.toggle('hide',!navigator.share);$('inv').classList.remove('hide')};
 $('invClose').onclick=function(){$('inv').classList.add('hide')};
 $('inv').addEventListener('click',function(e){if(e.target===this)this.classList.add('hide')});
-function invText(){return '✦ Vem assistir comigo na Sala Estelar! Código '+code+': '+invLink()}
-$('invShare').onclick=function(){navigator.share({title:'Sala Estelar',text:'✦ Vem assistir comigo na Sala Estelar! Código '+code,url:invLink()}).catch(function(){})};
+function invText(){return '🔮 Vem assistir comigo no Chamado da Bruxa! Código '+code+': '+invLink()}
+$('invShare').onclick=function(){navigator.share({title:'Chamado da Bruxa',text:'🔮 Vem assistir comigo no Chamado da Bruxa! Código '+code,url:invLink()}).catch(function(){})};
 $('invWa').onclick=function(){window.open('https://wa.me/?text='+encodeURIComponent(invText()),'_blank')};
 $('invCopy').onclick=function(){var l=invLink();try{navigator.clipboard.writeText(l).then(function(){toast('Link copiado ✦')},function(){toast(l)})}catch(e){toast(l)}};
 $('jName').value=me.name;
