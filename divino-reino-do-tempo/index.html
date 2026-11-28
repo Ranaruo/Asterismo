@@ -1478,7 +1478,7 @@ acvFetch();
 var acvAfter=null;
 $('acvAdd').onclick=function(){
   if(!acvUser){acvAfter=function(){$('acvAdd').click()};$('lgErr').textContent='';$('logM').classList.remove('hide');setTimeout(function(){$('lgMail').focus()},50);return}
-  ['aTit','aSer','aEp','aLeg','aDub','aSubs'].forEach(function(i){$(i).value=''});$('aErr').textContent='';$('aGo').disabled=false;$('acvM').classList.remove('hide');
+  ['aTit','aSer','aEp','aLeg','aDub','aSubs'].forEach(function(i){$(i).value=''});$('aErr').textContent='';$('aUpW').classList.add('hide');$('aUpW').classList.add('hide');$('aGo').disabled=false;$('acvM').classList.remove('hide');
 };
 $('aLeg').addEventListener('change',function(){if(!$('aTit').value){var n=decodeURIComponent(this.value.split('?')[0].split('/').pop()||'').replace(/\.[a-z0-9]+$/i,'').replace(/[_.-]+/g,' ').trim();$('aTit').value=n}});
 $('aCancel').onclick=function(){if(upXhr&&!confirm('Cancelar o envio em andamento?'))return;if(upXhr){try{upXhr.abort()}catch(e){}upXhr=null}$('acvM').classList.add('hide')};
