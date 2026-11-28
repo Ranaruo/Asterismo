@@ -351,6 +351,11 @@ html,body{overflow-x:hidden;max-width:100%}
         </section>
       </div>
     </div>
+    <section class="card" id="bankStarsCard" style="margin-top:18px">
+      <h2>🌌 Quem mais pesa no céu financeiro esse mês</h2>
+      <div class="hint">O tamanho e o brilho de cada estrela mostram o quanto cada banco consumiu em faturas neste mês.</div>
+      <div id="bankStarsChart" style="margin-top:10px"></div>
+    </section>
   </div>
 
   <!-- ASSINATURAS -->
@@ -651,6 +656,60 @@ function monthItems(){
   return f.concat(a.sort(function(x,y){return y.date<x.date?-1:1}),iv);
 }
 function monthInvoices(){return S.invoices.filter(function(i){return i.month===cur}).sort(function(a,b){return a.due<b.due?-1:1})}
+function renderBankStars(){
+  var box=$('bankStarsChart');if(!box)return;
+  box.textContent='';
+  var totals={};
+  monthInvoices().forEach(function(i){totals[i.bank]=(totals[i.bank]||0)+i.val});
+  var rows=Object.keys(totals).map(function(id){return {bank:bankById(id),val:totals[id]}})
+    .filter(function(r){return r.bank&&r.val>0}).sort(function(a,b){return b.val-a.val});
+  if(!rows.length){box.appendChild(el('div','empty','Nenhuma fatura lançada neste mês ainda.'));return}
+  var max=rows[0].val;
+  var W=600,H=rows.length<=3?170:(rows.length<=5?220:270);
+  var NS='http://www.w3.org/2000/svg';
+  var svg=document.createElementNS(NS,'svg');
+  svg.setAttribute('viewBox','0 0 '+W+' '+H);svg.setAttribute('width','100%');svg.style.display='block';svg.style.overflow='visible';
+  var defs=document.createElementNS(NS,'defs');svg.appendChild(defs);
+  var positions=[[.12,.6],[.3,.26],[.5,.74],[.68,.22],[.84,.56],[.2,.92],[.95,.82],[.42,.4]];
+  var pts=rows.map(function(r,i){var p=positions[i%positions.length];return {x:p[0]*W,y:p[1]*H,r:r}});
+  var lineG=document.createElementNS(NS,'g');
+  lineG.setAttribute('stroke','rgba(185,168,255,.35)');lineG.setAttribute('stroke-width','1');
+  for(var i=0;i<pts.length-1;i++){
+    var ln=document.createElementNS(NS,'line');
+    ln.setAttribute('x1',pts[i].x);ln.setAttribute('y1',pts[i].y);
+    ln.setAttribute('x2',pts[i+1].x);ln.setAttribute('y2',pts[i+1].y);
+    lineG.appendChild(ln);
+  }
+  svg.appendChild(lineG);
+  function mkStop(off,color,op){var s=document.createElementNS(NS,'stop');s.setAttribute('offset',off);s.setAttribute('stop-color',color);s.setAttribute('stop-opacity',op);return s}
+  pts.forEach(function(p,i){
+    var frac=p.r.val/max;
+    var radius=10+frac*22;
+    var c=p.r.bank.color||'#f4d58d';
+    var gid='starglow'+i;
+    var grad=document.createElementNS(NS,'radialGradient');grad.setAttribute('id',gid);
+    grad.appendChild(mkStop('0%',c,0.9));grad.appendChild(mkStop('45%',c,0.35));grad.appendChild(mkStop('100%',c,0));
+    defs.appendChild(grad);
+    var glow=document.createElementNS(NS,'circle');
+    glow.setAttribute('cx',p.x);glow.setAttribute('cy',p.y);glow.setAttribute('r',radius*2.2);glow.setAttribute('fill','url(#'+gid+')');
+    svg.appendChild(glow);
+    var star=document.createElementNS(NS,'circle');
+    star.setAttribute('cx',p.x);star.setAttribute('cy',p.y);star.setAttribute('r',radius*0.42);star.setAttribute('fill',c);
+    star.setAttribute('stroke','#fff6d6');star.setAttribute('stroke-width','1');
+    svg.appendChild(star);
+    var label=document.createElementNS(NS,'text');
+    label.setAttribute('x',p.x);label.setAttribute('y',p.y+radius*0.42+16);label.setAttribute('text-anchor','middle');
+    label.setAttribute('fill','#e9e7ff');label.setAttribute('font-size','11');label.setAttribute('font-family','Inter,sans-serif');
+    label.textContent=bankName(p.r.bank);
+    svg.appendChild(label);
+    var val=document.createElementNS(NS,'text');
+    val.setAttribute('x',p.x);val.setAttribute('y',p.y+radius*0.42+30);val.setAttribute('text-anchor','middle');
+    val.setAttribute('fill','#f4d58d');val.setAttribute('font-size','11');val.setAttribute('font-family','Cinzel,serif');
+    val.textContent=brl.format(p.r.val);
+    svg.appendChild(val);
+  });
+  box.appendChild(svg);
+}
 /* quando uma fatura fecha, as compras avulsas detectadas por e-mail daquele cartão até a data de fechamento
    somem da lista de gastos soltos — elas já estão embutidas no valor final da fatura, então não contam 2x */
 function absorbCardPurchases(inv){
@@ -931,7 +990,7 @@ function gmailInitClient(){
       if(ok){
         gmailToken=resp.access_token;gmailTokenExp=Date.now()+((resp.expires_in||3300)*1000);
         try{localStorage.setItem('gmailConnected','1')}catch(e){}
-        gmailUpdateUI(true);gmailRunCheck();
+        gmailUpdateUI(true);gmailRunCheck(gmailPendingInteractive);
       }else{
         gmailUpdateUI(false);
         if(gmailPendingInteractive)toast('Não consegui conectar ao Gmail.');
@@ -951,7 +1010,7 @@ if($('gmailConnectBtn'))$('gmailConnectBtn').onclick=function(){
   gmailRequestToken(true);
 };
 if($('gmailCheckBtn'))$('gmailCheckBtn').onclick=function(){
-  if(gmailHasValidToken())gmailRunCheck();else gmailRequestToken(true);
+  if(gmailHasValidToken())gmailRunCheck(true);else gmailRequestToken(true);
 };
 /* tenta sozinho, sem popup, a cada 2 dias (só funciona se a sessão Google do navegador ainda estiver válida) */
 function gmailMaybeAutoCheck(){
@@ -1036,19 +1095,19 @@ function emailMatchesUser(bodyText){
   var fn=userFirstName();if(!fn)return true;
   return new RegExp('(ol[áa]|oi)[,!]?\\s+'+fn,'i').test(bodyText);
 }
-function gmailRunCheck(){
-  if(!gmailHasValidToken()){gmailRequestToken(true);return}
+function gmailRunCheck(interactive){
+  if(!gmailHasValidToken()){gmailRequestToken(!!interactive);return}
   var q='(fatura OR "pagamento realizado" OR "pagamento confirmado" OR "compra aprovada" OR "compra realizada") newer_than:60d';
   gmailApi('messages',{q:q,maxResults:25}).then(function(r){
     var msgs=(r.messages||[]).filter(function(m){return (S.gmailSeen||[]).indexOf(m.id)<0});
-    if(!msgs.length){S.gmailLastCheck=Date.now();save();gmailUpdateUI(true);gmailShowStarMessage();return}
+    if(!msgs.length){S.gmailLastCheck=Date.now();save();gmailUpdateUI(true);if(interactive)gmailShowStarMessage();return}
     var chain=Promise.resolve();
     msgs.forEach(function(mm){chain=chain.then(function(){return gmailProcessMessage(mm.id)})});
     return chain.then(function(){
       S.gmailLastCheck=Date.now();save();render();gmailUpdateUI(true);
-      gmailShowStarMessage();
+      if(interactive)gmailShowStarMessage();
     });
-  }).catch(function(){toast('Não consegui checar o Gmail agora.')});
+  }).catch(function(){if(interactive)toast('Não consegui checar o Gmail agora.')});
 }
 function gmailShowStarMessage(){
   var icon=$('gmailStarIcon'),title=$('gmailStarTitle'),txt=$('gmailStarText'),box=$('gmailStarMsg');
@@ -1149,6 +1208,7 @@ function renderInvoices(){
   renderEmailQueue();
   gmailUpdateUI(!!(function(){try{return localStorage.getItem('gmailConnected')==='1'}catch(e){return false}})());
   fillBankSelect('miBank');
+  renderBankStars();
   renderInvChips();
   $('iMonthTxt').textContent=label(cur);
   if(invFor!==cur){invFor=cur;setInvDates()}
