@@ -1020,7 +1020,7 @@ function fillBankSelect(id,none){
 function monthItems(){
   var a=S.expenses.filter(function(e){return e.date.slice(0,7)===cur}).map(function(e){return {id:e.id,desc:e.desc,cat:e.cat,val:e.val,date:e.date,bank:e.bank||'',fixed:false}});
   var f=S.fixed.filter(function(x){return x.from<=cur}).map(function(x){return {id:x.id,desc:x.desc,cat:x.cat,val:x.val,date:'',bank:x.bank||'',fixed:true}});
-  var iv=monthInvoices().map(function(i){var bk=bankById(i.bank);return {id:i.id,desc:'Fatura '+(bk?bankName(bk):'do cartão'),cat:'Faturas de cartão',val:i.val,date:i.due||'',bank:i.bank||'',auto:'fatura'}});
+  var iv=monthInvoices().map(function(i){var bk=bankById(i.bank);return {id:i.id,desc:'Fatura '+(bk?bankName(bk):'do cartão'),cat:'Faturas de cartão',val:invTotal(i),date:i.due||'',bank:i.bank||'',auto:'fatura'}});
   return f.concat(a.sort(function(x,y){return y.date<x.date?-1:1}),iv);
 }
 function monthInvoices(){return S.invoices.filter(function(i){return i.month===cur}).sort(function(a,b){return a.due<b.due?-1:1})}
@@ -1028,7 +1028,7 @@ function renderBankStars(){
   var box=$('bankStarsChart');if(!box)return;
   box.textContent='';
   var totals={};
-  monthInvoices().forEach(function(i){totals[i.bank]=(totals[i.bank]||0)+i.val});
+  monthInvoices().forEach(function(i){totals[i.bank]=(totals[i.bank]||0)+invTotal(i)});
   var rows=Object.keys(totals).map(function(id){return {bank:bankById(id),val:totals[id]}})
     .filter(function(r){return r.bank&&r.val>0}).sort(function(a,b){return b.val-a.val});
   if(!rows.length){box.appendChild(el('div','empty','Nenhuma fatura lançada neste mês ainda.'));return}
@@ -1111,7 +1111,7 @@ function dueAlerts(){
   S.invoices.forEach(function(i){
     if(i.paid||!i.due||cardBanks[i.bank])return;
     var d=Math.round((parseD(i.due)-t0)/864e5);if(d>DUE_AHEAD||d<-60)return;
-    var bk=bankById(i.bank);out.push({kind:'inv',id:i.id,month:i.month,ym:i.month,name:bk?bankName(bk):'Fatura',val:i.val,days:d,st:d<0?'late':'open'});
+    var bk=bankById(i.bank);out.push({kind:'inv',id:i.id,month:i.month,ym:i.month,name:bk?bankName(bk):'Fatura',val:invTotal(i),days:d,st:d<0?'late':'open'});
   });
   return out.sort(function(a,b){return a.days-b.days});
 }
@@ -1163,7 +1163,7 @@ function renderPainel(){
   var pct=inc>0?Math.min(100,total/inc*100):(total>0?100:0);
   $('usedBar').style.width=pct+'%';
   $('usedTxt').textContent=inc>0?('Você usou '+(total/inc*100).toFixed(0)+'% da renda do mês.'):'Informe sua renda para ver quanto já usou.';
-  var inv=sum(monthInvoices(),function(i){return i.val}),sb=subsTotal();
+  var inv=sum(monthInvoices(),function(i){return invTotal(i)}),sb=subsTotal();
   $('extraTxt').textContent='Faturas de cartão já somadas no total: '+brl.format(inv)+'. As assinaturas ('+brl.format(sb)+'/mês) já estão dentro das faturas, por isso não são somadas de novo.';
 
   var ul=$('list');ul.textContent='';
@@ -1297,7 +1297,7 @@ function renderInvChips(){
       var hit=[shift(cur,-2),shift(cur,-1),cur].filter(function(ym){return ymd(cardDue(c,ym)).slice(0,7)===cur})[0];
       if(!hit)return;
       $('iclose').value=ymd(cardClose(c,hit));$('idue').value=ymd(cardDue(c,hit));
-      var prev=cardMonthTotal(c,cur);
+      var prev=cardInvVal(c,cur);
       if(prev>0&&!$('ival').value)$('ival').value=prev.toFixed(2);
       $('ihint').textContent='✦ Datas'+(prev>0?' e valor previsto':'')+' puxados do cartão cadastrado na aba Cartões. Confira antes de salvar.';
     };
@@ -1668,7 +1668,7 @@ function renderInvoices(){
   if(invFor!==cur){invFor=cur;setInvDates()}
   $('ihint').textContent='';
   var list=monthInvoices();
-  var tot=sum(list,function(i){return i.val}),paid=sum(list.filter(function(i){return i.paid}),function(i){return i.val});
+  var tot=sum(list,function(i){return invTotal(i)}),paid=sum(list.filter(function(i){return i.paid}),function(i){return invTotal(i)});
   $('iTot').textContent=brl.format(tot);$('iPaid').textContent=brl.format(paid);$('iOpen').textContent=brl.format(tot-paid);
   var ul=$('invList');ul.textContent='';
   if(!list.length)ul.appendChild(el('div','empty','Nenhuma fatura neste mês.'));
@@ -1685,7 +1685,8 @@ function renderInvoices(){
       else if(days<=5)t.appendChild(el('span','tag warn',days===0?'vence hoje':'vence em '+days+'d'));
     }
     box.appendChild(t);box.appendChild(el('small',null,'Fecha '+fmtDate(i.close)+' · Vence '+fmtDate(i.due)));
-    var v=el('div','v',brl.format(i.val));
+    var v=el('div','v',brl.format(invTotal(i)));var lt=invLate(i);
+    if(lt.length)box.appendChild(el('small',null,'✦ '+brl.format(i.val)+' lançados + '+lt.map(function(x){return x.b.desc+' '+brl.format(x.i.val)}).join(', ')+' (compra feita depois)'));
     var ed=el('button','ghost sm','✎ Editar');
     var pb=el('button','ghost sm',i.paid?'Desfazer':'Paguei');
     pb.onclick=function(){i.paid=!i.paid;save();render()};
@@ -1698,14 +1699,14 @@ function renderInvoices(){
     var sv=el('button','sm','Salvar'),cc=el('button','ghost sm','Cancelar');
     efBtns.appendChild(sv);efBtns.appendChild(cc);ef.appendChild(efBtns);ul.appendChild(ef);
     ed.onclick=function(){
-      ef.querySelector('.eval').value=i.val;ef.querySelector('.eclose').value=i.close;ef.querySelector('.edue').value=i.due;
+      ef.querySelector('.eval').value=invTotal(i);ef.querySelector('.eclose').value=i.close;ef.querySelector('.edue').value=i.due;
       ef.classList.remove('hide');ed.scrollIntoView&&ed.scrollIntoView({block:'nearest'});
     };
     cc.onclick=function(){ef.classList.add('hide')};
     sv.onclick=function(){
       var nv=parseFloat(ef.querySelector('.eval').value),nc=ef.querySelector('.eclose').value,nd=ef.querySelector('.edue').value;
       if(!(nv>0)||!nc||!nd){toast('Preencha valor, fechamento e vencimento.');return}
-      i.val=nv;i.close=nc;i.due=nd;var om=i.month;i.month=nd.slice(0,7);absorbCardPurchases(i);if(om!==i.month)cur=i.month;save();toast(om!==i.month?'Fatura movida pra '+label(i.month)+' (mês do vencimento).':'Fatura atualizada.');ef.classList.add('hide');render();
+      i.val=nv;i.at=Date.now();i.close=nc;i.due=nd;var om=i.month;i.month=nd.slice(0,7);absorbCardPurchases(i);if(om!==i.month)cur=i.month;save();toast(om!==i.month?'Fatura movida pra '+label(i.month)+' (mês do vencimento).':'Fatura atualizada.');ef.classList.add('hide');render();
     };
   });
 }
@@ -1721,7 +1722,7 @@ $('fi').addEventListener('submit',function(e){
     var nb={id:uid(),name:pn,color:pp[1],nick:'',balance:0};
     S.banks.push(nb);bank=nb.id;invBank=bank;
   }
-  var newInv={id:uid(),bank:bank,month:d.slice(0,7),val:val,close:c,due:d,paid:false};
+  var newInv={id:uid(),at:Date.now(),bank:bank,month:d.slice(0,7),val:val,close:c,due:d,paid:false};
   S.invoices.push(newInv);absorbCardPurchases(newInv);
   S.invDays={close:+c.slice(8),due:+d.slice(8)};
   var mv=newInv.month!==cur;save();$('ival').value='';if(mv){cur=newInv.month}render();toast(mv?'Fatura guardada em '+label(newInv.month)+', o mês em que ela vence ✦':'Fatura adicionada ✦');
@@ -1910,9 +1911,25 @@ function instPaid(c,i){
 }
 function cardUsage(c){
   var u=c.extra||0;
-  S.cardBuys.forEach(function(b){if(b.card===c.id)installments(b).forEach(function(i){if(!instPaid(c,i))u+=i.val})});
+  var recs={},t0=today0();S.invoices.forEach(function(v){if(v.bank===c.bank)recs[v.month]=1});
+  /* parcelas de meses com fatura lançada já estão dentro do valor da fatura */
+  S.cardBuys.forEach(function(b){if(b.card===c.id)installments(b).forEach(function(i){if(!recs[i.dueYm]&&!instPaid(c,i))u+=i.val})});
+  if(firstCardOfBank(c))S.invoices.forEach(function(v){if(v.bank!==c.bank||v.paid||!v.due||(parseD(v.due)-t0)/864e5<-60)return;u+=invTotal(v)});
   return Math.round(u*100)/100;
 }
+/* quando foi registrado: o id já carrega o horário de criação */
+function tsOf(o){if(o.at)return o.at;var t=parseInt(String(o.id||'').slice(0,-4),36);return t>1e12&&t<4e12?t:0}
+/* compras feitas no cartão DEPOIS de a fatura ser lançada somam nela; as de antes já estão dentro do valor digitado */
+function invLate(inv){
+  var t=tsOf(inv),out=[];if(!t)return out;
+  S.cardBuys.forEach(function(b){var c=cardById(b.card);if(!c||c.bank!==inv.bank||tsOf(b)<=t||(b.incIn&&b.incIn.indexOf(inv.id)>=0))return;
+    installments(b).forEach(function(i){if(i.dueYm===inv.month)out.push({b:b,i:i})})});
+  return out;
+}
+function invExtra(inv){return Math.round(sum(invLate(inv),function(x){return x.i.val})*100)/100}
+function invTotal(inv){return Math.round(((inv.val||0)+invExtra(inv))*100)/100}
+function firstCardOfBank(c){return S.cards.filter(function(x){return x.bank===c.bank})[0]===c}
+function cardInvVal(c,ym){var rec=billRec(c,ym);return rec?(firstCardOfBank(c)?invTotal(rec):0):cardMonthTotal(c,ym)}
 function cardMonthTotal(c,ym){var t=0;S.cardBuys.forEach(function(b){if(b.card===c.id)installments(b).forEach(function(i){if(i.dueYm===ym)t+=i.val})});return Math.round(t*100)/100}
 function openInv(c){var ym=buyCloseYm(c,ymd(today0()));return {ym:ym,close:cardClose(c,ym),due:cardDue(c,ym),raw:cardDueRaw(c,ym)}}
 /* faturas já fechadas de um cartão: pede pra confirmar se pagou quando o vencimento chega */
@@ -1921,7 +1938,7 @@ function cardBills(c){
   var oi=openInv(c),t0=today0(),out=[];
   for(var k=1;k<=3;k++){
     var ym=shift(oi.ym,-k),due=cardDue(c,ym),dueYm=ymd(due).slice(0,7),rec=billRec(c,dueYm);
-    var val=rec?rec.val:cardMonthTotal(c,dueYm);if(!rec&&!(val>0))continue;
+    var val=rec?invTotal(rec):cardMonthTotal(c,dueYm);if(!rec&&!(val>0))continue;
     var days=Math.round((due-t0)/864e5),st=rec&&rec.paid?'paid':days>=0?'open':rec?'late':'ask';
     if(k>1&&(st==='paid'||days<-60))continue;
     out.push({ym:ym,dueYm:dueYm,close:cardClose(c,ym),due:due,val:val,rec:rec,st:st,days:days});
@@ -1931,7 +1948,7 @@ function cardBills(c){
 function setBillPaid(c,bl,paid){
   var rec=bl.rec||billRec(c,bl.dueYm);
   if(rec)rec.paid=paid;
-  else{rec={id:uid(),bank:c.bank,month:bl.dueYm,val:bl.val,close:ymd(bl.close),due:ymd(bl.due),paid:paid};S.invoices.push(rec);absorbCardPurchases(rec)}
+  else{rec={id:uid(),at:Date.now(),bank:c.bank,month:bl.dueYm,val:bl.val,close:ymd(bl.close),due:ymd(bl.due),paid:paid};S.invoices.push(rec);absorbCardPurchases(rec)}
   save();render();
   toast(paid?'Fatura marcada como paga ✦ o limite foi liberado.':'Anotado: a fatura continua em aberto e segue ocupando o limite.');
 }
@@ -2093,12 +2110,33 @@ $('cbForm').addEventListener('submit',function(e){
   var c=selCard($('cbCard').value),v=parseFloat($('cbVal').value),n=+$('cbN').value||1,d=$('cbDate').value,desc=$('cbDesc').value.trim();
   if(!c){toast('Adicione um banco ou cadastre um cartão primeiro.');return}
   if(!desc||!(v>0)||!d){toast('Preencha descrição, valor e data.');return}
-  var wasNew=!!c.virtual;c=realizeCard(c);if(wasNew)$('cbCard').value=c.id;
-  S.cardBuys.push({id:uid(),card:c.id,desc:desc,total:Math.round(v*100)/100,n:n,date:d,cat:$('cbCat').value});
-  var u=cardUsage(c);
-  save();$('cbDesc').value='';$('cbVal').value='';$('cbN').value='1';render();
-  toast(wasNew?'Compra adicionada ✦ Criei o cartão '+cardLabel(c)+' — toque no ✎ dele pra colocar o limite.':'Compra adicionada ✦ '+(c.limit>0?'Disponível no '+cardLabel(c)+': '+brl.format(c.limit-u):''));
+  var nb={id:uid(),at:Date.now(),card:'',desc:desc,total:Math.round(v*100)/100,n:n,date:d,cat:$('cbCat').value};
+  /* já existe fatura lançada que vai receber parcela dessa compra? então pergunta se ela já está dentro do valor */
+  var hits=[];installments({_c:c,total:nb.total,n:n,date:d}).forEach(function(i){var r=S.invoices.filter(function(x){return x.bank===c.bank&&x.month===i.dueYm})[0];if(r&&hits.indexOf(r)<0)hits.push(r)});
+  if(!hits.length){finishBuy(c,nb);return}
+  var h=hits[0],more=hits.length>1?' (e mais '+(hits.length-1)+' fatura'+(hits.length>2?'s':'')+' lançada'+(hits.length>2?'s':'')+')':'';
+  askChoice('Essa compra já está na fatura?','Você já lançou a fatura de '+label(h.month)+' do '+(bankById(c.bank)?bankName(bankById(c.bank)):'cartão')+' no valor de '+brl.format(invTotal(h))+more+'. “'+desc+'” ('+(n>1?n+'x de '+brl.format(nb.total/n):brl.format(nb.total))+') já está incluída nesse valor ou é uma compra nova que vai somar nela?',
+    [['yes','✓ Já está incluída',function(){nb.incIn=hits.map(function(r){return r.id});finishBuy(c,nb)}],
+     ['add','＋ É nova, soma na fatura',function(){finishBuy(c,nb)}],
+     ['ghost','Cancelar',null]]);
 });
+function finishBuy(c,nb){
+  var wasNew=!!c.virtual;c=realizeCard(c);if(wasNew)$('cbCard').value=c.id;
+  nb.card=c.id;S.cardBuys.push(nb);
+  var u=cardUsage(c),desc=nb.desc;
+  save();$('cbDesc').value='';$('cbVal').value='';$('cbN').value='1';render();
+  toast(wasNew?'Compra adicionada ✦ Criei o cartão '+cardLabel(c)+' — toque no ✎ dele pra colocar o limite.':(nb.incIn?'Anotado ✦ já estava dentro da fatura, não somei de novo. ':'Compra adicionada ✦ ')+(c.limit>0?'Disponível no '+cardLabel(c)+': '+brl.format(c.limit-u):''));
+}
+/* caixinha de pergunta com botões */
+function askChoice(title,text,opts){
+  var ov=el('div','ov');ov.style.zIndex=59;var bx=el('div','card');bx.style.cssText='max-width:420px;width:100%;padding:20px;border-color:rgba(244,213,141,.5);box-shadow:0 0 30px rgba(244,213,141,.18)';
+  var h=el('h2',null,'💫 '+title);h.style.cssText='font-family:Cinzel,serif;font-size:17px;color:var(--star);margin:0 0 10px;font-weight:500';
+  bx.appendChild(h);var p=el('p',null,text);p.style.cssText='font-size:14px;line-height:1.5;margin:0 0 16px';bx.appendChild(p);
+  var row=el('div');row.style.cssText='display:flex;flex-direction:column;gap:8px';
+  opts.forEach(function(o){var b=el('button',o[0]==='ghost'?'ghost':o[0]==='yes'?'yes':'add',o[1]);b.type='button';b.style.cssText='width:100%;padding:11px;font-size:14px;margin:0';
+    b.onclick=function(){ov.remove();if(o[2])o[2]()};row.appendChild(b)});
+  bx.appendChild(row);ov.appendChild(bx);ov.onclick=function(e){if(e.target===ov)ov.remove()};document.body.appendChild(ov);
+}
 /* simulador */
 function renderSim(){
   var out=$('simOut');out.textContent='';
@@ -2111,7 +2149,7 @@ function renderSim(){
   box.appendChild(el('b',null,noLim?'✦ Simulação':(after>=0?'✦ Cabe no limite!':'✕ Não cabe no limite')));
   box.appendChild(el('div',null,noLim?'Esse cartão ainda não tem limite cadastrado — coloque no ✎ dele pra eu dizer se cabe.':'Disponível agora: '+brl.format(av)+' → depois da compra: '+brl.format(after)));
   box.appendChild(el('div',null,(n>1?n+'x de '+brl.format(f.val)+' — a 1ª ':'Pagamento ')+'vence '+fmtDW(f.due)+'.'));
-  var mt=cardMonthTotal(c,f.dueYm)+f.val;
+  var mt=cardInvVal(c,f.dueYm)+f.val;
   box.appendChild(el('div',null,'A fatura de '+label(f.dueYm)+' desse cartão iria pra '+brl.format(mt)+'.'));
   var inc=S.income[f.dueYm]!==undefined?S.income[f.dueYm]:(S.fixedIncome||0);
   if(inc>0)box.appendChild(el('div',null,'Essa parcela é '+(f.val/inc*100).toFixed(0)+'% da sua renda de '+label(f.dueYm)+'.'));
@@ -2143,6 +2181,8 @@ function renderBuyList(){
     var box=el('div','d'),t=el('span',null,b.desc),now=ins.filter(function(i){return i.dueYm===cur})[0];
     if(paid.length===ins.length)t.appendChild(el('span','tag ok','quitada'));
     else if(now&&ins.length>1)t.appendChild(el('span','tag','parcela '+now.k+'/'+now.n));
+    if(b.incIn&&b.incIn.length)t.appendChild(el('span','tag','já estava na fatura'));
+    else if(S.invoices.some(function(v){return invLate(v).some(function(x){return x.b===b})}))t.appendChild(el('span','tag warn','somada à fatura'));
     box.appendChild(t);
     box.appendChild(el('small',null,cardLabel(c)+' · '+fmtDate(b.date)+' · '+(ins.length>1?ins.length+'x de '+brl.format(ins[0].val):'à vista')+(rem>0?' · falta '+brl.format(rem):'')));
     if(ins.length>1){var pd=el('div','pdots');ins.forEach(function(i){var dd=document.createElement('i');if(instPaid(c,i))dd.className='on';else if(i.dueYm===cur)dd.className='now';dd.title='Parcela '+i.k+': '+brl.format(i.val)+' · vence '+fmtDW(i.due);pd.appendChild(dd)});box.appendChild(pd)}
@@ -2172,7 +2212,7 @@ function renderProj(){
   var box=$('projChart');box.textContent='';
   var months=[];for(var k=0;k<6;k++)months.push(shift(cur,k));
   var cards=S.cards.filter(function(c){return !ccSel||c.id===ccSel});
-  var data=months.map(function(m){var per=cards.map(function(c){return {c:c,v:cardMonthTotal(c,m)}}).filter(function(x){return x.v>0});return {m:m,per:per,tot:sum(per,function(x){return x.v})}});
+  var data=months.map(function(m){var per=cards.map(function(c){return {c:c,v:cardInvVal(c,m)}}).filter(function(x){return x.v>0});return {m:m,per:per,tot:sum(per,function(x){return x.v})}});
   var max=Math.max.apply(null,data.map(function(d){return d.tot}));
   if(!(max>0)){box.appendChild(el('div','empty','Nenhuma parcela prevista pros próximos meses ✦'));return}
   var NS='http://www.w3.org/2000/svg',W=Math.max(300,Math.round(box.clientWidth||600)),H=220,base=176,top=34,bw=Math.min(56,W/6*.55),gap=(W-bw*6)/6,narrow=W<520;
@@ -2229,7 +2269,7 @@ function renderCal(){
     var parts=[];if(H[calSel])parts.push('🎉 Feriado: '+H[calSel]);
     (marks[calSel]||[]).forEach(function(o){
       if(o.t==='close')parts.push('◐ Fecha a fatura do '+cardLabel(o.c)+' — compras a partir de hoje já vão pra próxima');
-      else{var v=cardMonthTotal(o.c,cur);parts.push('★ Vence a fatura do '+cardLabel(o.c)+(v>0?' (prevista '+brl.format(v)+')':''))}
+      else{var v=cardInvVal(o.c,cur);parts.push('★ Vence a fatura do '+cardLabel(o.c)+(v>0?' (prevista '+brl.format(v)+')':''))}
     });
     var sd=parseD(calSel);
     info.textContent=fmtDW(sd)+': '+(parts.length?parts.join(' · '):(isBiz(sd)?'dia útil, nada marcado.':'fim de semana, nada marcado.'));
