@@ -464,7 +464,7 @@ function makeYT(id,host){
         },
         onStateChange:function(e){
           if(e.data===0)ended();
-          if(e.data===1){o.started=true;$('shield').classList.remove('pass');try{var d=o.p.getVideoData();if(d&&d.title&&d.title!==nowLabel){nowLabel=d.title;ui()}}catch(x){}}
+          if(e.data===1){if(!o.ccInit){o.ccInit=1;if(o.cc===-1){o.ccOff();setTimeout(function(){if(o.cc===-1)o.ccOff()},1500)}}o.started=true;$('shield').classList.remove('pass');try{var d=o.p.getVideoData();if(d&&d.title&&d.title!==nowLabel){nowLabel=d.title;ui()}}catch(x){}}
         },
         onError:function(e){
           var c=e&&e.data,msg=(c===101||c===150||c===153)?'O dono deste vídeo não deixa ele tocar fora do YouTube (comum em clipes oficiais de música). Tente outro link, por exemplo a versão “áudio”, “lyrics” ou de outro canal, ou use o Spotify.':c===100?'Esse vídeo foi removido ou é privado.':c===2?'Link do YouTube inválido.':'O YouTube não conseguiu tocar esse vídeo.';
