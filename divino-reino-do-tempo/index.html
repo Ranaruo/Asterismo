@@ -121,6 +121,13 @@ input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;heigh
 input[type=range]::-moz-range-thumb{width:15px;height:15px;border:0;border-radius:50%;background:#fff6d6;box-shadow:0 0 10px var(--gold)}
 #seek{flex:1}
 @media(max-width:700px){.vol input{display:none}.btns button{min-width:36px;padding:6px 7px;font-size:15px}.btns .opt{display:none}.ovtop{padding:8px 10px 20px}.ovbot{padding:20px 8px 6px}}
+#qmenu{position:absolute;right:12px;bottom:84px;z-index:8;background:#15123a;border:1px solid var(--panel-b);border-radius:14px;padding:12px;width:250px;box-shadow:0 14px 40px rgba(0,0,0,.6)}
+#qmenu b{display:block;font-family:Cinzel,serif;font-size:12px;letter-spacing:.12em;color:var(--gold);font-weight:500;margin-bottom:8px}
+#qopts{display:flex;flex-direction:column;gap:4px}
+#qopts button{justify-content:space-between;background:rgba(255,255,255,.05);border:1px solid transparent;padding:8px 12px;font-size:13px;font-weight:600}
+#qopts button.on{border-color:rgba(244,213,141,.6);background:rgba(244,213,141,.12)}
+#qopts button small{color:var(--muted);font-weight:400}
+#qmenu .hint{font-size:12px;margin-top:8px}
 #stage.live .seekrow,#stage.live #bBack,#stage.live #bFwd,#stage.live #cBack,#stage.live #cFwd,#stage.live .opt2{display:none}
 .livebadge{display:none;align-items:center;gap:6px;font-size:12px;font-weight:700;color:#fff;background:#e5484d;border-radius:6px;padding:2px 8px;letter-spacing:.06em}
 #stage.live .livebadge{display:inline-flex}
@@ -265,10 +272,12 @@ ol.steps{margin:0;padding-left:20px;color:#d6d1f6;font-size:13px;line-height:1.6
                   <button class="txt hide" id="bLang" title="Legendado ou dublado (só para você)">🎧 Leg</button>
                   <button id="bSub" title="Trocar legenda (só para você)">💬</button>
                   <button class="opt" id="bFit" title="Preencher a tela (corta as bordas) / ajustar">⤢</button>
+                  <button id="bQ" title="Qualidade">⚙</button>
                   <button id="bFull" title="Tela cheia (F)">⛶</button>
                 </div>
               </div>
             </div>
+            <div id="qmenu" class="hide"><b>QUALIDADE</b><div id="qopts"></div><div class="hint" id="qnote"></div></div>
             <div id="rxst" class="hide"></div>
             <button id="snd" class="hide">🔊 Toque para ativar o som</button>
             <div id="tap" class="hide"><div>O navegador bloqueou o play automático.</div><button id="tapBtn">▶ Entrar no vídeo</button></div>
@@ -1285,6 +1294,7 @@ function onMsg(m){
     sys((m.name||'Alguém')+' está transmitindo: '+(m.fname||'um vídeo')+'. Aguarde conectar…');ui();
     sendRtc(m.from,'want',1);
   }
+  else if(m.t==='qreq'){if(hosting&&(!m.to||m.to===me.id)){setQual(m.br,false);var n=QL.filter(function(q){return q[0]===m.br})[0];sys((m.name||'Alguém')+' mudou a qualidade da transmissão para '+(n?n[1]:m.br)+'.')}}
   else if(m.t==='pl'){if(!pl&&m.names){renderPl(m.names,m.i||0,false);nowLabel='Episódio '+((m.i||0)+1)+' · '+(m.names[m.i||0]||'');ui()}}
   else if(m.t==='stopstream'){if(cur&&cur.kind==='rx'&&rxHostId===m.from){cur.destroy();cur=null;curUrl='';closeRx();$('host').textContent='';sys((m.name||'Alguém')+' parou de transmitir.');ui()}}
   else if(m.t==='sh'){if(cur&&cur.kind==='rx'&&rxHostId===m.from){cur.setInfo(m);want=!!m.playing;ui()}}
@@ -1490,6 +1500,27 @@ $('lgGo').onclick=function(){
   sb.auth.signInWithPassword({email:m,password:pw}).then(function(r){$('lgGo').disabled=false;if(r.error){$('lgErr').textContent=/invalid/i.test(r.error.message)?'E-mail ou senha errados.':r.error.message;return}$('logM').classList.add('hide');if(acvAfter){var f=acvAfter;acvAfter=null;setTimeout(f,200)}});
 };
 $('lgCancel').onclick=function(){$('logM').classList.add('hide');acvAfter=null};
+/* ---------- qualidade ---------- */
+var QL=[['3000000','Boa','3 Mbps'],['6000000','Alta','6 Mbps'],['10000000','Máxima','10 Mbps'],['16000000','Ultra','16 Mbps']];
+(function(){var s=$('qual');if(!s.querySelector('option[value="16000000"]')){var o=el('option',null,'Ultra (16 Mbps)');o.value='16000000';s.appendChild(o)}})();
+function setQual(v,announce){$('qual').value=v;Object.keys(peersRtc).forEach(function(k){applyQuality(peersRtc[k])});if(announce){var n=QL.filter(function(q){return q[0]===v})[0];sys('Qualidade da transmissão: '+(n?n[1]:v)+'.')}}
+function renderQ(){
+  var box=$('qopts'),note=$('qnote');box.textContent='';note.textContent='';
+  if(!cur){note.textContent='Nada tocando.';return}
+  if(hosting||cur.kind==='rx'){
+    var curV=hosting?$('qual').value:(window.__rxQ||'6000000');
+    QL.forEach(function(q){var b=el('button',q[0]===curV?'on':'');b.type='button';b.appendChild(document.createTextNode(q[1]));b.appendChild(el('small',null,q[2]));
+      b.onclick=function(){if(hosting)setQual(q[0],true);else{window.__rxQ=q[0];send({t:'qreq',br:q[0],to:rxHostId})}renderQ()};box.appendChild(b)});
+    note.textContent=hosting?'Mais qualidade precisa de uma internet de envio melhor no seu PC. Se travar pra ela, baixe.':'Pede pra quem está transmitindo mudar. Se travar, escolha uma menor.';
+    return;
+  }
+  if(cur.kind==='yt'){note.textContent='O YouTube escolhe a qualidade sozinho, pelo tamanho do player e pela sua internet. Em tela cheia ele sobe pra até 1080p.';return}
+  if(cur.kind==='sp'){note.textContent='O Spotify ajusta a qualidade do som sozinho.';return}
+  var v=cur.el;note.textContent='Este vídeo tem uma qualidade só'+(v&&v.videoHeight?' ('+v.videoHeight+'p)':'')+', a do próprio arquivo.';
+}
+$('bQ').onclick=function(e){e.stopPropagation();var m=$('qmenu');m.classList.toggle('hide');if(!m.classList.contains('hide')){renderQ();wake()}};
+$('qmenu').addEventListener('click',function(e){e.stopPropagation()});
+document.addEventListener('click',function(){$('qmenu').classList.add('hide')});
 /* abas */
 function paneTabs(boxId){
   var bx=$(boxId);
