@@ -1135,7 +1135,7 @@ $('trkGo').onclick=function(){
     subNums.forEach(function(n){
       var t=info.tracks.filter(function(x){return x.num===n})[0],cues=MKV.subToCues(t,frames[n]);
       if(!cues.length)return;
-      var x={id:me.id+':trk'+n,label:(LANGS[t.lang]||t.lang||'Legenda')+(t.name?' – '+t.name:''),cues:cues,mine:true};
+      var x={id:me.id+':trk'+n,label:(LANGS[t.lang]||t.lang||'Legenda')+(t.name?' – '+t.name:''),cues:cues,mine:true,ass:MKV.subToAss?MKV.subToAss(t,frames[n]):null,fontFiles:(info.attachments||[]).filter(MKV.isFont).map(function(a){return f.slice(a.off,a.off+a.len)})};
       addSub(x,false);if(ch)shareSub(x);
     });
     if(subNums.length){
@@ -1246,7 +1246,7 @@ $('subIn').addEventListener('change',function(){
     f.arrayBuffer().then(function(buf){
       var cues=parseSubs(decodeText(buf),f.name);
       if(!cues.length){toast('Não achei falas em '+f.name+'.');return}
-      var x={id:me.id+':'+f.name,label:f.name.replace(/\.(srt|vtt|ass|ssa)$/i,''),cues:cues,mine:true};
+      var txt=decodeText(buf),x={id:me.id+':'+f.name,label:f.name.replace(/\.(srt|vtt|ass|ssa)$/i,''),cues:cues,mine:true,ass:/\.(ass|ssa)$/i.test(f.name)?txt:null};
       addSub(x,true);subSel=x.id;$('subSel').value=x.id;
       if(ch)shareSub(x);
       sys('Você adicionou a legenda "'+x.label+'" (compartilhada).');
@@ -1254,6 +1254,28 @@ $('subIn').addEventListener('change',function(){
   });
 });
 $('subSel').addEventListener('change',function(){subSel=this.value;subUserPick=true;clearSubTxt()});
+/* legendas .ass com estilo (posição, cor, fonte, placas): desenhadas pelo libass (JASSUB) por cima do vídeo */
+var assOn=null,assLib=null,assBusy=false;
+function assVideo(){var v=cur&&cur.el;return v&&v.tagName==='VIDEO'&&!v.srcObject&&(v.currentSrc||v.src)?v:null}
+function assSync(x){
+  var v=x&&x.ass?assVideo():null;
+  if(assOn&&(!v||assOn.sub!==x.id||assOn.v!==v)){try{assOn.inst.destroy()}catch(e){}assOn=null}
+  if(!v||assOn||assBusy)return;
+  if(x.assFail)return;
+  assBusy=true;
+  (assLib?Promise.resolve(assLib):import('./lib/jassub/jassub.mjs').then(function(){assLib=window.JASSUB;return assLib})).then(function(J){
+    return Promise.all((x.fontFiles||[]).map(function(b){return b.arrayBuffer().then(function(a){return new Uint8Array(a)})})).then(function(ff){
+      if(!cur||assVideo()!==v||subSel!==x.id){assBusy=false;return}
+      var base=new URL('lib/jassub/',location.href).href;
+      var inst=new J({video:v,subContent:x.ass,fonts:(x.fonts||[]).concat(ff),
+        workerUrl:base+'jassub-worker.mjs',wasmUrl:base+'jassub-worker.wasm',modernWasmUrl:base+'jassub-worker-modern.wasm',
+        wasmWorkerUrl:base+'jassub-worker.js',modernWasmWorkerUrl:base+'jassub-worker-modern.js',
+        availableFonts:{'liberation sans':base+'default.woff2'},defaultFont:'liberation sans',queryFonts:'local'});
+      assOn={inst:inst,sub:x.id,v:v};assBusy=false;
+      if(inst.ready&&inst.ready.catch)inst.ready.catch(function(e){console.warn('ass',e);x.assFail=true;if(assOn&&assOn.inst===inst){try{inst.destroy()}catch(_){}assOn=null}});
+    });
+  }).catch(function(e){console.warn('ass',e);x.assFail=true;assBusy=false});
+}
 function clearSubTxt(){$('subtxt').textContent='';$('subtop').textContent='';$('subtxt').setAttribute('data-t','');}
 function bgr2rgb(h){h=('000000'+h).slice(-6);return '#'+h.slice(4,6)+h.slice(2,4)+h.slice(0,2)}
 // transforma o texto (com marcas <i>, {\i1}, \an8 etc.) em linhas de trechos estilizados
@@ -1293,9 +1315,10 @@ function drawCue(box,raw,an){
 }
 setInterval(function(){
   var box=$('subtxt'),top=$('subtop');
-  if(!cur||!subSel){if(box.firstChild||top.firstChild)clearSubTxt();return}
+  if(!cur||!subSel){assSync(null);if(box.firstChild||top.firstChild)clearSubTxt();return}
   var x=null;for(var i=0;i<subs.length;i++)if(subs[i].id===subSel){x=subs[i];break}
   if(!x){clearSubTxt();return}
+  assSync(x);if(assOn&&assOn.sub===x.id){if(box.firstChild||top.firstChild)clearSubTxt();return}
   var t=cur.time(),act=[],k;
   for(k=0;k<x.cues.length;k++){var c=x.cues[k];if(t>=c[0]&&t<=c[1])act.push(c[2]);else if(c[0]>t+60&&x.cues[0][0]<=c[0])break}
   var sig=act.join('\u0001');
@@ -1592,9 +1615,10 @@ function acvMake(it,u,host){
 function acvSubs(a){
   (a.legendas||[]).forEach(function(L,k){
     if(!L||!L.url)return;
-    fetch(L.url).then(function(r){if(!r.ok)throw 0;return r.arrayBuffer()}).then(function(buf){
-      var cues=parseSubs(decodeText(buf),L.url.split('?')[0]);if(!cues.length)return;
-      addSub({id:'acv:'+a.id+':'+k,label:L.nome||('Legenda '+(k+1)),cues:cues,mine:false},false);
+    var src=L.ass||L.url;
+    fetch(src).then(function(r){if(!r.ok)throw 0;return r.arrayBuffer()}).then(function(buf){
+      var txt=decodeText(buf),cues=parseSubs(txt,L.ass?'x.ass':src.split('?')[0]);if(!cues.length)return;
+      addSub({id:'acv:'+a.id+':'+k,label:L.nome||('Legenda '+(k+1)),cues:cues,mine:false,ass:L.ass?txt:null,fonts:L.fonts||[]},false);
       autoSub('acv:'+a.id+':'+k,L.nome||'');
     }).catch(function(){sys('⚠ Não consegui baixar a legenda “'+(L.nome||L.url)+'”. Confira se o link está público e se o CORS do balde está liberado.')});
   });
@@ -1612,7 +1636,7 @@ $('acvAdd').onclick=function(){
 $('aLeg').addEventListener('change',function(){if(!$('aTit').value){var n=decodeURIComponent(this.value.split('?')[0].split('/').pop()||'').replace(/\.[a-z0-9]+$/i,'').replace(/[_.-]+/g,' ').trim();$('aTit').value=n}});
 $('aCancel').onclick=function(){if(dirBusy&&!confirm('A pasta ainda está sendo enviada. Fechar mesmo assim? (o que já foi continua no acervo)'))return;if(upXhr&&!confirm('Cancelar o envio em andamento?'))return;if(upXhr){try{upXhr.abort()}catch(e){}upXhr=null}$('acvM').classList.add('hide')};
 /* envio direto do PC pro R2: o Supabase gera uma autorização temporária e o navegador manda o arquivo */
-var upXhr=null,upTarget='';
+var upXhr=null,upTarget='',upLegs={};
 [].slice.call(document.querySelectorAll('[data-up]')).forEach(function(b){b.onclick=function(){if(upXhr){toast('Espere o envio atual terminar.');return}upTarget=b.dataset.up;var i=$('aUpIn');i.accept=upTarget==='aSubs'?'.srt,.vtt':'video/*,.mkv,.mp4,.webm,.m4v,.mov';i.click()}});
 /* envio de um arquivo pro R2, com progresso */
 function putFile(f,prog){
@@ -1658,6 +1682,7 @@ $('aUpIn').addEventListener('change',function(){
     :tgt==='aDub'?putFile(f,prog).then(function(u){$('aDub').value=u;prog('✓ Dublado enviado.',1)})
     :processVideo(f,prog).then(function(o){
       $('aLeg').value=o.url;
+      o.legendas.forEach(function(l){upLegs[l.url]=l});
       if(o.legendas.length){var c=$('aSubs').value.trim();$('aSubs').value=(c?c+'\n':'')+o.legendas.map(function(l){return l.nome.replace(/\|/g,'/')+' | '+l.url}).join('\n')}
       $('aAudLeg').value=o.aud_leg||'';$('aAudDub').value=o.aud_dub||'';$('aAuds').value=o.audios.length?JSON.stringify(o.audios):'';
       prog('✓ '+f.name+' enviado'+(o.msg?' · '+o.msg:'')+'.',1);
@@ -1744,6 +1769,7 @@ function mkvPrep(f,prog){
     });
   });
 }
+var fontCache={};
 function mkvUpload(pp,f,prog){
   var out={legendas:[],audios:[],aud_leg:null,aud_dub:null,msg:''},frames=pp.frames||{},aO=pp.aO,aD=pp.aD;
   var base=f.name.replace(/\.[^.]+$/,''),ch=Promise.resolve();
@@ -1754,11 +1780,27 @@ function mkvUpload(pp,f,prog){
     return r2Put(base+'.'+(t===aO?'original':t===aD?'dublado':'audio'+k)+'.'+(t.lang||'aud')+'.m4a',blob,'audio/mp4').then(function(u){
       out.audios.push({key:key,nome:nome.slice(0,40),lang:t.lang||'',url:u});if(key==='leg')out.aud_leg=u;if(key==='dub')out.aud_dub=u});
   })});
+  /* legendas estilizadas (.ass): sobe o arquivo completo + as fontes embutidas no vídeo */
+  var fontUrls=null;
+  function upFonts(){
+    if(fontUrls)return Promise.resolve(fontUrls);fontUrls=[];
+    var fl=(pp.info.attachments||[]).filter(MKV.isFont),c2=Promise.resolve();
+    fl.forEach(function(a,i){c2=c2.then(function(){
+      var key=a.name+':'+a.len;if(fontCache[key]){fontUrls.push(fontCache[key]);return}
+      prog('Enviando fonte da legenda '+(i+1)+'/'+fl.length+' ('+a.name+')…',null);
+      return r2Put('fonte-'+a.name,f.slice(a.off,a.off+a.len),'font/'+(/otf$/i.test(a.name)?'otf':'ttf')).then(function(u){fontCache[key]=u;fontUrls.push(u)}).catch(function(){});
+    })});
+    return c2.then(function(){return fontUrls});
+  }
   pp.subs.forEach(function(t){ch=ch.then(function(){
-    var cues=MKV.subToCues(t,frames[t.num]||[]);if(!cues.length)return;
+    var fr=frames[t.num]||[],cues=MKV.subToCues(t,fr);if(!cues.length)return;
     var nome=(LANGS[t.lang]||t.lang||'Legenda')+(t.name?' – '+t.name:'');
     prog('Enviando legenda: '+nome+'…',null);
-    return r2Put(base+'.'+(t.lang||'sub')+'.'+t.num+'.vtt',new Blob([toVtt(cues)],{type:'text/vtt'}),'text/vtt').then(function(u){out.legendas.push({nome:nome.slice(0,40),url:u})});
+    var L={nome:nome.slice(0,40)};
+    return r2Put(base+'.'+(t.lang||'sub')+'.'+t.num+'.vtt',new Blob([toVtt(cues)],{type:'text/vtt'}),'text/vtt').then(function(u){L.url=u;
+      var ass=MKV.subToAss(t,fr);if(!ass)return;
+      return r2Put(base+'.'+(t.lang||'sub')+'.'+t.num+'.ass',new Blob([ass],{type:'text/plain'}),'text/plain; charset=utf-8').then(function(u2){L.ass=u2;return upFonts()}).then(function(fu){if(fu&&fu.length)L.fonts=fu.slice(0,60)});
+    }).then(function(){out.legendas.push(L)});
   })});
   return ch.then(function(){
     var bits=[];if(pp.mp4)bits.push('virou .mp4 (toca no iPhone)');if(out.legendas.length)bits.push(out.legendas.length+' legenda(s)');if(out.audios.length)bits.push(out.audios.length+' áudios separados');
@@ -1773,7 +1815,7 @@ $('aGo').onclick=function(){
   if(!/^https:\/\//.test(lg)){$('aErr').textContent='Cole o link público (https://…) do vídeo.';return}
   if(/r2\.cloudflarestorage\.com/i.test(lg+db+$('aSubs').value)){$('aErr').textContent='Esse é o link interno da Cloudflare (exige senha). No balde, ative o “Domínio de desenvolvimento público (r2.dev)” e use o link que começa com https://pub-…r2.dev/';return}
   if(db&&!/^https:\/\//.test(db)){$('aErr').textContent='O link dublado precisa começar com https://';return}
-  var leg=[];$('aSubs').value.split('\n').forEach(function(l){l=l.trim();if(!l)return;var p=l.split('|');var u=(p.length>1?p.slice(1).join('|'):p[0]).trim(),n=p.length>1?p[0].trim():'Legenda';if(/^https:\/\//.test(u))leg.push({nome:n.slice(0,40),url:u})});
+  var leg=[];$('aSubs').value.split('\n').forEach(function(l){l=l.trim();if(!l)return;var p=l.split('|');var u=(p.length>1?p.slice(1).join('|'):p[0]).trim(),n=p.length>1?p[0].trim():'Legenda';if(/^https:\/\//.test(u))leg.push(Object.assign({},upLegs[u]||{},{nome:n.slice(0,40),url:u}))});
   $('aGo').disabled=true;
   sb.from('acervo').insert({titulo:t,serie:$('aSer').value.trim()||null,episodio:$('aEp').value.trim()||null,url_leg:lg,url_dub:db||null,legendas:leg,aud_leg:$('aAudLeg').value||null,aud_dub:$('aAudDub').value||null,audios:$('aAuds').value?JSON.parse($('aAuds').value):[]}).then(function(r){
     $('aGo').disabled=false;

@@ -8,7 +8,7 @@
     EBML: 0x1A45DFA3, Segment: 0x18538067, Info: 0x1549A966, TimeScale: 0x2AD7B1, Tracks: 0x1654AE6B, TrackEntry: 0xAE,
     Number: 0xD7, Type: 0x83, Codec: 0x86, Priv: 0x63A2, Lang: 0x22B59C, LangB: 0x22B59D, Name: 0x536E, Def: 0x88,
     DefDur: 0x23E383, Audio: 0xE1, Freq: 0xB5, Chan: 0x9F, Bits: 0x6264, Cluster: 0x1F43B675, CTime: 0xE7,
-    SBlock: 0xA3, BGroup: 0xA0, Block: 0xA1, BDur: 0x9B, RefBlock: 0xFB, Video: 0xE0, PxW: 0xB0, PxH: 0xBA, Enc: 0x6D80, Cues: 0x1C53BB6B, Tags: 0x1254C367
+    SBlock: 0xA3, BGroup: 0xA0, Block: 0xA1, BDur: 0x9B, RefBlock: 0xFB, Attachments: 0x1941A469, AttFile: 0x61A7, AttName: 0x466E, AttMime: 0x4660, AttData: 0x465C, Video: 0xE0, PxW: 0xB0, PxH: 0xBA, Enc: 0x6D80, Cues: 0x1C53BB6B, Tags: 0x1254C367
   };
 
   /* ---------- leitura com janela ---------- */
@@ -91,7 +91,7 @@
     var seg = await hdr(rd, off);
     if (!seg || seg.id !== ID.Segment) throw new Error('segmento não encontrado');
     var segStart = off + seg.hl, segEnd = seg.size < 0 ? file.size : Math.min(file.size, segStart + seg.size);
-    var pos = segStart, tracks = null, timescale = 1000000, firstCluster = -1;
+    var pos = segStart, tracks = null, timescale = 1000000, firstCluster = -1, attachments = [];
     while (pos < segEnd) {
       var e = await hdr(rd, pos); if (!e) break;
       if (e.id === ID.Cluster) { firstCluster = pos; break; }
@@ -100,6 +100,19 @@
         var buf = new Uint8Array(await file.slice(pos + e.hl, pos + e.hl + e.size).arrayBuffer());
         tracks = [];
         kids(buf, 0, buf.length).forEach(function (k) { if (k.id === ID.TrackEntry) tracks.push(parseTrackEntry(buf, k)); });
+      } else if (e.id === ID.Attachments) {
+        /* fontes embutidas (as legendas estilizadas usam): guarda só onde estão no arquivo */
+        var ab = new Uint8Array(await file.slice(pos + e.hl, pos + e.hl + Math.min(e.size, 64 * 1048576)).arrayBuffer()), base = pos + e.hl;
+        kids(ab, 0, ab.length).forEach(function (k) {
+          if (k.id !== ID.AttFile) return;
+          var a = { name: '', mime: '', off: 0, len: 0 };
+          kids(ab, k.ds, k.de).forEach(function (q) {
+            if (q.id === ID.AttName) a.name = utf8(ab.subarray(q.ds, q.de));
+            else if (q.id === ID.AttMime) a.mime = str(ab.subarray(q.ds, q.de));
+            else if (q.id === ID.AttData) { a.off = base + q.ds; a.len = q.de - q.ds; }
+          });
+          if (a.len) attachments.push(a);
+        });
       } else if (e.id === ID.Info) {
         var ib = new Uint8Array(await file.slice(pos + e.hl, pos + e.hl + e.size).arrayBuffer());
         kids(ib, 0, ib.length).forEach(function (k) { if (k.id === ID.TimeScale) timescale = uint(ib.subarray(k.ds, k.de)); });
@@ -107,7 +120,7 @@
       pos += e.hl + e.size;
     }
     if (!tracks) throw new Error('lista de faixas não encontrada');
-    return { tracks: tracks, timescale: timescale, segStart: segStart, segEnd: segEnd, firstCluster: firstCluster };
+    return { tracks: tracks, timescale: timescale, segStart: segStart, segEnd: segEnd, firstCluster: firstCluster, attachments: attachments };
   }
 
   /* ---------- blocos ---------- */
@@ -381,5 +394,23 @@
 
   function aacAdts() { /* reservado */ }
 
-  root.MKV = { probe: probe, extract: extract, subToCues: subToCues, audioToMp4: audioToMp4, videoToMp4: videoToMp4, canRemux: canRemux, isTextSub: isTextSub, supportedAudio: supportedAudio, ID: ID };
+  /* legenda .ass completa (com estilos, posições, cores) a partir da faixa do .mkv */
+  function assTime(ms) { ms = Math.max(0, Math.round(ms / 10)); var cs = ms % 100, s = Math.floor(ms / 100), h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); s = s % 60; return h + ':' + (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s + '.' + (cs < 10 ? '0' : '') + cs; }
+  function subToAss(track, frames) {
+    if (!/^S_TEXT\/(ASS|SSA)$/.test(track.codec) || !track.priv) return null;
+    var head = utf8(track.priv).replace(/\r\n/g, '\n').replace(/\s+$/, '');
+    if (!/\[Events\]/i.test(head)) head += '\n\n[Events]\nFormat: Layer, Start, End, Style, Name, MarginL, MarginR, MarginV, Effect, Text';
+    var lines = [];
+    frames.forEach(function (f) {
+      var txt = utf8(f.data), p = txt.split(',');
+      if (p.length < 9) return;
+      var rest = p.slice(1, 8).join(','), text = p.slice(8).join(',');
+      var cols = rest.split(','); // Layer,Style,Name,MarginL,MarginR,MarginV,Effect
+      lines.push('Dialogue: ' + cols[0] + ',' + assTime(f.t) + ',' + assTime(f.t + (f.d || 2000)) + ',' + cols.slice(1).join(',') + ',' + text.replace(/\r?\n/g, '\\N'));
+    });
+    return head + '\n' + lines.join('\n') + '\n';
+  }
+  function isFont(a) { return /font|truetype|opentype|sfnt/i.test(a.mime) || /\.(ttf|otf|ttc|woff2?)$/i.test(a.name); }
+
+  root.MKV = { subToAss: subToAss, isFont: isFont, probe: probe, extract: extract, subToCues: subToCues, audioToMp4: audioToMp4, videoToMp4: videoToMp4, canRemux: canRemux, isTextSub: isTextSub, supportedAudio: supportedAudio, ID: ID };
 })(typeof window !== 'undefined' ? window : globalThis);
