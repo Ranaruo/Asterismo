@@ -272,6 +272,10 @@ button.ed:hover{color:var(--gold);box-shadow:none;transform:none}
 .bill .bb{display:flex;gap:6px;flex-wrap:wrap}
 .bill.ask{border-color:rgba(244,213,141,.55);box-shadow:0 0 16px rgba(244,213,141,.16);animation:askglow 2.8s ease-in-out infinite}
 .bill.late{border-color:rgba(255,143,163,.55)}
+.bill.cur{border-color:rgba(180,170,255,.45);background:rgba(109,91,255,.16)}
+.billpaid{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--ok);opacity:.85}
+.billpaid span{flex:1}
+.billpaid button{padding:3px 10px;font-size:11px}
 .bill.paid{border-color:rgba(139,224,194,.4)}
 .bill.paid .bt{color:var(--ok)}
 @keyframes askglow{50%{box-shadow:0 0 24px rgba(244,213,141,.32)}}
@@ -1689,7 +1693,7 @@ function renderInvoices(){
     if(lt.length)box.appendChild(el('small',null,'✦ '+brl.format(i.val)+' lançados + '+lt.map(function(x){return x.b.desc+' '+brl.format(x.i.val)}).join(', ')+' (compra feita depois)'));
     var ed=el('button','ghost sm','✎ Editar');
     var pb=el('button','ghost sm',i.paid?'Desfazer':'Paguei');
-    pb.onclick=function(){i.paid=!i.paid;save();render()};
+    pb.onclick=function(){i.paid=!i.paid;invPaidChanged(i);save();render()};
     var x=el('button','x','×');x.title='Remover';x.onclick=function(){confirmDelete('excluir essa fatura',function(){S.invoices=S.invoices.filter(function(z){return z.id!==i.id});save();render()})};
     li.classList.add('inv');var acts=el('div','iacts');acts.appendChild(ed);acts.appendChild(pb);acts.appendChild(x);
     li.appendChild(l);li.appendChild(box);li.appendChild(v);li.appendChild(acts);ul.appendChild(li);
@@ -1909,12 +1913,24 @@ function instPaid(c,i){
   var inv=S.invoices.filter(function(x){return x.bank===c.bank&&x.month===i.dueYm})[0];
   return inv?!!inv.paid:i.due<today0();
 }
+/* o "já usado" digitado no cartão pode já conter uma fatura lançada: por padrão sim (era assim antes), até a pessoa responder */
+function inExtra(c,v){return (c.extra||0)>0&&firstCardOfBank(c)&&!(c.exAsk&&c.exAsk[v.id]===false)}
+function extraAsks(c){
+  if(!((c.extra||0)>0)||!firstCardOfBank(c))return[];var t0=today0();
+  return S.invoices.filter(function(v){return v.bank===c.bank&&!v.paid&&v.due&&(parseD(v.due)-t0)/864e5>=-60&&!(c.exAsk&&v.id in c.exAsk)});
+}
+/* pagar uma fatura que estava dentro do "já usado" tira o valor dele (e desfazer devolve) */
+function invPaidChanged(v){
+  var c=S.cards.filter(function(x){return x.bank===v.bank})[0];if(!c)return;
+  if(v.paid&&!v.exTaken&&inExtra(c,v)){var tk=Math.min(c.extra,invTotal(v));c.extra=Math.round((c.extra-tk)*100)/100;v.exTaken={c:c.id,v:tk}}
+  else if(!v.paid&&v.exTaken){var cc=cardById(v.exTaken.c);if(cc)cc.extra=Math.round(((cc.extra||0)+v.exTaken.v)*100)/100;delete v.exTaken}
+}
 function cardUsage(c){
   var u=c.extra||0;
   var recs={},t0=today0();S.invoices.forEach(function(v){if(v.bank===c.bank)recs[v.month]=1});
   /* parcelas de meses com fatura lançada já estão dentro do valor da fatura */
   S.cardBuys.forEach(function(b){if(b.card===c.id)installments(b).forEach(function(i){if(!recs[i.dueYm]&&!instPaid(c,i))u+=i.val})});
-  if(firstCardOfBank(c))S.invoices.forEach(function(v){if(v.bank!==c.bank||v.paid||!v.due||(parseD(v.due)-t0)/864e5<-60)return;u+=invTotal(v)});
+  if(firstCardOfBank(c))S.invoices.forEach(function(v){if(v.bank!==c.bank||v.paid||!v.due||(parseD(v.due)-t0)/864e5<-60)return;if(inExtra(c,v))return;u+=invTotal(v)});
   return Math.round(u*100)/100;
 }
 /* quando foi registrado: o id já carrega o horário de criação */
@@ -1922,7 +1938,7 @@ function tsOf(o){if(o.at)return o.at;var t=parseInt(String(o.id||'').slice(0,-4)
 /* compras feitas no cartão DEPOIS de a fatura ser lançada somam nela; as de antes já estão dentro do valor digitado */
 function invLate(inv){
   var t=tsOf(inv),out=[];if(!t)return out;
-  S.cardBuys.forEach(function(b){var c=cardById(b.card);if(!c||c.bank!==inv.bank||tsOf(b)<=t||(b.incIn&&b.incIn.indexOf(inv.id)>=0))return;
+  S.cardBuys.forEach(function(b){var c=cardById(b.card);if(!c||c.bank!==inv.bank||!b.at||b.at<=t||(b.incIn&&b.incIn.indexOf(inv.id)>=0))return;
     installments(b).forEach(function(i){if(i.dueYm===inv.month)out.push({b:b,i:i})})});
   return out;
 }
@@ -1947,7 +1963,7 @@ function cardBills(c){
 }
 function setBillPaid(c,bl,paid){
   var rec=bl.rec||billRec(c,bl.dueYm);
-  if(rec)rec.paid=paid;
+  if(rec){rec.paid=paid;invPaidChanged(rec)}
   else{rec={id:uid(),at:Date.now(),bank:c.bank,month:bl.dueYm,val:bl.val,close:ymd(bl.close),due:ymd(bl.due),paid:paid};S.invoices.push(rec);absorbCardPurchases(rec)}
   save();render();
   toast(paid?'Fatura marcada como paga ✦ o limite foi liberado.':'Anotado: a fatura continua em aberto e segue ocupando o limite.');
@@ -2037,13 +2053,26 @@ function cardTile(c){
   else inf.appendChild(el('span',null,'Limite '+brl.format(lim)));
   inf.appendChild(el('span',null,'Usado '+brl.format(u)));
   var oi=openInv(c);
-  inf.appendChild(el('small',null,'◐ Fatura aberta fecha '+fmtDW(oi.close)+' · '+inDays(oi.close)));
-  inf.appendChild(el('small',null,'★ Vence '+dueTxt(c,oi.ym)));
   inf.appendChild(el('small',null,'🌟 Melhor dia pra comprar: dia '+c.closeDay));
   bd.appendChild(inf);t.appendChild(bd);
   var ft=el('div','ccfoot'),bills=cardBills(c);
-  if(!bills.length)ft.appendChild(el('span',null,'Nenhuma fatura fechada pendente ✦'));
-  bills.forEach(function(bl){ft.appendChild(billRow(c,bl))});
+  extraAsks(c).forEach(function(v){
+    var r=el('div','bill ask'),tx=el('div','bt'),bb=el('div','bb');
+    tx.appendChild(el('span',null,'💫 A fatura de '+label(v.month)+' ('+brl.format(invTotal(v))+') já está dentro do valor “já usado” de '+brl.format(c.extra)+'?'));
+    tx.appendChild(el('small',null,'Assim eu não conto a mesma coisa duas vezes no limite.'));
+    function ans(yes){return function(e){e.stopPropagation();c.exAsk=c.exAsk||{};c.exAsk[v.id]=yes;save();render();toast(yes?'Certo, não somo de novo ✦':'Certo, somei a fatura ao limite usado ✦')}}
+    var y=el('button','yes','✓ Sim, já está');y.type='button';y.onclick=ans(true);var n=el('button','no','✗ Não, é à parte');n.type='button';n.onclick=ans(false);
+    bb.appendChild(y);bb.appendChild(n);r.appendChild(tx);r.appendChild(bb);ft.appendChild(r);
+  });
+  /* fatura atual (a que está aberta agora) sempre aparece primeiro */
+  var oym=ymd(oi.due).slice(0,7),ov=cardInvVal(c,oym),orec=billRec(c,oym),cr=el('div','bill cur'),ctx=el('div','bt');
+  ctx.appendChild(el('span',null,'🪐 Fatura atual ('+label(oym).split(' ')[0]+') · '+brl.format(ov)+(orec?'':' até agora')));
+  ctx.appendChild(el('small',null,'Fecha '+fmtDW(oi.close)+' · '+daysTxt(Math.round((oi.due-today0())/864e5))+' ('+fmtDW(oi.due)+')'+(orec&&orec.paid?' · ✓ marcada como paga':'')));
+  cr.appendChild(ctx);ft.appendChild(cr);
+  bills.filter(function(bl){return bl.st!=='paid'}).forEach(function(bl){ft.appendChild(billRow(c,bl))});
+  bills.filter(function(bl){return bl.st==='paid'}).forEach(function(bl){
+    var pr=el('div','billpaid');pr.appendChild(el('span',null,'✓ '+label(bl.dueYm).split(' ')[0]+' paga · '+brl.format(bl.val)));
+    var u=el('button','ghost sm','desfazer');u.type='button';u.onclick=function(e){e.stopPropagation();setBillPaid(c,bl,false)};pr.appendChild(u);ft.appendChild(pr)});
   t.appendChild(ft);
   t.onclick=function(){ccSel=ccSel===c.id?'':c.id;renderCards()};
   t.onpointermove=function(e){if(e.pointerType!=='mouse')return;var r=t.getBoundingClientRect(),px=(e.clientX-r.left)/r.width,py=(e.clientY-r.top)/r.height;
