@@ -78,6 +78,8 @@ h3{font-family:Cinzel,serif;font-size:13px;letter-spacing:.12em;color:var(--gold
 #screen{position:relative;width:100%;aspect-ratio:16/9;background:radial-gradient(ellipse at center,#16123f,#05040f)}
 #host,#host video,#host iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
 #host video{object-fit:contain}
+/* YouTube: o iframe fica mais alto que a tela; o vídeo se encaixa pela largura e o título/marca do YouTube (que ficam nas faixas de cima e de baixo) somem */
+#host iframe.ytf{top:calc(-1 * max(13%,62px));height:calc(100% + 2 * max(13%,62px))}
 #host .spw{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:4%;background:radial-gradient(ellipse at center,#1d1650,#05040f)}
 #host .spw>div,#host .spw iframe{position:relative!important;inset:auto!important;width:min(560px,100%)!important;height:min(352px,100%)!important;border-radius:14px}
 #stage.cover #host video{object-fit:cover}
@@ -452,10 +454,11 @@ function makeYT(id,host){
   loadYTApi().then(function(){
     o.p=new YT.Player(div,{videoId:id,width:'100%',height:'100%',
       host:'https://www.youtube.com',
-      playerVars:{controls:0,disablekb:1,rel:0,modestbranding:1,playsinline:1,fs:0,iv_load_policy:3,enablejsapi:1,origin:location.origin,widget_referrer:location.href},
+      playerVars:{controls:0,disablekb:1,rel:0,modestbranding:1,playsinline:1,fs:0,iv_load_policy:3,enablejsapi:1,cc_load_policy:0,showinfo:0,origin:location.origin,widget_referrer:location.href},
       events:{onReady:function(){
           o.ready=true;
-          try{var f=o.p.getIframe();f.setAttribute('allow','autoplay; encrypted-media; fullscreen; picture-in-picture');f.setAttribute('referrerpolicy','strict-origin-when-cross-origin')}catch(e){}
+          try{var f=o.p.getIframe();f.classList.add('ytf');f.setAttribute('allow','autoplay; encrypted-media; fullscreen; picture-in-picture');f.setAttribute('referrerpolicy','strict-origin-when-cross-origin')}catch(e){}
+          o.ccOff();
           try{var d=o.p.getVideoData();if(d&&d.title){nowLabel=d.title;ui()}}catch(e){}
           applyVol();o.q.splice(0).forEach(function(f){f()});
         },
@@ -468,6 +471,17 @@ function makeYT(id,host){
           sys('⚠ '+msg);toast(msg);
         }}});
   });
+  /* legenda do próprio YouTube: começa desligada; o 💬 liga e troca o idioma (só pra você) */
+  o.cc=-1;
+  o.ccOff=function(){try{o.p.unloadModule('captions');o.p.unloadModule('cc')}catch(e){}o.cc=-1};
+  o.ccNext=function(){
+    var tl=[];try{o.p.loadModule('captions');tl=o.p.getOption('captions','tracklist')||[]}catch(e){}
+    if(!tl.length){setTimeout(function(){try{tl=o.p.getOption('captions','tracklist')||[]}catch(e){}if(!tl.length){o.ccOff();toast('Esse vídeo não tem legenda no YouTube.')}else{o.cc=-1;o.ccNext()}},700);return}
+    o.cc++;
+    if(o.cc>=tl.length){o.ccOff();toast('Sem legenda');return}
+    var t=tl[o.cc];try{o.p.setOption('captions','track',{languageCode:t.languageCode})}catch(e){}
+    toast('Legenda: '+(t.displayName||t.languageName||t.languageCode));
+  };
   o.play=function(){run(function(){
     o.p.playVideo();
     /* celular às vezes bloqueia o play vindo de fora do player: libera o toque direto no vídeo */
@@ -902,6 +916,7 @@ function applyAudioMode(){
   }else applyVol();
 }
 $('bSub').onclick=function(){
+  if(cur&&cur.kind==='yt'&&!subs.length){cur.ccNext();return}
   if(!subs.length){toast('Nenhuma legenda na sala ainda.');return}
   var ids=[''].concat(subs.map(function(x){return x.id})),i=ids.indexOf(subSel);
   subSel=ids[(i+1)%ids.length];$('subSel').value=subSel;clearSubTxt();
