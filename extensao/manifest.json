@@ -1,0 +1,12 @@
+{
+  "manifest_version": 3,
+  "name": "Sala Estelar – Controle da aba",
+  "version": "1.0",
+  "description": "Deixa a Sala Estelar dar play, pausar e avançar o vídeo da aba que você está transmitindo, sem precisar ir até ela.",
+  "background": { "service_worker": "bg.js" },
+  "permissions": ["storage"],
+  "content_scripts": [
+    { "matches": ["<all_urls>"], "js": ["cs.js"], "all_frames": true, "match_about_blank": true, "run_at": "document_idle" }
+  ],
+  "icons": { "48": "icon48.png", "128": "icon128.png" }
+}
