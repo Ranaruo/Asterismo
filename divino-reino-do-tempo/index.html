@@ -342,6 +342,7 @@ ol.steps{margin:0;padding-left:20px;color:#d6d1f6;font-size:13px;line-height:1.6
               <input type="file" id="subIn" accept=".srt,.vtt,.ass,.ssa" multiple class="hide">
               <select id="audSel" class="hide" title="Faixa de áudio do arquivo"></select>
             </div>
+            <div class="filebar"><label class="inl" style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="assTog" style="width:auto"> Legenda estilizada (placas, cores, fontes). Se a tela ficar preta, desligue.</label></div>
             <div class="filebar hide" id="audRow"><label class="inl" for="audPick">Áudio (só seu)</label><select id="audPick" title="Idioma do áudio (só para você)"></select></div>
             <div class="filebar"><label class="inl">Botão ⏭ OP pula</label><input type="number" id="opSec" min="10" max="300" value="85" style="width:70px" title="Segundos que o botão OP avança"><label class="inl">segundos</label></div>
             <div class="hint">Legenda, “Legendado/Dublado” e volume são individuais: cada um escolhe o seu.</div>
@@ -549,7 +550,7 @@ function makeSP(uri,host){
   return o;
 }
 var IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-var MOBILE=IOS||/Android|Mobi/i.test(navigator.userAgent);
+var MOBILE=IOS||/Android|Mobi/i.test(navigator.userAgent),ANDROID=/Android/i.test(navigator.userAgent);
 function makeFile(url,host){
   var o={kind:'file'};
   var v=document.createElement('video');v.src=url;v.playsInline=true;v.preload='auto';
@@ -1275,12 +1276,15 @@ $('subIn').addEventListener('change',function(){
     });
   });
 });
+$('assTog').checked=assMode();
+$('assTog').addEventListener('change',function(){lsSet('sala-assmode',this.checked?'on':'off');clearSubTxt();toast(this.checked?'Legenda estilizada ligada (só neste aparelho).':'Legenda simples (só neste aparelho).')});
 $('subSel').addEventListener('change',function(){subSel=this.value;subUserPick=true;clearSubTxt()});
 /* legendas .ass com estilo (posição, cor, fonte, placas): desenhadas pelo libass (JASSUB) por cima do vídeo */
 var assOn=null,assLib=null,assBusy=false;
+function assMode(){return lsGet('sala-assmode','on')!=='off'}
 function assVideo(){var v=cur&&cur.el;return v&&v.tagName==='VIDEO'&&!v.srcObject&&(v.currentSrc||v.src)?v:null}
 function assSync(x){
-  var v=x&&x.ass?assVideo():null;
+  var v=x&&x.ass&&assMode()?assVideo():null;
   if(assOn&&(!v||assOn.sub!==x.id||assOn.v!==v)){try{assOn.inst.destroy()}catch(e){}assOn=null}
   if(!v||assOn||assBusy)return;
   if(x.assFail)return;
@@ -1290,7 +1294,7 @@ function assSync(x){
       if(!cur||assVideo()!==v||subSel!==x.id){assBusy=false;return}
       var base=new URL('lib/jassub/',location.href).href;
       var inst=new J({video:v,subContent:x.ass,fonts:(x.fonts||[]).concat(ff),
-        workerUrl:base+'jassub-worker.mjs',wasmUrl:base+'jassub-worker.wasm',modernWasmUrl:base+'jassub-worker-modern.wasm',
+        workerUrl:base+(ANDROID?'jassub-worker-2d.mjs?v=1':'jassub-worker.mjs?v=2'),wasmUrl:base+'jassub-worker.wasm',modernWasmUrl:base+'jassub-worker-modern.wasm',
         wasmWorkerUrl:base+'jassub-worker.js',modernWasmWorkerUrl:base+'jassub-worker-modern.js',
         availableFonts:{'liberation sans':base+'default.woff2'},defaultFont:'liberation sans',queryFonts:'local',maxRenderHeight:(IOS||lowEnd)?720:0,prescaleFactor:(IOS||lowEnd)?0.8:1});
       assOn={inst:inst,sub:x.id,v:v};assBusy=false;
