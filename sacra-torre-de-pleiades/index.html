@@ -225,6 +225,16 @@ button.fxbtn:hover{color:var(--star);box-shadow:none;transform:none}
 @keyframes snDrift{0%,100%{transform:translateY(0)}50%{transform:translateY(4px)}}
 #installOv{z-index:58}
 
+/* ---- lista de faturas: no celular os botões descem pra uma linha própria ---- */
+li.item.inv{flex-wrap:wrap;row-gap:8px}
+li.item.inv .d{flex:1 1 150px}
+li.item.inv .d>span{white-space:normal}
+li.item.inv .iacts{display:flex;gap:6px;align-items:center;flex:none;margin-left:auto}
+li.invedit .row3{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
+li.item.inv .iacts button{white-space:nowrap}
+@media(max-width:700px){li.item.inv .iacts{width:100%;justify-content:flex-end}}
+button.sm{white-space:nowrap}
+
 /* ---- edição inline ---- */
 li.item.edit{display:flex;flex-direction:column;align-items:stretch;gap:10px;background:rgba(255,255,255,.035);border-radius:12px;padding:12px;border:1px solid var(--panel-b);margin:4px 0}
 li.item.edit .row3{width:100%;margin-top:0}
@@ -1572,8 +1582,9 @@ function renderInvoices(){
     var pb=el('button','ghost sm',i.paid?'Desfazer':'Paguei');
     pb.onclick=function(){i.paid=!i.paid;save();render()};
     var x=el('button','x','×');x.title='Remover';x.onclick=function(){confirmDelete('excluir essa fatura',function(){S.invoices=S.invoices.filter(function(z){return z.id!==i.id});save();render()})};
-    li.appendChild(l);li.appendChild(box);li.appendChild(v);li.appendChild(ed);li.appendChild(pb);li.appendChild(x);ul.appendChild(li);
-    var ef=document.createElement('li');ef.className='item hide';ef.style.cssText='display:flex;flex-direction:column;align-items:stretch;gap:10px;background:rgba(255,255,255,.03)';
+    li.classList.add('inv');var acts=el('div','iacts');acts.appendChild(ed);acts.appendChild(pb);acts.appendChild(x);
+    li.appendChild(l);li.appendChild(box);li.appendChild(v);li.appendChild(acts);ul.appendChild(li);
+    var ef=document.createElement('li');ef.className='item invedit hide';ef.style.cssText='display:flex;flex-direction:column;align-items:stretch;gap:10px;background:rgba(255,255,255,.03)';
     ef.innerHTML='<div class="row3" style="width:100%;margin-top:0"><div><label>Valor (R$)</label><input type="number" min="0.01" step="0.01" class="eval"></div><div><label>Fecha em</label><input type="date" class="eclose"></div><div><label>Vence em</label><input type="date" class="edue"></div></div>';
     var efBtns=el('div',null,null);efBtns.style.cssText='display:flex;gap:8px';
     var sv=el('button','sm','Salvar'),cc=el('button','ghost sm','Cancelar');
