@@ -1434,13 +1434,57 @@ $('pImg').onchange=function(){
 $('pImgDel').onclick=function(){tmpPhoto='';setAv($('pAv'),{name:$('pName').value,photo:''})};
 $('pCpf').addEventListener('input',function(){this.value=this.value.replace(/\D/g,'').slice(0,6)});
 $('pSave').onclick=function(){S.user.name=$('pName').value.trim();S.user.photo=tmpPhoto;S.user.cpf6=$('pCpf').value.replace(/\D/g,'').slice(0,6);S.user.googleClientId=$('pGid').value.trim();save();render();$('profile').classList.add('hide')};
+/* ---------- aviso compartilhado de limite de e-mail (o Supabase grátis só manda poucos e-mails por hora, pro site inteiro) ---------- */
+var mailCooldownTimer=null;
+function fmtWait(ms){
+  var m=Math.ceil(ms/60000);
+  if(m<=1)return'menos de 1 minuto';
+  if(m<60)return m+' minutos';
+  return Math.floor(m/60)+'h'+String(m%60).padStart(2,'0');
+}
+function checkMailCooldown(){
+  if(!sb)return Promise.resolve(0);
+  return sb.from('email_rate_limit').select('blocked_until').eq('id',1).maybeSingle().then(function(r){
+    var bu=r.data&&r.data.blocked_until;if(!bu)return 0;
+    var left=new Date(bu).getTime()-Date.now();return left>0?left:0;
+  }).catch(function(){return 0});
+}
+function markMailBlocked(){
+  if(!sb)return;
+  var until=new Date(Date.now()+60*60*1000).toISOString();
+  sb.from('email_rate_limit').update({blocked_until:until}).eq('id',1).then(function(){});
+}
+function watchMailCooldown(btn,errEl,baseMsg){
+  if(mailCooldownTimer)clearInterval(mailCooldownTimer);
+  function tick(){
+    checkMailCooldown().then(function(left){
+      if(left>0){
+        btn.disabled=true;
+        errEl.textContent=(baseMsg||'O limite de e-mails do site foi atingido.')+' Tente de novo em '+fmtWait(left)+'.';
+      }else{
+        btn.disabled=false;clearInterval(mailCooldownTimer);mailCooldownTimer=null;
+        if(errEl.textContent.indexOf('Tente de novo em')>=0)errEl.textContent='';
+      }
+    });
+  }
+  tick();mailCooldownTimer=setInterval(tick,15000);
+}
+function isMailRateLimitError(err){
+  var m=((err&&err.message)||'').toLowerCase();
+  return err&&(err.status===429||err.code==='over_email_send_rate_limit'||m.indexOf('rate limit')>=0);
+}
 $('pReset').onclick=function(){
   if(!sb||!userMail)return;
-  sb.auth.resetPasswordForEmail(userMail,{redirectTo:location.origin+location.pathname}).then(function(r){
-    $('pErr').textContent=r.error?'Não consegui enviar agora. Tente de novo em instantes.':'';
-    if(!r.error)toast('Enviamos um e-mail para você trocar a senha.');
+  checkMailCooldown().then(function(left){
+    if(left>0){watchMailCooldown($('pReset'),$('pErr'));return}
+    sb.auth.resetPasswordForEmail(userMail,{redirectTo:location.origin+location.pathname}).then(function(r){
+      if(r.error&&isMailRateLimitError(r.error)){markMailBlocked();watchMailCooldown($('pReset'),$('pErr'));return}
+      $('pErr').textContent=r.error?'Não consegui enviar agora. Tente de novo em instantes.':'';
+      if(!r.error)toast('Enviamos um e-mail para você trocar a senha.');
+    });
   });
 };
+watchMailCooldown.init=checkMailCooldown().then(function(left){if(left>0)watchMailCooldown($('pReset'),$('pErr'))});
 
 /* ---------- confirmação de exclusão por senha ---------- */
 var pwOk=null;
@@ -1510,23 +1554,30 @@ $('aForm').addEventListener('submit',function(e){
   if(mode!=='forgot'&&pw.length<6){$('aErr').textContent='A senha precisa de pelo menos 6 caracteres.';return}
   if((mode==='up'||mode==='recover')&&pw!==pw2){$('aErr').textContent='As senhas não são iguais.';return}
   go.disabled=true;
-  var back=location.origin+location.pathname,p;
-  if(mode==='in')p=sb.auth.signInWithPassword({email:mail,password:pw}).then(function(r){if(r.error)throw r.error});
-  else if(mode==='up')p=sb.auth.signUp({email:mail,password:pw,options:{emailRedirectTo:back}}).then(function(r){
-    if(r.error)throw r.error;
-    if(r.data&&r.data.user&&r.data.user.identities&&r.data.user.identities.length===0)throw {message:'already registered'};
-    if(!r.data.session){setMode('in');$('aMail').value=mail;$('aMsg').textContent='Enviamos um e-mail de confirmação. Clique no link dele para ativar a conta e depois entre aqui.'}
+  var back=location.origin+location.pathname,sendsMail=(mode==='up'||mode==='forgot');
+  (sendsMail?checkMailCooldown():Promise.resolve(0)).then(function(left){
+    if(left>0){go.disabled=false;watchMailCooldown(go,$('aErr'));return}
+    var p;
+    if(mode==='in')p=sb.auth.signInWithPassword({email:mail,password:pw}).then(function(r){if(r.error)throw r.error});
+    else if(mode==='up')p=sb.auth.signUp({email:mail,password:pw,options:{emailRedirectTo:back}}).then(function(r){
+      if(r.error)throw r.error;
+      if(r.data&&r.data.user&&r.data.user.identities&&r.data.user.identities.length===0)throw {message:'already registered'};
+      if(!r.data.session){setMode('in');$('aMail').value=mail;$('aMsg').textContent='Enviamos um e-mail de confirmação. Clique no link dele para ativar a conta e depois entre aqui.'}
+    });
+    else if(mode==='forgot')p=sb.auth.resetPasswordForEmail(mail,{redirectTo:back}).then(function(r){
+      if(r.error)throw r.error;
+      $('aMsg').textContent='Se esse e-mail tiver conta, enviamos um link para criar uma nova senha.';
+    });
+    else p=sb.auth.updateUser({password:pw}).then(function(r){
+      if(r.error)throw r.error;
+      recovering=false;toast('Senha alterada.');
+      return sb.auth.getSession().then(function(x){if(x.data&&x.data.session)onSession(x.data.session);else showAuth('in')});
+    });
+    p.catch(function(err){
+      if(sendsMail&&isMailRateLimitError(err)){markMailBlocked();watchMailCooldown(go,$('aErr'));return}
+      $('aErr').textContent=msgErr(err);
+    }).then(function(){go.disabled=false});
   });
-  else if(mode==='forgot')p=sb.auth.resetPasswordForEmail(mail,{redirectTo:back}).then(function(r){
-    if(r.error)throw r.error;
-    $('aMsg').textContent='Se esse e-mail tiver conta, enviamos um link para criar uma nova senha.';
-  });
-  else p=sb.auth.updateUser({password:pw}).then(function(r){
-    if(r.error)throw r.error;
-    recovering=false;toast('Senha alterada.');
-    return sb.auth.getSession().then(function(x){if(x.data&&x.data.session)onSession(x.data.session);else showAuth('in')});
-  });
-  p.catch(function(err){$('aErr').textContent=msgErr(err)}).then(function(){go.disabled=false});
 });
 function onSession(session){
   if(!session||recovering)return;
