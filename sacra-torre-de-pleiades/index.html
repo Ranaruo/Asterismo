@@ -7,6 +7,12 @@
 <link rel="icon" type="image/svg+xml" href="favicon.svg">
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#140f3e">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Torre">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -323,7 +329,7 @@ button.ed:hover{color:var(--gold);box-shadow:none;transform:none}
   <header>
     <h1>✦ Sacra Torre de Plêiades ✦</h1>
     <p class="sub" id="greet">Cada centavo guardado acende uma estrela no seu céu.</p>
-    <div class="evrow"><span class="schip" id="seasonChip"></span><button class="evb hide" id="evBanner" type="button"></button><button class="fxbtn" id="fxToggle" type="button" title="Ligar/desligar partículas e enfeites sazonais">✦ efeitos ligados</button></div>
+    <div class="evrow"><span class="schip" id="seasonChip"></span><button class="evb hide" id="evBanner" type="button"></button><button class="fxbtn" id="fxToggle" type="button" title="Ligar/desligar partículas e enfeites sazonais">✦ efeitos ligados</button><button class="fxbtn hide" id="installBtn" type="button" title="Instalar a Torre como aplicativo">📲 instalar app</button></div>
     <div class="tabs">
       <button data-tab="painel" class="on">Painel</button>
       <button data-tab="faturas">Faturas</button>
@@ -692,6 +698,16 @@ button.ed:hover{color:var(--gold);box-shadow:none;transform:none}
     <h3 id="gmailStarTitle">Céu limpo por aqui</h3>
     <div class="hint" id="gmailStarText" style="font-size:14px;line-height:1.5"></div>
     <button id="gmailStarClose" style="margin-top:16px;width:100%">Entendi</button>
+  </div>
+</div>
+
+<!-- INSTALAR APP -->
+<div class="ov hide" id="installOv">
+  <div class="box" style="text-align:center">
+    <img src="icon-192.png" alt="" style="width:84px;height:84px;border-radius:20px;margin:0 auto 12px;display:block;box-shadow:0 0 30px rgba(244,213,141,.3)">
+    <h3>Instalar a Torre</h3>
+    <div class="hint" id="installTxt" style="font-size:14px;line-height:1.6;text-align:left"></div>
+    <button id="installClose" style="margin-top:16px;width:100%">Entendi</button>
   </div>
 </div>
 
@@ -1723,7 +1739,7 @@ function cardDue(c,ym){return nextBiz(cardDueRaw(c,ym))}
 /* compra feita no dia do fechamento ou depois já cai na fatura seguinte */
 function buyCloseYm(c,dateStr){var ym=dateStr.slice(0,7);return parseD(dateStr)<cardClose(c,ym)?ym:shift(ym,1)}
 function installments(b){
-  var c=cardById(b.card);if(!c||!b.date)return[];
+  var c=b._c||cardById(b.card);if(!c||!b.date)return[];
   var n=Math.max(1,parseInt(b.n,10)||1),tot=Math.round((b.total||0)*100),base=Math.floor(tot/n),m0=buyCloseYm(c,b.date),out=[];
   for(var k=0;k<n;k++){
     var ym=shift(m0,k),due=cardDue(c,ym);
@@ -1753,10 +1769,23 @@ var ccSel='',ccEdit='',calSel='';
   CATS.forEach(function(c){var o=document.createElement('option');o.value=c[0];o.textContent=c[0];$('cbCat').appendChild(o)});
   $('cbDate').value=ymd(today0());
 })();
+/* bancos que ainda não viraram cartão também aparecem nas listas: o cartão é criado sozinho na primeira compra,
+   com fechamento e vencimento deduzidos das faturas que você já lançou desse banco */
+function guessCardFor(bankId){
+  var inv=S.invoices.filter(function(i){return i.bank===bankId&&i.close&&i.due}).sort(function(a,b){return a.close<b.close?1:-1})[0];
+  var cd=inv?+inv.close.slice(8):((S.invDays&&S.invDays.close)||10);
+  var gap=inv?Math.round((parseD(inv.due)-parseD(inv.close))/864e5):(((S.invDays&&S.invDays.due)||17)-cd);
+  if(!(gap>=1&&gap<=31))gap=7;
+  return {id:'b:'+bankId,bank:bankId,name:'',limit:0,closeDay:cd,dueMode:'after',dueAfter:gap,dueDay:10,extra:0,virtual:true};
+}
+function selCard(v){if(!v)return null;if(v.indexOf('b:')===0){var bk=bankById(v.slice(2));return bk?guessCardFor(bk.id):null}return cardById(v)}
+function realizeCard(c){if(!c.virtual)return c;var n={};Object.keys(c).forEach(function(k){if(k!=='virtual')n[k]=c[k]});n.id=uid();S.cards.push(n);return n}
 function fillCardSelect(id){
   var s=$(id),v=s.value;s.textContent='';
   S.cards.forEach(function(c){var o=document.createElement('option');o.value=c.id;o.textContent=cardLabel(c);s.appendChild(o)});
-  s.value=cardById(v)?v:(ccSel&&cardById(ccSel)?ccSel:(S.cards[0]?S.cards[0].id:''));
+  S.banks.forEach(function(b){if(S.cards.some(function(c){return c.bank===b.id}))return;var o=document.createElement('option');o.value='b:'+b.id;o.textContent=bankName(b)+' (cartão novo)';s.appendChild(o)});
+  var ok=[].some.call(s.options,function(o){return o.value===v});
+  s.value=ok?v:(ccSel&&cardById(ccSel)?ccSel:(s.options[0]?s.options[0].value:''));
 }
 function renderCards(){
   if(ccSel&&!cardById(ccSel))ccSel='';
@@ -1768,15 +1797,16 @@ function renderCards(){
   buyPreview();renderSim();renderBuyList();renderProj();renderCal();
 }
 function gauge(pct,av){
+  var noLim=av===null;if(noLim)av=0;
   var C=2*Math.PI*48,p=Math.max(0,Math.min(100,pct)),gc=p<60?'#8be0c2':p<85?'#f4d58d':'#ff8fa3';
   var w=document.createElement('div');
   w.innerHTML='<svg class="orb" viewBox="0 0 120 120"><circle cx="60" cy="60" r="56" fill="rgba(5,4,15,.35)"/>'+
     '<circle cx="60" cy="60" r="48" fill="none" stroke="rgba(255,255,255,.12)" stroke-width="8" stroke-dasharray="2 5"/>'+
     '<circle class="arc" cx="60" cy="60" r="48" fill="none" stroke="'+gc+'" stroke-width="8" stroke-linecap="round" stroke-dasharray="0 '+C+'" transform="rotate(-90 60 60)" style="filter:drop-shadow(0 0 4px '+gc+')"/>'+
     '<g class="sat" style="transform-origin:60px 60px;transform:rotate(0deg)"><circle cx="60" cy="12" r="11" fill="'+gc+'" opacity=".22"/><circle cx="60" cy="12" r="5.5" fill="#fff6d6"/></g>'+
-    '<text x="60" y="50" text-anchor="middle" font-size="9" fill="rgba(233,231,255,.7)" font-family="Inter,sans-serif">disponível</text>'+
-    '<text x="60" y="67" text-anchor="middle" font-size="'+(Math.abs(av)>=100000?10.5:12.5)+'" font-weight="600" fill="'+(av<0?'#ff8fa3':'#fff6d6')+'" font-family="Inter,sans-serif">'+brl.format(av)+'</text>'+
-    '<text x="60" y="82" text-anchor="middle" font-size="9" fill="'+gc+'" font-family="Inter,sans-serif">'+Math.round(pct)+'% usado</text></svg>';
+    '<text x="60" y="50" text-anchor="middle" font-size="9" fill="rgba(233,231,255,.7)" font-family="Inter,sans-serif">'+(noLim?'limite':'disponível')+'</text>'+
+    '<text x="60" y="67" text-anchor="middle" font-size="'+(Math.abs(av)>=100000?10.5:12.5)+'" font-weight="600" fill="'+(av<0?'#ff8fa3':'#fff6d6')+'" font-family="Inter,sans-serif">'+(noLim?'não definido':brl.format(av))+'</text>'+
+    '<text x="60" y="82" text-anchor="middle" font-size="9" fill="'+gc+'" font-family="Inter,sans-serif">'+(noLim?'toque no ✎':Math.round(pct)+'% usado')+'</text></svg>';
   var svg=w.firstChild;
   requestAnimationFrame(function(){requestAnimationFrame(function(){
     svg.querySelector('.arc').setAttribute('stroke-dasharray',(C*p/100).toFixed(1)+' '+C.toFixed(1));
@@ -1785,7 +1815,7 @@ function gauge(pct,av){
   return svg;
 }
 function cardTile(c){
-  var col=cardColor(c),u=cardUsage(c),lim=c.limit||0,pct=lim>0?u/lim*100:(u>0?100:0),av=Math.round((lim-u)*100)/100;
+  var col=cardColor(c),u=cardUsage(c),lim=c.limit||0,pct=lim>0?u/lim*100:0,av=Math.round((lim-u)*100)/100;
   var t=el('div','cc'+(ccSel===c.id?' on':''));
   t.style.background='linear-gradient(135deg,'+col+'cc 0%,#1a1448 55%,#0b0930 100%)';
   var hd=el('div','cch');hd.appendChild(logo(bankById(c.bank)?bankById(c.bank).name:'Outro',col));
@@ -1796,11 +1826,12 @@ function cardTile(c){
     confirmDelete('excluir o cartão "'+cardLabel(c)+'"'+(nb?' e as '+nb+' compra(s) dele':''),function(){
       S.cards=S.cards.filter(function(z){return z.id!==c.id});S.cardBuys=S.cardBuys.filter(function(z){return z.card!==c.id});save();render()})};
   hd.appendChild(x);t.appendChild(hd);
-  var bd=el('div','ccb');bd.appendChild(gauge(pct,av));
+  var bd=el('div','ccb');bd.appendChild(gauge(pct,lim>0?av:null));
   var inf=el('div','ccinfo');
   if(pct>=100){var tg=el('span','tag bad','⚠ limite estourado');tg.style.cssText='margin:0;align-self:flex-start';inf.appendChild(tg)}
   else if(pct>=80){var tg2=el('span','tag warn','⚠ quase no limite');tg2.style.cssText='margin:0;align-self:flex-start';inf.appendChild(tg2)}
-  inf.appendChild(el('span',null,'Limite '+brl.format(lim)));
+  if(!(lim>0)){var nl=el('button','ghost sm','✎ Definir limite');nl.type='button';nl.style.alignSelf='flex-start';nl.onclick=function(e){e.stopPropagation();openCcForm(c);setTimeout(function(){$('ccLimit').focus()},400)};inf.appendChild(nl)}
+  else inf.appendChild(el('span',null,'Limite '+brl.format(lim)));
   inf.appendChild(el('span',null,'Usado '+brl.format(u)));
   var oi=openInv(c);
   inf.appendChild(el('small',null,'◐ Fatura aberta fecha '+fmtDW(oi.close)+' · '+inDays(oi.close)));
@@ -1876,34 +1907,35 @@ $('ccSave').onclick=function(){
 $('ccCountry').onchange=function(){S.country=this.value;save();render();toast('Feriados de '+this.options[this.selectedIndex].text+' ativados.')};
 /* nova compra */
 function buyPreview(){
-  var c=cardById($('cbCard').value),v=parseFloat($('cbVal').value),n=+$('cbN').value||1,d=$('cbDate').value,out=$('cbPrev');
-  if(!S.cards.length){out.textContent='Cadastre um cartão primeiro, lá em cima ✦';return}
+  var c=selCard($('cbCard').value),v=parseFloat($('cbVal').value),n=+$('cbN').value||1,d=$('cbDate').value,out=$('cbPrev');
+  if(!S.cards.length&&!S.banks.length){out.textContent='Adicione um banco (aba Bancos) ou cadastre um cartão lá em cima ✦';return}
   if(!c||!d){out.textContent='';return}
-  var ins=installments({card:c.id,total:v>0?v:0,n:n,date:d}),f=ins[0],l=ins[ins.length-1];
-  out.textContent=(v>0?(n>1?n+'x de '+brl.format(f.val)+' · ':'À vista · '):'')+'1ª parcela na fatura que vence '+fmtDW(f.due)+(n>1?' · última em '+label(l.dueYm):'');
+  var ins=installments({_c:c,total:v>0?v:0,n:n,date:d}),f=ins[0],l=ins[ins.length-1];
+  out.textContent=(v>0?(n>1?n+'x de '+brl.format(f.val)+' · ':'À vista · '):'')+'1ª parcela na fatura que vence '+fmtDW(f.due)+(n>1?' · última em '+label(l.dueYm):'')+(c.virtual?' · (vou criar o cartão desse banco com fechamento dia '+c.closeDay+' — dá pra ajustar no ✎ depois)':'');
 }
 ['cbCard','cbVal','cbN','cbDate'].forEach(function(id){$(id).addEventListener('input',buyPreview);$(id).addEventListener('change',buyPreview)});
 $('cbForm').addEventListener('submit',function(e){
   e.preventDefault();
-  var c=cardById($('cbCard').value),v=parseFloat($('cbVal').value),n=+$('cbN').value||1,d=$('cbDate').value,desc=$('cbDesc').value.trim();
-  if(!c){toast('Cadastre um cartão primeiro.');return}
+  var c=selCard($('cbCard').value),v=parseFloat($('cbVal').value),n=+$('cbN').value||1,d=$('cbDate').value,desc=$('cbDesc').value.trim();
+  if(!c){toast('Adicione um banco ou cadastre um cartão primeiro.');return}
   if(!desc||!(v>0)||!d){toast('Preencha descrição, valor e data.');return}
+  var wasNew=!!c.virtual;c=realizeCard(c);if(wasNew)$('cbCard').value=c.id;
   S.cardBuys.push({id:uid(),card:c.id,desc:desc,total:Math.round(v*100)/100,n:n,date:d,cat:$('cbCat').value});
   var u=cardUsage(c);
   save();$('cbDesc').value='';$('cbVal').value='';$('cbN').value='1';render();
-  toast('Compra adicionada ✦ '+(c.limit>0?'Disponível no '+cardLabel(c)+': '+brl.format(c.limit-u):''));
+  toast(wasNew?'Compra adicionada ✦ Criei o cartão '+cardLabel(c)+' — toque no ✎ dele pra colocar o limite.':'Compra adicionada ✦ '+(c.limit>0?'Disponível no '+cardLabel(c)+': '+brl.format(c.limit-u):''));
 });
 /* simulador */
 function renderSim(){
   var out=$('simOut');out.textContent='';
-  var c=cardById($('simCard').value),v=parseFloat($('simVal').value),n=+$('simN').value||1;
-  if(!c){out.appendChild(el('div','hint','Cadastre um cartão pra simular.'));return}
+  var c=selCard($('simCard').value),v=parseFloat($('simVal').value),n=+$('simN').value||1;
+  if(!c){out.appendChild(el('div','hint','Adicione um banco ou cadastre um cartão pra simular.'));return}
   if(!(v>0))return;
   var u=cardUsage(c),av=(c.limit||0)-u,after=av-v,td=ymd(today0());
-  var ins=installments({card:c.id,total:v,n:n,date:td}),f=ins[0];
-  var box=el('div','simr '+(after>=0?'ok':'no'));
-  box.appendChild(el('b',null,after>=0?'✦ Cabe no limite!':'✕ Não cabe no limite'));
-  box.appendChild(el('div',null,'Disponível agora: '+brl.format(av)+' → depois da compra: '+brl.format(after)));
+  var ins=installments({_c:c,total:v,n:n,date:td}),f=ins[0],noLim=!(c.limit>0);
+  var box=el('div','simr '+(noLim?'':(after>=0?'ok':'no')));
+  box.appendChild(el('b',null,noLim?'✦ Simulação':(after>=0?'✦ Cabe no limite!':'✕ Não cabe no limite')));
+  box.appendChild(el('div',null,noLim?'Esse cartão ainda não tem limite cadastrado — coloque no ✎ dele pra eu dizer se cabe.':'Disponível agora: '+brl.format(av)+' → depois da compra: '+brl.format(after)));
   box.appendChild(el('div',null,(n>1?n+'x de '+brl.format(f.val)+' — a 1ª ':'Pagamento ')+'vence '+fmtDW(f.due)+'.'));
   var mt=cardMonthTotal(c,f.dueYm)+f.val;
   box.appendChild(el('div',null,'A fatura de '+label(f.dueYm)+' desse cartão iria pra '+brl.format(mt)+'.'));
@@ -2599,6 +2631,28 @@ startAuth();
   requestAnimationFrame(loop);
   apply();setInterval(apply,10*60*1000);
   document.addEventListener('visibilitychange',function(){if(!document.hidden)apply()});
+})();
+
+/* ---------- aplicativo instalável (PWA) ---------- */
+(function(){
+  var btn=document.getElementById('installBtn'),ov=document.getElementById('installOv'),txt=document.getElementById('installTxt'),deferred=null;
+  var standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
+  if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(function(){});
+  if(standalone)return; /* já está aberto como app */
+  btn.classList.remove('hide');
+  addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e});
+  addEventListener('appinstalled',function(){btn.classList.add('hide');deferred=null});
+  var ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  btn.onclick=function(){
+    if(deferred){deferred.prompt();deferred.userChoice.then(function(){deferred=null});return}
+    var h;
+    if(ios)h='No iPhone/iPad, use o <b>Safari</b>:<br>1. Toque no botão <b>Compartilhar</b> (o quadrado com a setinha pra cima ⬆️).<br>2. Role e toque em <b>Adicionar à Tela de Início</b>.<br>3. Toque em <b>Adicionar</b>. Pronto: a Torre vira um ícone e abre em tela cheia ✦';
+    else if(/Android/.test(ua))h='No Android, no <b>Chrome</b>:<br>1. Toque no menu <b>⋮</b> (três pontinhos, canto de cima).<br>2. Toque em <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>).<br>3. Confirme. A Torre vira um ícone e abre em tela cheia ✦';
+    else h='No computador, no <b>Chrome</b> ou <b>Edge</b>: clique no ícone de instalar (um monitor com setinha ⬇️) no fim da barra de endereço, ou no menu <b>⋮</b> → <b>Transmitir, salvar e compartilhar</b> → <b>Instalar página como app</b>.';
+    txt.innerHTML=h+'<br><br><small>O app se atualiza sozinho sempre que o site muda, e abre mesmo sem internet (mostrando a última versão salva).</small>';
+    ov.classList.remove('hide');
+  };
+  document.getElementById('installClose').onclick=function(){ov.classList.add('hide')};
 })();
 </script>
 </body>
