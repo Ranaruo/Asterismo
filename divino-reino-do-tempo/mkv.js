@@ -376,8 +376,8 @@
     var ventry = box(hev ? 'hvc1' : 'avc1', [A([0, 0, 0, 0, 0, 0, 0, 1]), A(new Array(16).fill(0)), A(u16(w)), A(u16(h)), A(u32(0x00480000)), A(u32(0x00480000)), A(u32(0)), A(u16(1)), A(comp), A(u16(0x18)), A([0xFF, 0xFF]), box(hev ? 'hvcC' : 'avcC', [vtrack.priv])]);
     var vtotal = 0; deltas.forEach(function (d) { vtotal += d; });
     var sync = []; vframes.forEach(function (f, j) { if (f.k) sync.push(j + 1); }); if (!sync.length) sync.push(1);
-    var vt = { id: 1, kind: 'vide', entry: ventry, tscale: ts, deltas: deltas, sizes: vframes.map(function (f) { return f.len; }), cts: anyC ? cts : null, sync: sync, w: w, h: h, delay: delay, durMs: vtotal };
-    var tracks = [vt], items = vframes.map(function (f, j) { return { tk: vt, i: j, part: file.slice(f.off, f.off + f.len), len: f.len, at: dts[j] + delay }; });
+    var vt = { id: 1, kind: 'vide', entry: ventry, tscale: ts, deltas: deltas, sizes: vframes.map(function (f) { return f.len != null ? f.len : f.data.length; }), cts: anyC ? cts : null, sync: sync, w: w, h: h, delay: delay, durMs: vtotal };
+    var tracks = [vt], items = vframes.map(function (f, j) { return { tk: vt, i: j, part: f.data || file.slice(f.off, f.off + f.len), len: vt.sizes[j], at: dts[j] + delay }; });
     if (atrack && aframes && aframes.length) {
       var ae = audioEntry(atrack, aframes), atot = 0; ae.deltas.forEach(function (d) { atot += d; });
       var at = { id: 2, kind: 'soun', entry: ae.entry, tscale: ae.tscale, deltas: ae.deltas, sizes: aframes.map(function (f) { return f.len != null ? f.len : f.data.length; }), durMs: Math.round(atot / ae.tscale * 1000) };
@@ -412,5 +412,94 @@
   }
   function isFont(a) { return /font|truetype|opentype|sfnt/i.test(a.mime) || /\.(ttf|otf|ttc|woff2?)$/i.test(a.name); }
 
-  root.MKV = { subToAss: subToAss, isFont: isFont, probe: probe, extract: extract, subToCues: subToCues, audioToMp4: audioToMp4, videoToMp4: videoToMp4, canRemux: canRemux, isTextSub: isTextSub, supportedAudio: supportedAudio, ID: ID };
+  /* ---------- H.265 -> H.264 no próprio navegador (WebCodecs, usa a placa de vídeo) ---------- */
+  function hevcCodec(h) {
+    if (!h || h.length < 13) return 'hvc1.1.6.L120.90';
+    var sp = h[1] >> 6, tier = (h[1] >> 5) & 1, prof = h[1] & 31;
+    var compat = ((h[2] << 24) | (h[3] << 16) | (h[4] << 8) | h[5]) >>> 0, rev = 0;
+    for (var i = 0; i < 32; i++) { rev = (rev << 1) | ((compat >>> i) & 1); } rev = rev >>> 0;
+    var cons = [], k; for (k = 6; k < 12; k++) cons.push(h[k]);
+    while (cons.length && cons[cons.length - 1] === 0) cons.pop();
+    return 'hvc1.' + ['', 'A', 'B', 'C'][sp] + prof + '.' + rev.toString(16).toUpperCase() + '.' + (tier ? 'H' : 'L') + h[12] + (cons.length ? '.' + cons.map(function (b) { return b.toString(16).toUpperCase(); }).join('.') : '');
+  }
+  function decCodecOf(t) {
+    if (/HEVC/.test(t.codec)) return hevcCodec(t.priv);
+    if (/AVC/.test(t.codec) && t.priv && t.priv.length > 3) return 'avc1.' + [t.priv[1], t.priv[2], t.priv[3]].map(function (b) { return (b < 16 ? '0' : '') + b.toString(16); }).join('');
+    return null;
+  }
+  async function canTranscode(vtrack) {
+    if (typeof VideoDecoder === 'undefined' || typeof VideoEncoder === 'undefined') return false;
+    var dc = decCodecOf(vtrack); if (!dc) return false;
+    try {
+      var d = await VideoDecoder.isConfigSupported({ codec: dc, description: vtrack.priv, codedWidth: vtrack.w || 1920, codedHeight: vtrack.h || 1080 });
+      if (!d.supported) return false;
+      var c = encCfg(vtrack.w || 1920, vtrack.h || 1080, 24), e = await VideoEncoder.isConfigSupported(c);
+      if (!e.supported) { c.hardwareAcceleration = 'no-preference'; e = await VideoEncoder.isConfigSupported(c); }
+      return !!e.supported;
+    } catch (e) { return false; }
+  }
+  function encCfg(w, h, fps) {
+    var px = w * h, br = Math.round(Math.min(12e6, Math.max(1.5e6, px * fps * 0.11)));
+    return { codec: px > 1920 * 1088 ? 'avc1.640033' : 'avc1.640028', width: w, height: h, bitrate: br, framerate: fps, avc: { format: 'avc' }, latencyMode: 'quality', hardwareAcceleration: 'prefer-hardware' };
+  }
+  /* vframes: saída de extract(..., refs) (só posições no arquivo). Devolve { track, frames } prontos pro videoToMp4 */
+  async function transcodeToAvc(file, vtrack, vframes, onProgress, shouldCancel) {
+    var w = vtrack.w || 1920, h = vtrack.h || 1080, n = vframes.length;
+    var ts = vframes.map(function (f) { return f.t; }).slice().sort(function (a, b) { return a - b; });
+    var fps = 24; if (n > 10) { var span = ts[Math.min(n - 1, 240)] - ts[0], c = Math.min(n - 1, 240); if (span > 0) fps = Math.round(c / span * 1000 * 1000) / 1000; }
+    var gop = Math.max(12, Math.round(fps * 2));
+    var out = [], avcC = null, err = null, enc, dec, encoded = 0, decoded = 0, canvas = null, cx = null, useCanvas = false;
+    var cfg = encCfg(w, h, fps);
+    enc = new VideoEncoder({
+      output: function (chunk, meta) {
+        if (meta && meta.decoderConfig && meta.decoderConfig.description && !avcC) avcC = new Uint8Array(meta.decoderConfig.description instanceof ArrayBuffer ? meta.decoderConfig.description : meta.decoderConfig.description.buffer.slice(meta.decoderConfig.description.byteOffset, meta.decoderConfig.description.byteOffset + meta.decoderConfig.description.byteLength));
+        var b = new Uint8Array(chunk.byteLength); chunk.copyTo(b);
+        out.push({ t: chunk.timestamp / 1000, k: chunk.type === 'key', data: b }); encoded++;
+      },
+      error: function (e) { err = err || e; }
+    });
+    var sup = await VideoEncoder.isConfigSupported(cfg); if (!sup.supported) { cfg.hardwareAcceleration = 'no-preference'; }
+    enc.configure(cfg);
+    dec = new VideoDecoder({
+      output: function (frame) {
+        try {
+          var kf = decoded % gop === 0, fr = frame;
+          if (useCanvas || /10|12|16/.test(frame.format || '')) {
+            useCanvas = true;
+            if (!canvas) { canvas = new OffscreenCanvas(w, h); cx = canvas.getContext('2d'); }
+            cx.drawImage(frame, 0, 0, w, h);
+            fr = new VideoFrame(canvas, { timestamp: frame.timestamp, duration: frame.duration || undefined });
+            frame.close();
+          }
+          enc.encode(fr, { keyFrame: kf }); fr.close();
+        } catch (e) { err = err || e; try { frame.close(); } catch (_) {} }
+        decoded++;
+      },
+      error: function (e) { err = err || e; }
+    });
+    var dcfg = { codec: decCodecOf(vtrack), description: vtrack.priv, codedWidth: w, codedHeight: h, hardwareAcceleration: 'prefer-hardware' };
+    if (!(await VideoDecoder.isConfigSupported(dcfg)).supported) delete dcfg.hardwareAcceleration;
+    dec.configure(dcfg);
+    var bufOff = 0, buf = new Uint8Array(0), lastP = -1;
+    function wait() { return new Promise(function (r) { setTimeout(r, 4); }); }
+    for (var i = 0; i < n; i++) {
+      if (err) throw err;
+      if (shouldCancel && shouldCancel()) throw new Error('cancelado');
+      var f = vframes[i];
+      if (f.off < bufOff || f.off + f.len > bufOff + buf.length) { bufOff = f.off; buf = new Uint8Array(await file.slice(f.off, f.off + Math.max(f.len, 24 * 1048576)).arrayBuffer()); }
+      var data = buf.subarray(f.off - bufOff, f.off - bufOff + f.len);
+      while (dec.decodeQueueSize > 12 || enc.encodeQueueSize > 8) { await wait(); if (err) throw err; }
+      dec.decode(new EncodedVideoChunk({ type: (i === 0 || f.k) ? 'key' : 'delta', timestamp: Math.round(f.t * 1000), data: data }));
+      var p = Math.floor(decoded / n * 100);
+      if (onProgress && p !== lastP) { lastP = p; onProgress(decoded / n); }
+    }
+    await dec.flush(); if (err) throw err;
+    await enc.flush(); if (err) throw err;
+    dec.close(); enc.close();
+    if (!out.length || !avcC) throw new Error('a conversão não gerou vídeo');
+    var nt = { num: vtrack.num, type: 1, codec: 'V_MPEG4/ISO/AVC', priv: avcC, w: w, h: h };
+    return { track: nt, frames: out, fps: fps };
+  }
+
+  root.MKV = { transcodeToAvc: transcodeToAvc, canTranscode: canTranscode, subToAss: subToAss, isFont: isFont, probe: probe, extract: extract, subToCues: subToCues, audioToMp4: audioToMp4, videoToMp4: videoToMp4, canRemux: canRemux, isTextSub: isTextSub, supportedAudio: supportedAudio, ID: ID };
 })(typeof window !== 'undefined' ? window : globalThis);

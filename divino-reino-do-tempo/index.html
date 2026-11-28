@@ -383,6 +383,7 @@ ol.steps{margin:0;padding-left:20px;color:#d6d1f6;font-size:13px;line-height:1.6
   <h3>🎞 ADICIONAR AO ACERVO</h3>
   <div class="hint">Escolha <b>um vídeo</b> e o site faz o resto: envia pro R2 e tira de dentro dele as legendas e os áudios (original e dublado). Ou escolha <b>a pasta inteira</b> e cada vídeo vira um episódio.</div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px"><button type="button" data-up="aLeg">📁 Escolher um vídeo</button><button type="button" id="aFolder">📂 Escolher a pasta toda</button></div>
+  <label class="hint" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;cursor:pointer"><input type="checkbox" id="aConv" checked style="width:auto;margin-top:2px"> <span>Converter vídeos <b>x265/H.265</b> para <b>H.264</b> antes de enviar (toca em qualquer celular, tablet e PC). Feito no seu PC, leva alguns minutos por episódio.</span></label>
   <div class="row" style="display:grid;gap:10px;margin-top:10px">
     <div><label for="aTit">Título do episódio</label><input id="aTit" type="text" maxlength="160" placeholder="Ex.: O começo de tudo"></div>
     <div style="display:grid;grid-template-columns:1fr 110px;gap:10px"><div><label for="aSer">Série / coleção</label><input id="aSer" type="text" maxlength="120" placeholder="Opcional (na pasta: nome da pasta)" list="aSerList"><datalist id="aSerList"></datalist></div><div><label for="aEp">Episódio</label><input id="aEp" type="text" maxlength="20" placeholder="Ex.: 1"></div></div>
@@ -1795,11 +1796,22 @@ function mkvPrep(f,prog){
     if(!want.size)return pp;
     return MKV.extract(f,info,want,function(p){prog((remux?'Preparando o vídeo pra tocar em qualquer aparelho… ':'Lendo legendas e áudios do vídeo… ')+Math.round(p*100)+'% (no seu PC)',p)},function(){return false},refs).then(function(frames){
       pp.frames=frames;
-      if(remux){try{
-        var blob=MKV.videoToMp4(f,vid,frames[vid.num],mainA,mainA?frames[mainA.num]:null);
-        pp.mp4=new File([blob],f.name.replace(/\.[^.]+$/,'')+'.mp4',{type:'video/mp4'});
-      }catch(e){console.warn('remux',e)}}
-      return pp;
+      if(!remux)return pp;
+      var vt=vid,vf=frames[vid.num];
+      var conv=pp.hevc&&$('aConv')&&$('aConv').checked&&MKV.transcodeToAvc?MKV.canTranscode(vid):Promise.resolve(false);
+      return conv.then(function(ok){
+        if(!ok){if(pp.hevc&&$('aConv')&&$('aConv').checked)pp.convMsg='⚠ este navegador não conseguiu converter o H.265 (use o Converter para H264.bat)';return}
+        var t0=Date.now();
+        return MKV.transcodeToAvc(f,vid,vf,function(p){var el=(Date.now()-t0)/1000,left=p>0.02?el/p-el:0;prog('Convertendo H.265 → H.264 no seu PC… '+Math.round(p*100)+'%'+(left?' · falta ~'+(left>90?Math.round(left/60)+' min':Math.round(left)+' s'):''),p)},function(){return false})
+          .then(function(r){vt=r.track;vf=r.frames;pp.hevc=false;pp.converted=true})
+          .catch(function(e){console.warn('transcode',e);pp.convMsg='⚠ não deu pra converter ('+(e.message||e)+'), enviei como H.265'});
+      }).then(function(){
+        try{
+          var blob=MKV.videoToMp4(f,vt,vf,mainA,mainA?frames[mainA.num]:null);
+          pp.mp4=new File([blob],f.name.replace(/\.[^.]+$/,'')+'.mp4',{type:'video/mp4'});
+        }catch(e){console.warn('remux',e)}
+        return pp;
+      });
     });
   });
 }
@@ -1837,7 +1849,7 @@ function mkvUpload(pp,f,prog){
     }).then(function(){out.legendas.push(L)});
   })});
   return ch.then(function(){
-    var bits=[];if(pp.mp4)bits.push('virou .mp4 (toca no iPhone)');if(out.legendas.length)bits.push(out.legendas.length+' legenda(s)');if(out.audios.length)bits.push(out.audios.length+' áudios separados');
+    var bits=[];if(pp.converted)bits.push('convertido pra H.264');if(pp.mp4)bits.push('virou .mp4 (toca no iPhone)');if(pp.convMsg)bits.push(pp.convMsg);if(out.legendas.length)bits.push(out.legendas.length+' legenda(s)');if(out.audios.length)bits.push(out.audios.length+' áudios separados');
     if(!bits.length)bits.push(pp.img?'legendas em imagem não dá pra usar (envie .srt/.vtt)':'sem legendas de texto dentro');
     if(pp.hevc)bits.push('⚠ vídeo H.265 (x265): em alguns PCs fica tela preta; o ideal é H.264');out.msg=bits.join(' + ')+(pp.img&&out.legendas.length?' ('+pp.img+' legenda(s) em imagem ficaram de fora)':'')+pp.badA;return out;
   });
