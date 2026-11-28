@@ -555,6 +555,15 @@ function makeFile(url,host){
     else msg='Não consegui baixar o vídeo (erro '+c+'). Abra o link numa aba nova pra ver se ele abre.';
     toast(msg,7000);sys('⚠ '+msg);
   });
+  /* tela preta com som: o navegador não consegue mostrar a imagem (quase sempre H.265/x265 10 bits) */
+  var blackChk=false;v.addEventListener('timeupdate',function(){
+    if(blackChk||v.currentTime<3)return;blackChk=true;
+    var q=v.getVideoPlaybackQuality?v.getVideoPlaybackQuality():null;
+    if(v.videoWidth===0||(q&&q.totalVideoFrames===0)){
+      var m='Tela preta: este navegador/PC não consegue mostrar a imagem desse vídeo (ele é H.265/x265, provavelmente 10 bits). O som funciona porque é outro formato. Tente no Chrome ou Edge com aceleração de hardware ligada, ou no iPhone; se não der, converta para H.264 (HandBrake) e suba de novo.';
+      toast(m,12000);sys('⚠ '+m);
+    }
+  });
   o.whenReady=function(f){f()};
   o.play=function(){var r=v.play();if(r&&r.catch)r.catch(function(){$('tap').classList.remove('hide')})};
   o.pause=function(){v.pause()};
@@ -1651,6 +1660,7 @@ function mkvPrep(f,prog){
     }
     pp.badA=allA.length&&!aus.length?' · o áudio dele ('+allA.map(function(t){return t.codec.replace(/^A_/,'')}).join(', ')+') não dá pra separar nem converter no navegador':allA.length>=2&&!pp.aO?' · não deu pra separar os áudios':'';
     var vid=info.tracks.filter(function(t){return t.type===1})[0];
+    pp.hevc=!!(vid&&/HEVC/.test(vid.codec));
     var remux=/\.mkv$/i.test(f.name)&&MKV.canRemux(info)&&(aus.length||!allA.length);
     var mainA=pp.aO||aus[0]||null;
     var want=new Set(pp.subs.map(function(t){return t.num})),refs=new Set();
@@ -1686,7 +1696,7 @@ function mkvUpload(pp,f,prog){
   return ch.then(function(){
     var bits=[];if(pp.mp4)bits.push('virou .mp4 (toca no iPhone)');if(out.legendas.length)bits.push(out.legendas.length+' legenda(s)');if(out.audios.length)bits.push(out.audios.length+' áudios separados');
     if(!bits.length)bits.push(pp.img?'legendas em imagem não dá pra usar (envie .srt/.vtt)':'sem legendas de texto dentro');
-    out.msg=bits.join(' + ')+(pp.img&&out.legendas.length?' ('+pp.img+' legenda(s) em imagem ficaram de fora)':'')+pp.badA;return out;
+    if(pp.hevc)bits.push('⚠ vídeo H.265 (x265): em alguns PCs fica tela preta; o ideal é H.264');out.msg=bits.join(' + ')+(pp.img&&out.legendas.length?' ('+pp.img+' legenda(s) em imagem ficaram de fora)':'')+pp.badA;return out;
   });
 }
 window.addEventListener('beforeunload',function(e){if(upXhr||dirBusy){e.preventDefault();e.returnValue=''}});
