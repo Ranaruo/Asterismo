@@ -523,7 +523,7 @@ html,body{overflow-x:hidden;max-width:100%}
 var cfg=window.APP_CONFIG||{};
 var configured=!!(window.supabase&&cfg.SUPABASE_URL&&cfg.SUPABASE_ANON_KEY&&String(cfg.SUPABASE_URL).indexOf('COLE')<0&&String(cfg.SUPABASE_ANON_KEY).indexOf('COLE')<0);
 var sb=configured?window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
-var userId='',userMail='',KEY='',recovering=false;
+var userId='',userMail='',KEY='',recovering=/type=recovery/.test(location.href);
 function blank(){return {income:{},fixedIncome:0,expenses:[],fixed:[],goals:[],sel:'',banks:[],invoices:[],subs:[],invDays:{close:10,due:17},user:{name:'',photo:'',cpf6:'',googleClientId:''},updated:0,pendingInv:[],pendingPaid:[],pendingPurchases:[],gmailLastCheck:0,gmailSeen:[]}}
 function normalize(d){
   var b=blank();d=d||{};
@@ -1550,6 +1550,7 @@ $('outBtn').onclick=function(){
 };
 function startAuth(){
   if(!sb){showAuth('in');return}
+  if(recovering)showAuth('recover'); /* evita a corrida com getSession() abrindo o app direto em vez da troca de senha */
   sb.auth.onAuthStateChange(function(ev,session){
     if(ev==='PASSWORD_RECOVERY'){recovering=true;showAuth('recover')}
     else if(ev==='SIGNED_IN'&&session&&!recovering)setTimeout(function(){onSession(session)},0);
