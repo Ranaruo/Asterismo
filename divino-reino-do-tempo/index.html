@@ -1505,6 +1505,10 @@ $('lgCancel').onclick=function(){$('logM').classList.add('hide');acvAfter=null};
 var YTQ=[['auto','Automática','do YouTube'],['2160','4K','2160p'],['1440','1440p','2K'],['1080','1080p','Full HD'],['720','720p','HD'],['480','480p',''],['360','360p',''],['240','240p','economia']];
 var YTW={'2160':3840,'1440':2560,'1080':1920,'720':1280,'480':854,'360':640,'240':426};
 var ytRO=null;
+var QN={hd2160:'4K',hd1440:'1440p',hd1080:'1080p',hd720:'720p',large:'480p',medium:'360p',small:'240p',tiny:'144p',highres:'acima de 4K',auto:'automática'};
+function qName(k){return QN[k]||k}
+function ytQNow(){var e=$('qnow');if(!e||!cur||cur.kind!=='yt')return;var q='';try{q=cur.p.getPlaybackQuality()}catch(x){}e.textContent=q&&q!=='unknown'?'Tocando agora: '+qName(q):'';e.style.color='var(--gold)';e.style.marginTop='4px'}
+setInterval(function(){if(!$('qmenu').classList.contains('hide'))ytQNow()},1000);
 function ytQuality(o){
   if(!o||o.kind!=='yt'||!o.p||!o.p.getIframe)return;var f;try{f=o.p.getIframe()}catch(e){return}if(!f)return;
   var q=lsGet('sala-ytq','auto'),host=$('host');
@@ -1532,8 +1536,13 @@ function renderQ(){
   if(cur.kind==='yt'){
     var cq=lsGet('sala-ytq','auto');
     YTQ.forEach(function(q){var b=el('button',q[0]===cq?'on':'');b.type='button';b.appendChild(document.createTextNode(q[1]));b.appendChild(el('small',null,q[2]));
-      b.onclick=function(){lsSet('sala-ytq',q[0]);ytQuality(cur);renderQ()};box.appendChild(b)});
-    note.textContent='Só pra você. Se a internet não aguentar, o YouTube pode baixar mesmo assim.';return;
+      b.onclick=function(){lsSet('sala-ytq',q[0]);ytQuality(cur);
+        /* joga fora o que já estava carregado na qualidade antiga, pra trocar na hora */
+        var o=cur;setTimeout(function(){try{var t=o.p.getCurrentTime();o.p.seekTo(t+0.01,true)}catch(e){}},400);
+        renderQ()};box.appendChild(b)});
+    var lv=[];try{lv=cur.p.getAvailableQualityLevels()||[]}catch(e){}
+    note.textContent='Só pra você.'+(lv.length?' Este vídeo vai até '+qName(lv[0])+'.':'')+' Leva alguns segundos pra trocar. Se a internet não aguentar, o YouTube baixa sozinho.';
+    var nowq=el('div','hint');nowq.id='qnow';note.appendChild(nowq);ytQNow();return;
   }
   if(cur.kind==='sp'){note.textContent='O Spotify ajusta a qualidade do som sozinho.';return}
   var v=cur.el;note.textContent='Este vídeo tem uma qualidade só'+(v&&v.videoHeight?' ('+v.videoHeight+'p)':'')+', a do próprio arquivo.';
