@@ -235,6 +235,9 @@ li.item.inv .iacts button{white-space:nowrap}
 @media(max-width:700px){li.item.inv .iacts{width:100%;justify-content:flex-end}}
 button.sm{white-space:nowrap}
 
+#aTabs{flex-wrap:nowrap!important;margin:0 0 14px!important;padding:0!important;overflow:visible!important;justify-content:stretch;gap:6px}
+#aTabs button{flex:1 1 0;padding:8px 4px;font-size:14px;min-width:0}
+
 /* ---- edição inline ---- */
 li.item.edit{display:flex;flex-direction:column;align-items:stretch;gap:10px;background:rgba(255,255,255,.035);border-radius:12px;padding:12px;border:1px solid var(--panel-b);margin:4px 0}
 li.item.edit .row3{width:100%;margin-top:0}
@@ -769,7 +772,7 @@ button.ed:hover{color:var(--gold);box-shadow:none;transform:none}
       <div class="hint">Abra o arquivo <b>config.js</b> e cole a URL e a chave do seu projeto. O passo a passo está no LEIA-ME.</div>
     </div>
     <div id="aMain">
-      <div class="tabs" id="aTabs" style="margin:0 0 12px"><button id="aTabIn" class="on" type="button">Entrar</button><button id="aTabUp" type="button">Criar conta</button></div>
+      <div class="tabs" id="aTabs" style="margin:0 0 12px"><button id="aTabIn" class="on" type="button">Entrar</button><button id="aTabUp" type="button">Criar conta</button><button id="aTabGuest" type="button">👀 Visitante</button></div>
       <form id="aForm" novalidate>
         <div id="aMailBox"><label for="aMail">E-mail</label><input id="aMail" type="email" autocomplete="email" placeholder="voce@email.com"></div>
         <div id="aPassBox"><label for="aPass" style="margin-top:10px">Senha</label><input id="aPass" type="password" autocomplete="current-password" placeholder="Mínimo 6 caracteres"></div>
@@ -779,15 +782,16 @@ button.ed:hover{color:var(--gold);box-shadow:none;transform:none}
         <div class="hint" id="aMsg"></div>
         <button class="add" id="aGo" type="submit">Entrar</button>
       </form>
-      <div style="text-align:center">
+      <div style="text-align:center" id="aLinks">
         <button class="x" id="aForgot" type="button" style="margin-top:10px;font-size:13px">Esqueci a senha</button>
         <button class="x hide" id="aBack" type="button" style="margin-top:10px;font-size:13px">Voltar</button>
       </div>
-    </div>
-    <div id="aGuestBox">
-      <div class="sep"></div>
-      <button class="ghost" id="aGuest" type="button" style="width:100%">👀 Só quero dar uma olhada — entrar como visitante</button>
-      <div class="hint" style="text-align:center">Sem conta e sem e-mail: abre com dados de exemplo pra você testar à vontade. Fica só neste aparelho.</div>
+      <div id="aGuestBox" class="hide" style="text-align:center;padding:6px 0 4px">
+        <div style="font-size:44px;line-height:1;margin:4px 0 10px;filter:drop-shadow(0 0 12px rgba(244,213,141,.45))">🔭</div>
+        <div style="font-size:14px;line-height:1.55;color:var(--text)">Só quer dar uma olhada? Entre sem conta e sem e-mail.</div>
+        <div class="hint" style="line-height:1.5">A Torre abre com dados de exemplo — bancos, cartões, metas e faturas — pra você testar tudo à vontade. Fica só neste aparelho, e dá pra criar sua conta depois.</div>
+        <button class="add" id="aGuest" type="button">✦ Entrar como visitante</button>
+      </div>
     </div>
   </div>
 </div>
@@ -2255,8 +2259,9 @@ $('pwConfirmInput').addEventListener('keydown',function(e){if(e.key==='Enter')$(
 var mode='in';
 function setMode(m){
   mode=m;
-  $('aTitle').textContent={in:'Entrar',up:'Criar conta',forgot:'Recuperar senha',recover:'Nova senha'}[m];
-  $('aTabIn').classList.toggle('on',m==='in');$('aTabUp').classList.toggle('on',m==='up');
+  $('aTitle').textContent={in:'Entrar',up:'Criar conta',forgot:'Recuperar senha',recover:'Nova senha',guest:'Visitante'}[m];
+  $('aTabIn').classList.toggle('on',m==='in');$('aTabUp').classList.toggle('on',m==='up');$('aTabGuest').classList.toggle('on',m==='guest');
+  $('aForm').classList.toggle('hide',m==='guest');$('aLinks').classList.toggle('hide',m==='guest');
   $('aTabs').classList.toggle('hide',m==='forgot'||m==='recover');
   $('aMailBox').classList.toggle('hide',m==='recover');
   $('aPassBox').classList.toggle('hide',m==='forgot');
@@ -2266,7 +2271,7 @@ function setMode(m){
   $('aForgot').classList.toggle('hide',m!=='in');
   $('aBack').classList.toggle('hide',m!=='forgot');
   $('aRememberBox').classList.toggle('hide',!(m==='in'||m==='up'));
-  $('aGuestBox').classList.toggle('hide',!(m==='in'||m==='up'));
+  $('aGuestBox').classList.toggle('hide',m!=='guest');
   $('aErr').textContent='';$('aMsg').textContent='';
 }
 function showAuth(m){
@@ -2305,6 +2310,7 @@ function msgErr(e){
 }
 $('aTabIn').onclick=function(){setMode('in')};
 $('aTabUp').onclick=function(){setMode('up')};
+$('aTabGuest').onclick=function(){setMode('guest')};
 $('aForgot').onclick=function(){setMode('forgot')};
 $('aBack').onclick=function(){setMode('in')};
 $('aForm').addEventListener('submit',function(e){
