@@ -1,0 +1,23 @@
+{
+  "name": "Divino Reino do Tempo",
+  "short_name": "Divino Reino",
+  "description": "Assistir e ler juntos: Chamado da Bruxa e Biblioteca Proibida.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0a0820",
+  "theme_color": "#1a1248",
+  "lang": "pt-BR",
+  "icons": [
+    {"src": "estrela-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "estrela-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "app-192-maskable.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable"},
+    {"src": "app-512-maskable.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ],
+  "shortcuts": [
+    {"name": "Chamado da Bruxa", "url": "./", "icons": [{"src": "estrela-192.png", "sizes": "192x192"}]},
+    {"name": "Biblioteca Proibida", "url": "biblioteca.html", "icons": [{"src": "estrela-192.png", "sizes": "192x192"}]}
+  ]
+}

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Chamado da Bruxa · Divino Reino do Tempo</title><link rel="icon" type="image/png" sizes="32x32" href="estrela-32.png?v=2"><link rel="icon" type="image/png" sizes="192x192" href="estrela-192.png?v=2"><link rel="apple-touch-icon" href="estrela-192.png?v=2">
+<title>Chamado da Bruxa · Divino Reino do Tempo</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1a1248"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Divino Reino"><link rel="icon" type="image/png" sizes="32x32" href="estrela-32.png?v=2"><link rel="icon" type="image/png" sizes="192x192" href="estrela-192.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -590,7 +590,7 @@ function makeFile(url,host){
     au=new Audio();au.preload='auto';au.addEventListener('loadedmetadata',function(){try{au.currentTime=v.currentTime}catch(e){}if(!v.paused){var r=au.play();if(r&&r.catch)r.catch(function(){})}});au.src=u;v.muted=true;au.volume=Math.max(0,Math.min(1,vv/100));au.muted=vm;
     try{au.currentTime=v.currentTime}catch(e){}
     if(!v.paused){var r=au.play();if(r&&r.catch)r.catch(function(){})}
-    auT=setInterval(function(){if(!au||v.paused||au.readyState<2)return;var d=au.currentTime-v.currentTime;if(Math.abs(d)>0.35)au.currentTime=v.currentTime;else au.playbackRate=Math.abs(d)>0.04?1-Math.max(-0.05,Math.min(0.05,d*0.5)):1},500);
+    auT=setInterval(function(){if(!au||v.paused||au.readyState<2)return;var d=au.currentTime-v.currentTime;if(Math.abs(d)>0.35)au.currentTime=v.currentTime;else au.playbackRate=(v.playbackRate||1)*(Math.abs(d)>0.04?1-Math.max(-0.05,Math.min(0.05,d*0.5)):1)},500);
   };
   v.addEventListener('play',function(){if(au){try{au.currentTime=v.currentTime}catch(e){}var r=au.play();if(r&&r.catch)r.catch(function(){})}});
   v.addEventListener('playing',function(){if(au&&au.paused){var r=au.play();if(r&&r.catch)r.catch(function(){})}});
@@ -667,8 +667,12 @@ function holdStart(all){
   if(all)peers().forEach(function(id){if(id!==me.id)hold.peers[id]=1});
   cur.pause();
 }
-function holdEnd(){hold.on=false;hold.peers={};if(want&&cur){cur.play()}ui()}
-function onStall(){if(!want||hold.on||!ch||!cur||cur.kind!=='file')return;hold.on=true;hold.t0=Date.now();hold.self=false;hold.told=false;send({t:'buf',on:1,time:cur.time()})}
+var holdGrace=0;
+function holdEnd(){hold.on=false;hold.peers={};holdGrace=Date.now()+4000;if(want&&cur){cur.play()}ui()}
+/* só avisa os outros se travar de verdade (mais de 1,5 s carregando), pra não virar pingue-pongue */
+var stallT=null;
+function onStall(){if(!want||hold.on||!ch||!cur||cur.kind!=='file'||Date.now()<holdGrace)return;var v=cur.el;clearTimeout(stallT);stallT=setTimeout(function(){if(!cur||cur.el!==v||!want||hold.on||v.paused||v.readyState>=3)return;stallGo()},1500)}
+function stallGo(){hold.on=true;hold.t0=Date.now();hold.self=false;hold.told=false;send({t:'buf',on:1,time:cur.time()})}
 setInterval(function(){
   if(!hold.on)return;
   var v=cur&&cur.el;if(!v||!want){hold.on=false;hold.peers={};return}
@@ -1338,7 +1342,7 @@ function onMsg(m){
   else if(m.t==='buf'){
     if(!cur||cur.kind!=='file')return;
     if(m.on){if(!want)return;hold.peers[m.from]=1;if(!hold.on){hold.on=true;hold.t0=Date.now();hold.self=true;hold.told=false;cur.pause()}}
-    else{delete hold.peers[m.from];if(hold.on&&m.time!=null&&Math.abs(cur.time()-m.time)>0.6&&!Object.keys(hold.peers).length){cur.seek(m.time);hold.self=false}}
+    else delete hold.peers[m.from];
   }
   else if(m.t==='load'){loadVideo(m.url,true);sys((m.name||'Alguém')+' carregou um vídeo.')}
   else if(m.t==='chat'){chatLine(m.name||'?',m.text,false);if(/^\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}]*$/u.test(m.text||''))floatEmo(m.text)}
@@ -1392,7 +1396,14 @@ function onMsg(m){
   }
   else if(m.t==='hb'){
     if(hold.on)return;
-    if(cur&&cur.kind!=='rx'&&want&&Math.abs(cur.time()-m.time)>2)cur.seek(m.time);
+    if(!cur||cur.kind==='rx'||!want)return;
+    var dd=m.time+0.15-cur.time();
+    if(cur.kind==='file'&&cur.el){
+      /* diferença pequena: acelera/desacelera um pouco em vez de pular (nada de travadinhas) */
+      var v=cur.el;
+      if(Math.abs(dd)>4)cur.seek(m.time);
+      else if(Math.abs(dd)>0.35){v.playbackRate=dd>0?1.08:0.93;clearTimeout(v._rt);v._rt=setTimeout(function(){v.playbackRate=1},Math.min(3800,Math.abs(dd)/0.08*1000))}
+    }else if(Math.abs(dd)>2)cur.seek(m.time);
   }
 }
 setInterval(function(){if(cur&&want&&ch&&isLeader())send({t:'hb',time:cur.time()})},4000);
@@ -1930,5 +1941,6 @@ var rt;addEventListener('resize',function(){clearTimeout(rt);rt=setTimeout(resiz
 if(!reduce)requestAnimationFrame(loop);
 })();
 </script>
+<script>if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(function(){})});</script>
 </body>
 </html>
