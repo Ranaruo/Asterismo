@@ -351,7 +351,7 @@ $('upGo').onclick=function(){
     if(r.error)throw r.error;
     return sb.from('livros').insert({titulo:t,autor:$('upA').value.trim()||null,descricao:$('upD').value.trim()||null,formato:e,path:path,tamanho:upF.size}).select().single();
   }).then(function(r){
-    clearInterval(tick);if(r.error)throw r.error;
+    clearInterval(tick);if(r.error){sb.storage.from('livros').remove([path]);throw r.error}
     $('upBar').style.width='100%';hide('upM');toast('“'+t+'” guardado na Biblioteca ✦');loadBooks();
   }).catch(function(err){clearInterval(tick);$('upGo').disabled=false;hide('upBarW');$('upErr').textContent='Não consegui guardar: '+(err.message||err)});
 };
