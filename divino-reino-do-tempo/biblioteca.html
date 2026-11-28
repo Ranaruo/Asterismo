@@ -245,7 +245,7 @@ function mb(n){return n>1048576?(n/1048576).toFixed(1)+' MB':Math.max(1,Math.rou
 
 var cfg=window.APP_CONFIG||{};
 var sb=window.supabase&&cfg.SUPABASE_URL?window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY,{realtime:{params:{eventsPerSecond:20}}}):null;
-var user=null,books=[],me={id:rid(10),name:lsGet('sala-nome','')};
+var user=null,books=[],me={id:(function(){try{var x=sessionStorage.getItem('sala-id');if(!x){x=rid(10);sessionStorage.setItem('sala-id',x)}return x}catch(e){return rid(10)}})(),name:lsGet('sala-nome','')};
 
 /* ---------- conta ---------- */
 function renderAcct(){
@@ -451,6 +451,7 @@ function closeBook(){
 }
 var loadSeq=0;
 function openBook(b,startPos){
+  leaveSala();
   var seq=++loadSeq;
   if(R.book&&R.book.id!==b.id)closeBookQuiet();
   R.book=b;R.kind=b.formato;R.urls=[];R.blocks=[];R.tops=[];R.dirty=true;
@@ -655,6 +656,7 @@ function startRoom(code,isNew){
   if(!sb)return;if(ch){try{sb.removeChannel(ch)}catch(e){}}
   room=code;following=true;updFollow();
   history.replaceState(null,'',location.pathname+'#ler='+code);
+  [].slice.call(document.querySelectorAll('.nav a[href^="./"]')).forEach(function(a){a.setAttribute('href','./#'+code)});
   ch=sb.channel('leitura-'+code,{config:{broadcast:{self:false},presence:{key:me.id}}});
   ch.on('broadcast',{event:'m'},function(p){onMsg(p.payload)});
   ch.on('presence',{event:'sync'},renderWho);
@@ -690,10 +692,22 @@ $('invShare').onclick=function(){navigator.share({title:'Biblioteca Proibida',te
 $('invWa').onclick=function(){window.open('https://wa.me/?text='+encodeURIComponent(invText()),'_blank')};
 $('invCopy').onclick=function(){var l=invLink();try{navigator.clipboard.writeText(l).then(function(){toast('Link copiado ✦')},function(){toast(l)})}catch(e){toast(l)}};
 
+/* continua na sala do Chamado enquanto só olha a estante; sai quando abre um livro */
+var salaCh=null,salaCode='';
+function joinSala(c){
+  if(!sb||salaCh)return;salaCode=c;
+  salaCh=sb.channel('sala-'+c,{config:{broadcast:{self:false},presence:{key:me.id}}});
+  salaCh.subscribe(function(st){if(st==='SUBSCRIBED')salaCh.track({name:me.name+' 📚'})});
+  toast('Você continua na sala '+c+' do Chamado. Só sai dela quando abrir um livro.',4500);
+}
+function leaveSala(){
+  if(!salaCh)return;try{salaCh.send({type:'broadcast',event:'m',payload:{t:'chat',from:me.id,name:me.name,text:'📚 foi ler na Biblioteca Proibida.'}})}catch(e){}
+  var c=salaCh;salaCh=null;setTimeout(function(){try{sb.removeChannel(c)}catch(e){}},300);
+}
 /* ---------- início ---------- */
 loadBooks().then(function(){
   var h=location.hash,m;
-  if((m=/ler=([A-Z0-9]{6})/i.exec(h))){var c=m[1].toUpperCase();askName(false,function(){startRoom(c,false)})}
+  if((m=/ler=([A-Z0-9]{6})/i.exec(h))){var c=m[1].toUpperCase();if(/sala=1/.test(h)&&me.name)joinSala(c);if(me.name)startRoom(c,false);else askName(false,function(){startRoom(c,false)})}
   else if((m=/livro=([0-9a-f-]{36})/i.exec(h))){var b=findBook(m[1]);if(b)openBook(b)}
 });
 

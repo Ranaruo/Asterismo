@@ -433,7 +433,7 @@ function lsSet(k,v){try{localStorage.setItem(k,v)}catch(e){}}
 var cfg=window.APP_CONFIG||{};
 var configured=!!(window.supabase&&cfg.SUPABASE_URL&&cfg.SUPABASE_ANON_KEY&&String(cfg.SUPABASE_URL).indexOf('COLE')<0);
 var sb=configured?window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY,{realtime:{params:{eventsPerSecond:30}}}):null;
-var me={id:rid(10),name:lsGet('sala-nome','')};
+var me={id:(function(){try{var x=sessionStorage.getItem('sala-id');if(!x){x=rid(10);sessionStorage.setItem('sala-id',x)}return x}catch(e){return rid(10)}})(),name:lsGet('sala-nome','')};
 var code='',ch=null;
 var cur=null,curUrl='',want=false,vol=+lsGet('sala-vol',80),muted=lsGet('sala-mudo','0')==='1';
 var hist=[];
@@ -1825,7 +1825,7 @@ function enter(c){
   c=(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   if(c.length!==6){$('jErr').textContent='O código tem 6 letras ou números.';return}
   me.name=name;lsSet('sala-nome',name);code=c;$('jErr').textContent='';
-  location.hash=code;
+  location.hash=code;setNav(code);
   $('join').classList.add('hide');$('joinNav').classList.add('hide');$('room').classList.remove('hide');$('rCode').textContent=code;
   $('chat').textContent='';hist=[];renderHist();ui();setConn(false,'conectando…');
   ch=sb.channel('sala-'+code,{config:{broadcast:{self:false},presence:{key:me.id}}});
@@ -1842,8 +1842,10 @@ function leave(){
   if(cur){cur.destroy();cur=null;curUrl=''}want=false;stopHosting();closeRx();setAlt(false);pendingAlt=null;
   if(ch){try{sb.removeChannel(ch)}catch(e){}ch=null}
   $('room').classList.add('hide');$('join').classList.remove('hide');$('joinNav').classList.remove('hide');$('host').textContent='';
-  history.replaceState(null,'',location.pathname);$('jCode').value='';
+  history.replaceState(null,'',location.pathname);$('jCode').value='';setNav('');
 }
+/* levar a sala junto pra Biblioteca (e voltar) sem precisar entrar de novo */
+function setNav(c){[].slice.call(document.querySelectorAll('.nav a[href^="biblioteca.html"]')).forEach(function(a){a.setAttribute('href','biblioteca.html'+(c?'#ler='+c+'&sala=1':''))})}
 $('jNew').onclick=function(){enter(rid(6))};
 $('jGo').onclick=function(){enter($('jCode').value)};
 $('jCode').addEventListener('keydown',function(e){if(e.key==='Enter')$('jGo').click()});
@@ -1858,7 +1860,7 @@ $('invWa').onclick=function(){window.open('https://wa.me/?text='+encodeURICompon
 $('invCopy').onclick=function(){var l=invLink();try{navigator.clipboard.writeText(l).then(function(){toast('Link copiado ✦')},function(){toast(l)})}catch(e){toast(l)}};
 $('jName').value=me.name;
 var h=(location.hash||'').replace('#','').toUpperCase();
-if(/^[A-Z0-9]{6}$/.test(h))$('jCode').value=h;
+if(/^[A-Z0-9]{6}$/.test(h)){$('jCode').value=h;if(me.name&&configured)setTimeout(function(){enter(h)},0)}
 if(!configured)$('jErr').textContent='O site ainda não está configurado (config.js).';
 ui();renderHist();updLang();
 
