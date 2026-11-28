@@ -8,7 +8,7 @@
     EBML: 0x1A45DFA3, Segment: 0x18538067, Info: 0x1549A966, TimeScale: 0x2AD7B1, Tracks: 0x1654AE6B, TrackEntry: 0xAE,
     Number: 0xD7, Type: 0x83, Codec: 0x86, Priv: 0x63A2, Lang: 0x22B59C, LangB: 0x22B59D, Name: 0x536E, Def: 0x88,
     DefDur: 0x23E383, Audio: 0xE1, Freq: 0xB5, Chan: 0x9F, Bits: 0x6264, Cluster: 0x1F43B675, CTime: 0xE7,
-    SBlock: 0xA3, BGroup: 0xA0, Block: 0xA1, BDur: 0x9B, Cues: 0x1C53BB6B, Tags: 0x1254C367
+    SBlock: 0xA3, BGroup: 0xA0, Block: 0xA1, BDur: 0x9B, RefBlock: 0xFB, Video: 0xE0, PxW: 0xB0, PxH: 0xBA, Enc: 0x6D80, Cues: 0x1C53BB6B, Tags: 0x1254C367
   };
 
   /* ---------- leitura com janela ---------- */
@@ -54,7 +54,7 @@
 
   /* ---------- faixas ---------- */
   function parseTrackEntry(b, e) {
-    var t = { num: 0, type: 0, codec: '', priv: null, lang: '', name: '', def: false, freq: 0, ch: 0, bits: 0, defDur: 0 };
+    var t = { num: 0, type: 0, codec: '', priv: null, lang: '', name: '', def: false, freq: 0, ch: 0, bits: 0, defDur: 0, w: 0, h: 0, enc: false };
     kids(b, e.ds, e.de).forEach(function (k) {
       var d = b.subarray(k.ds, k.de);
       if (k.id === ID.Number) t.num = uint(d);
@@ -66,6 +66,10 @@
       else if (k.id === ID.Name) t.name = utf8(d);
       else if (k.id === ID.Def) t.def = uint(d) === 1;
       else if (k.id === ID.DefDur) t.defDur = uint(d);
+      else if (k.id === ID.Enc) t.enc = true;
+      else if (k.id === ID.Video) {
+        kids(b, k.ds, k.de).forEach(function (a) { var vd = b.subarray(a.ds, a.de); if (a.id === ID.PxW) t.w = uint(vd); else if (a.id === ID.PxH) t.h = uint(vd); });
+      }
       else if (k.id === ID.Audio) {
         kids(b, k.ds, k.de).forEach(function (a) {
           var ad = b.subarray(a.ds, a.de);
@@ -139,10 +143,11 @@
     var rel = (d[o] << 8) | d[o + 1]; if (rel & 0x8000) rel -= 0x10000;
     var flags = d[o + 2], lacing = (flags >> 1) & 3, body = o + 3;
     var frames = lacing ? unlace(d, body, lacing) : [d.subarray(body)];
-    return { track: tn.v, rel: rel, frames: frames };
+    return { track: tn.v, rel: rel, frames: frames, key: !!(flags & 0x80) };
   }
 
-  async function extract(file, info, wanted, onProgress, shouldCancel) {
+  async function extract(file, info, wanted, onProgress, shouldCancel, refs) {
+    refs = refs || new Set();
     var rd = new Rd(file), out = {}; wanted.forEach(function (n) { out[n] = []; });
     var scale = info.timescale / 1e6; // ticks -> ms
     var pos = info.firstCluster, segEnd = info.segEnd, lastP = -1;
@@ -154,10 +159,12 @@
       var d = await rd.get(off, size);
       var d2 = new Uint8Array(d); // cópia: a janela pode ser trocada depois
       var bl = parseBlock(d2), per = bl.frames.length;
+      var isRef = refs.has(bl.track);
       bl.frames.forEach(function (fr, i) {
         var t = (ctime + bl.rel) * scale;
         var dd = dur ? dur * scale / per : 0;
-        out[bl.track].push({ t: t + i * dd, d: dd, data: fr });
+        if (isRef) out[bl.track].push({ t: t + i * dd, d: dd, k: bl.key, off: off + fr.byteOffset, len: fr.length });
+        else out[bl.track].push({ t: t + i * dd, d: dd, k: bl.key, data: fr });
       });
     }
     while (pos < segEnd) {
@@ -179,15 +186,16 @@
             else take = false;
           }
           if (take) {
-            var gb = new Uint8Array(await rd.get(gs, e.size)), dur = 0, blk = null;
+            var gb = new Uint8Array(await rd.get(gs, e.size)), dur = 0, blk = null, hasRef = false;
             kids(gb, 0, gb.length).forEach(function (k) {
-              if (k.id === ID.Block) blk = k; else if (k.id === ID.BDur) dur = uint(gb.subarray(k.ds, k.de));
+              if (k.id === ID.Block) blk = k; else if (k.id === ID.BDur) dur = uint(gb.subarray(k.ds, k.de)); else if (k.id === ID.RefBlock) hasRef = true;
             });
             if (blk) {
               var bl = parseBlock(gb.subarray(blk.ds, blk.de));
               if (wanted.has(bl.track)) bl.frames.forEach(function (fr, i) {
-                var per = bl.frames.length;
-                out[bl.track].push({ t: (ctime + bl.rel) * scale + i * (dur * scale / per), d: dur * scale / per, data: new Uint8Array(fr) });
+                var per = bl.frames.length, tt = (ctime + bl.rel) * scale + i * (dur * scale / per);
+                if (refs.has(bl.track)) out[bl.track].push({ t: tt, d: dur * scale / per, k: !hasRef, off: gs + fr.byteOffset, len: fr.length });
+                else out[bl.track].push({ t: tt, d: dur * scale / per, k: !hasRef, data: new Uint8Array(fr) });
               });
             }
           }
@@ -198,7 +206,7 @@
       var p = Math.floor(pos / file.size * 100);
       if (onProgress && p !== lastP) { lastP = p; onProgress(p / 100); await new Promise(function (r) { setTimeout(r, 0); }); }
     }
-    Object.keys(out).forEach(function (k) { out[k].sort(function (a, b) { return a.t - b.t; }); });
+    Object.keys(out).forEach(function (k) { if (!refs.has(+k)) out[k].sort(function (a, b) { return a.t - b.t; }); });
     return out;
   }
 
@@ -246,7 +254,8 @@
 
   function supportedAudio(codec) { return /^A_(AAC|OPUS|FLAC)/.test(codec); }
 
-  function audioToMp4(track, frames) {
+  /* descrição do áudio pro MP4: { entry, tscale, deltas } */
+  function audioEntry(track, frames) {
     if (!frames.length) throw new Error('faixa vazia');
     var codec = track.codec, rate = track.freq || 48000, ch = track.ch || 2, entry, tscale = rate, delta;
     var priv = track.priv || new Uint8Array(0);
@@ -276,42 +285,101 @@
       tscale = rate;
       delta = function (i) { if (bmin === bmax && bmin) return bmin; if (i + 1 < frames.length) return Math.max(1, Math.round((frames[i + 1].t - frames[i].t) * rate / 1000)); return bmax || 4096; };
     } else throw new Error('formato de áudio não suportado: ' + codec);
-
-    var n = frames.length, deltas = new Array(n), total = 0, i;
-    for (i = 0; i < n; i++) { deltas[i] = delta(i); total += deltas[i]; }
-    var runs = [], run = null;
-    deltas.forEach(function (d) { if (run && run.d === d) run.c++; else { run = { c: 1, d: d }; runs.push(run); } });
-    var stts = [A([0, 0, 0, 0]), A(u32(runs.length))]; runs.forEach(function (r) { stts.push(A(u32(r.c)), A(u32(r.d))); });
-    var stsz = new Uint8Array(12 + 4 * n); stsz.set(u32(0), 0); stsz.set(u32(0), 4); stsz.set(u32(n), 8);
-    var dataLen = 0; for (i = 0; i < n; i++) { stsz.set(u32(frames[i].data.length), 12 + 4 * i); dataLen += frames[i].data.length; }
-    var durMs = Math.round(total / tscale * 1000);
-    function moov(offset) {
-      var stbl = box('stbl', [
-        box('stsd', [A([0, 0, 0, 0]), A(u32(1)), entry]),
-        box('stts', stts),
-        box('stsc', [A([0, 0, 0, 0]), A(u32(1)), A(u32(1)), A(u32(n)), A(u32(1))]),
-        box('stsz', [stsz]),
-        box('stco', [A([0, 0, 0, 0]), A(u32(1)), A(u32(offset))])
-      ]);
-      var dinf = box('dinf', [box('dref', [A([0, 0, 0, 0]), A(u32(1)), box('url ', [A([0, 0, 0, 1])])])]);
-      var minf = box('minf', [box('smhd', [A([0, 0, 0, 0, 0, 0, 0, 0])]), dinf, stbl]);
-      var mdhd = box('mdhd', [A([0, 0, 0, 0]), A(u32(0)), A(u32(0)), A(u32(tscale)), A(u32(total)), A([0x55, 0xC4, 0, 0])]);
-      var hdlr = box('hdlr', [A([0, 0, 0, 0]), A(u32(0)), A([0x73, 0x6F, 0x75, 0x6E]), A(u32(0)), A(u32(0)), A(u32(0)), A([0])]);
-      var mdia = box('mdia', [mdhd, hdlr, minf]);
-      var matrix = A([0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x40, 0, 0, 0]);
-      var tkhd = box('tkhd', [A([0, 0, 0, 3]), A(u32(0)), A(u32(0)), A(u32(1)), A(u32(0)), A(u32(durMs)), A(u32(0)), A(u32(0)), A([0, 0, 1, 0]), A([0, 0]), matrix, A(u32(0)), A(u32(0))]);
-      var mvhd = box('mvhd', [A([0, 0, 0, 0]), A(u32(0)), A(u32(0)), A(u32(1000)), A(u32(durMs)), A([0, 1, 0, 0]), A([1, 0]), A([0, 0]), A(u32(0)), A(u32(0)), matrix, A(new Array(24).fill(0)), A(u32(2))]);
-      return box('moov', [mvhd, box('trak', [tkhd, mdia])]);
+    var deltas = new Array(frames.length);
+    for (var i = 0; i < frames.length; i++) deltas[i] = delta(i);
+    return { entry: entry, tscale: tscale, deltas: deltas };
+  }
+  var MATRIX = [0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x40, 0, 0, 0];
+  function runs(arr) { var r = [], cur = null; arr.forEach(function (d) { if (cur && cur.d === d) cur.c++; else { cur = { c: 1, d: d }; r.push(cur); } }); return r; }
+  /* monta um trak. tk = { id, kind:'vide'|'soun', entry, tscale, deltas, sizes, offsets, cts?, sync?, w?, h?, delay?, durMs } */
+  function trak(tk, big) {
+    var n = tk.sizes.length, i, total = 0; tk.deltas.forEach(function (d) { total += d; });
+    var stts = [A([0, 0, 0, 0]), A(u32(runs(tk.deltas).length))]; runs(tk.deltas).forEach(function (r) { stts.push(A(u32(r.c)), A(u32(r.d))); });
+    var stsz = new Uint8Array(12 + 4 * n); stsz.set(u32(0), 4); stsz.set(u32(n), 8);
+    for (i = 0; i < n; i++) stsz.set(u32(tk.sizes[i]), 12 + 4 * i);
+    var co;
+    if (big) { co = new Uint8Array(8 + 8 * n); co.set(u32(n), 4); for (i = 0; i < n; i++) { var hi = Math.floor(tk.offsets[i] / 4294967296); co.set(u32(hi), 8 + 8 * i); co.set(u32(tk.offsets[i] >>> 0), 12 + 8 * i); } }
+    else { co = new Uint8Array(8 + 4 * n); co.set(u32(n), 4); for (i = 0; i < n; i++) co.set(u32(tk.offsets[i]), 8 + 4 * i); }
+    var tabs = [box('stsd', [A([0, 0, 0, 0]), A(u32(1)), tk.entry]), box('stts', stts)];
+    if (tk.cts) { var cr = runs(tk.cts), ct = [A([0, 0, 0, 0]), A(u32(cr.length))]; cr.forEach(function (r) { ct.push(A(u32(r.c)), A(u32(r.d))); }); tabs.push(box('ctts', ct)); }
+    if (tk.sync && tk.sync.length < n) { var ss = new Uint8Array(8 + 4 * tk.sync.length); ss.set(u32(tk.sync.length), 4); tk.sync.forEach(function (x, j) { ss.set(u32(x), 8 + 4 * j); }); tabs.push(box('stss', [ss])); }
+    tabs.push(box('stsc', [A([0, 0, 0, 0]), A(u32(1)), A(u32(1)), A(u32(1)), A(u32(1))]));
+    tabs.push(box('stsz', [stsz]));
+    tabs.push(box(big ? 'co64' : 'stco', [co]));
+    var dinf = box('dinf', [box('dref', [A([0, 0, 0, 0]), A(u32(1)), box('url ', [A([0, 0, 0, 1])])])]);
+    var head = tk.kind === 'vide' ? box('vmhd', [A([0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0])]) : box('smhd', [A([0, 0, 0, 0, 0, 0, 0, 0])]);
+    var minf = box('minf', [head, dinf, box('stbl', tabs)]);
+    var mdhd = box('mdhd', [A([0, 0, 0, 0]), A(u32(0)), A(u32(0)), A(u32(tk.tscale)), A(u32(total)), A([0x55, 0xC4, 0, 0])]);
+    var hdlr = box('hdlr', [A([0, 0, 0, 0]), A(u32(0)), A(tk.kind.split('').map(function (c) { return c.charCodeAt(0); })), A(u32(0)), A(u32(0)), A(u32(0)), A([0])]);
+    var tkhd = box('tkhd', [A([0, 0, 0, 3]), A(u32(0)), A(u32(0)), A(u32(tk.id)), A(u32(0)), A(u32(tk.durMs)), A(u32(0)), A(u32(0)), A([0, 0]), A(tk.kind === 'soun' ? [1, 0] : [0, 0]), A([0, 0]), A(MATRIX), A(u32((tk.w || 0) * 65536 >>> 0)), A(u32((tk.h || 0) * 65536 >>> 0))]);
+    var parts = [tkhd];
+    if (tk.delay) parts.push(box('edts', [box('elst', [A([0, 0, 0, 0]), A(u32(1)), A(u32(tk.durMs)), A(u32(tk.delay)), A([0, 1, 0, 0])])]));
+    parts.push(box('mdia', [mdhd, hdlr, minf]));
+    return box('trak', parts);
+  }
+  function mp4Out(tracks, payloadOrder) {
+    /* payloadOrder: [{tk, i, part(Blob|Uint8Array), len}] na ordem do mdat */
+    var ftyp = box('ftyp', [A([0x69, 0x73, 0x6F, 0x6D]), A(u32(512)), A([0x69, 0x73, 0x6F, 0x6D, 0x69, 0x73, 0x6F, 0x32, 0x61, 0x76, 0x63, 0x31, 0x6D, 0x70, 0x34, 0x31])]);
+    var dataLen = 0; payloadOrder.forEach(function (p) { dataLen += p.len; });
+    var big = ftyp.length + dataLen + 1e6 > 4294000000, durMs = 0;
+    tracks.forEach(function (tk) { tk.offsets = new Array(tk.sizes.length); durMs = Math.max(durMs, tk.durMs); });
+    function moov() {
+      var mvhd = box('mvhd', [A([0, 0, 0, 0]), A(u32(0)), A(u32(0)), A(u32(1000)), A(u32(durMs)), A([0, 1, 0, 0]), A([1, 0]), A([0, 0]), A(u32(0)), A(u32(0)), A(MATRIX), A(new Array(24).fill(0)), A(u32(tracks.length + 1))]);
+      return box('moov', [mvhd].concat(tracks.map(function (tk) { return trak(tk, big); })));
     }
-    var ftyp = box('ftyp', [A([0x69, 0x73, 0x6F, 0x6D]), A(u32(512)), A([0x69, 0x73, 0x6F, 0x6D, 0x69, 0x73, 0x6F, 0x32, 0x6D, 0x70, 0x34, 0x31])]);
-    var moovLen = moov(0).length;
-    var mdatHead = new Uint8Array(8); mdatHead.set(u32(8 + dataLen), 0); mdatHead.set([0x6D, 0x64, 0x61, 0x74], 4);
-    var parts = [ftyp, moov(ftyp.length + moovLen + 8), mdatHead];
-    for (i = 0; i < n; i++) parts.push(frames[i].data);
-    return new Blob(parts, { type: 'audio/mp4' });
+    tracks.forEach(function (tk) { tk.offsets.fill(0); });
+    var mlen = moov().length, mdHL = big ? 16 : 8, o = ftyp.length + mlen + mdHL;
+    payloadOrder.forEach(function (p) { p.tk.offsets[p.i] = o; o += p.len; });
+    var mv = moov(); if (mv.length !== mlen) throw new Error('moov mudou de tamanho');
+    var mdh;
+    if (big) { mdh = new Uint8Array(16); mdh.set(u32(1), 0); mdh.set([0x6D, 0x64, 0x61, 0x74], 4); mdh.set(u32(Math.floor((16 + dataLen) / 4294967296)), 8); mdh.set(u32((16 + dataLen) >>> 0), 12); }
+    else { mdh = new Uint8Array(8); mdh.set(u32(8 + dataLen), 0); mdh.set([0x6D, 0x64, 0x61, 0x74], 4); }
+    var parts = [ftyp, mv, mdh]; payloadOrder.forEach(function (p) { parts.push(p.part); });
+    return parts;
+  }
+  function audioToMp4(track, frames) {
+    var ae = audioEntry(track, frames), total = 0; ae.deltas.forEach(function (d) { total += d; });
+    var tk = { id: 1, kind: 'soun', entry: ae.entry, tscale: ae.tscale, deltas: ae.deltas, sizes: frames.map(function (f) { return f.data.length; }), durMs: Math.round(total / ae.tscale * 1000) };
+    var order = frames.map(function (f, i) { return { tk: tk, i: i, part: f.data, len: f.data.length }; });
+    return new Blob(mp4Out([tk], order), { type: 'audio/mp4' });
+  }
+  function canRemux(info) {
+    var v = info.tracks.filter(function (t) { return t.type === 1; })[0];
+    return !!(v && !v.enc && v.priv && /^V_MPEG(4\/ISO\/AVC|H\/ISO\/HEVC)$/.test(v.codec));
+  }
+  /* troca o "envelope" .mkv por .mp4 sem reconverter (H.264/H.265 + um áudio). vframes vêm de extract(..., refs) */
+  function videoToMp4(file, vtrack, vframes, atrack, aframes) {
+    var n = vframes.length; if (!n) throw new Error('vídeo vazio');
+    var ts = 1000, i;
+    var pts = vframes.map(function (f) { return Math.round(f.t); });
+    var sorted = pts.slice().sort(function (a, b) { return a - b; }), t0 = sorted[0];
+    var dts = sorted.map(function (x) { return x - t0; }), p0 = pts.map(function (x) { return x - t0; });
+    var delay = 0; for (i = 0; i < n; i++) delay = Math.max(delay, dts[i] - p0[i]);
+    for (i = 0; i < n; i++) dts[i] -= delay;
+    var deltas = new Array(n), cts = new Array(n), anyC = false;
+    for (i = 0; i < n; i++) { deltas[i] = i + 1 < n ? Math.max(1, dts[i + 1] - dts[i]) : (n > 1 ? deltas[i - 1] : 40); cts[i] = p0[i] - dts[i]; if (cts[i]) anyC = true; }
+    var hev = /HEVC/.test(vtrack.codec), w = vtrack.w || 1920, h = vtrack.h || 1080;
+    var comp = new Array(32).fill(0);
+    var ventry = box(hev ? 'hvc1' : 'avc1', [A([0, 0, 0, 0, 0, 0, 0, 1]), A(new Array(16).fill(0)), A(u16(w)), A(u16(h)), A(u32(0x00480000)), A(u32(0x00480000)), A(u32(0)), A(u16(1)), A(comp), A(u16(0x18)), A([0xFF, 0xFF]), box(hev ? 'hvcC' : 'avcC', [vtrack.priv])]);
+    var vtotal = 0; deltas.forEach(function (d) { vtotal += d; });
+    var sync = []; vframes.forEach(function (f, j) { if (f.k) sync.push(j + 1); }); if (!sync.length) sync.push(1);
+    var vt = { id: 1, kind: 'vide', entry: ventry, tscale: ts, deltas: deltas, sizes: vframes.map(function (f) { return f.len; }), cts: anyC ? cts : null, sync: sync, w: w, h: h, delay: delay, durMs: vtotal };
+    var tracks = [vt], items = vframes.map(function (f, j) { return { tk: vt, i: j, part: file.slice(f.off, f.off + f.len), len: f.len, at: dts[j] + delay }; });
+    if (atrack && aframes && aframes.length) {
+      var ae = audioEntry(atrack, aframes), atot = 0; ae.deltas.forEach(function (d) { atot += d; });
+      var at = { id: 2, kind: 'soun', entry: ae.entry, tscale: ae.tscale, deltas: ae.deltas, sizes: aframes.map(function (f) { return f.len != null ? f.len : f.data.length; }), durMs: Math.round(atot / ae.tscale * 1000) };
+      tracks.push(at);
+      var acc = 0, a0 = aframes[0].t - t0;
+      aframes.forEach(function (f, j) { items.push({ tk: at, i: j, part: f.data || file.slice(f.off, f.off + f.len), len: at.sizes[j], at: a0 + acc / ae.tscale * 1000 }); acc += ae.deltas[j]; });
+      /* ordem no arquivo: por tempo, mantendo a ordem de cada faixa */
+      var va = items.slice(0, n), aa = items.slice(n), merged = [], x = 0, y = 0;
+      while (x < va.length || y < aa.length) { if (y >= aa.length || (x < va.length && va[x].at <= aa[y].at)) merged.push(va[x++]); else merged.push(aa[y++]); }
+      items = merged;
+    }
+    return new Blob(mp4Out(tracks, items), { type: 'video/mp4' });
   }
 
   function aacAdts() { /* reservado */ }
 
-  root.MKV = { probe: probe, extract: extract, subToCues: subToCues, audioToMp4: audioToMp4, isTextSub: isTextSub, supportedAudio: supportedAudio, ID: ID };
+  root.MKV = { probe: probe, extract: extract, subToCues: subToCues, audioToMp4: audioToMp4, videoToMp4: videoToMp4, canRemux: canRemux, isTextSub: isTextSub, supportedAudio: supportedAudio, ID: ID };
 })(typeof window !== 'undefined' ? window : globalThis);
