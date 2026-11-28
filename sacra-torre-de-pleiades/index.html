@@ -232,6 +232,8 @@ button.fxbtn:hover{color:var(--star);box-shadow:none;transform:none}
 li.item.inv{flex-wrap:wrap;row-gap:8px}
 li.item.inv .d{flex:1 1 150px}
 li.item.inv .d>span{white-space:normal}
+li.item.buy .d>span{white-space:normal;overflow-wrap:anywhere}
+li.item.buy .d>span .tag{white-space:nowrap;display:inline-block;margin-top:3px}
 li.item.inv .iacts{display:flex;gap:6px;align-items:center;flex:none;margin-left:auto}
 li.invedit .row3{grid-template-columns:repeat(auto-fit,minmax(140px,1fr))}
 li.item.inv .iacts button{white-space:nowrap}
@@ -2205,7 +2207,7 @@ function renderBuyList(){
     pending+=rem;
     if(!showDone&&paid.length===ins.length)return;
     shown++;
-    var li=el('li','item');
+    var li=el('li','item buy');
     var d=el('span','dot');d.style.color=d.style.background=cardColor(c);
     var box=el('div','d'),t=el('span',null,b.desc),now=ins.filter(function(i){return i.dueYm===cur})[0];
     if(paid.length===ins.length)t.appendChild(el('span','tag ok','quitada'));
