@@ -90,6 +90,8 @@ h3{font-family:Cinzel,serif;font-size:13px;letter-spacing:.12em;color:var(--gold
 #empty .ico{font-size:40px;display:block;margin-bottom:6px;filter:drop-shadow(0 0 12px rgba(244,213,141,.6))}
 #rxst{position:absolute;inset:0;z-index:5;display:flex;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(5,4,15,.72);color:#dcd6ff;font-size:15px;line-height:1.45;cursor:pointer}
 #snd{position:absolute;z-index:9;top:14px;left:50%;transform:translateX(-50%);padding:10px 16px;font-size:14px}
+#unm{position:absolute;top:14px;left:50%;transform:translateX(-50%);z-index:10;background:linear-gradient(135deg,#f4d58d,#e8c872);color:#1a1440;border:0;border-radius:99px;padding:10px 18px;font-weight:700;font-size:15px;box-shadow:0 6px 24px rgba(0,0,0,.45);cursor:pointer;animation:unmP 1.6s ease-in-out infinite}
+@keyframes unmP{50%{transform:translateX(-50%) scale(1.06)}}
 #tap{position:absolute;inset:0;z-index:9;background:rgba(5,4,15,.85);display:flex;align-items:center;justify-content:center;flex-direction:column;gap:12px;text-align:center;padding:20px}
 
 /* controles sobre o vídeo (estilo streaming) */
@@ -280,6 +282,7 @@ ol.steps{margin:0;padding-left:20px;color:#d6d1f6;font-size:13px;line-height:1.6
             <div id="qmenu" class="hide"><b>QUALIDADE</b><div id="qopts"></div><div class="hint" id="qnote"></div></div>
             <div id="rxst" class="hide"></div>
             <button id="snd" class="hide">🔊 Toque para ativar o som</button>
+            <button id="unm" class="hide" type="button">🔇 Toque para ligar o som</button>
             <div id="tap" class="hide"><div>O navegador bloqueou o play automático.</div><button id="tapBtn">▶ Entrar no vídeo</button></div>
           </div>
         </div>
@@ -566,12 +569,18 @@ function makeFile(url,host){
     }
   });
   o.whenReady=function(f){f()};
-  o.play=function(){var r=v.play();if(r&&r.catch)r.catch(function(){$('tap').classList.remove('hide')})};
+  o.play=function(){var r=v.play();if(r&&r.catch)r.catch(function(e){
+    /* celular bloqueia play com som sem um toque: começa mudo e mostra o botão de ligar o som */
+    if(e&&e.name==='NotAllowedError'&&!v.muted){v.muted=true;am=true;var r2=v.play();if(r2&&r2.then)r2.then(function(){$('unm').classList.remove('hide')},function(){v.muted=false;$('tap').classList.remove('hide')});return}
+    if(e&&e.name==='AbortError')return;
+    $('tap').classList.remove('hide')})};
+  o.unmute=function(){am=false;$('unm').classList.add('hide');applyVol();if(au&&!v.paused){var r=au.play();if(r&&r.catch)r.catch(function(){})}};
   o.pause=function(){v.pause()};
   o.seek=function(t){try{v.currentTime=t}catch(e){}};
   o.time=function(){return v.currentTime||0};
   o.dur=function(){return isFinite(v.duration)?v.duration:0};
-  o.setVol=function(vv,m){v.volume=Math.max(0,Math.min(1,vv/100));v.muted=!!m};
+  var am=false;
+  o.setVol=function(vv,m){v.volume=Math.max(0,Math.min(1,vv/100));v.muted=!!m||am};
   o.destroy=function(){v.pause();v.removeAttribute('src');v.load();host.textContent=''};
   /* áudio separado (dublado/original tirado do .mkv): o vídeo fica mudo e o áudio anda junto */
   var au=null,auT=null,vv=80,vm=false;
@@ -587,7 +596,7 @@ function makeFile(url,host){
   v.addEventListener('playing',function(){if(au&&au.paused){var r=au.play();if(r&&r.catch)r.catch(function(){})}});
   ['pause','waiting'].forEach(function(ev){v.addEventListener(ev,function(){if(au)au.pause()})});
   v.addEventListener('seeked',function(){if(au)try{au.currentTime=v.currentTime}catch(e){}});
-  var baseVol=o.setVol;o.setVol=function(x,m){vv=x;vm=!!m;if(au){au.volume=Math.max(0,Math.min(1,x/100));au.muted=!!m;v.muted=true}else baseVol(x,m)};
+  var baseVol=o.setVol;o.setVol=function(x,m){vv=x;vm=!!m;if(au){au.volume=Math.max(0,Math.min(1,x/100));au.muted=!!m||am;v.muted=true}else baseVol(x,m)};
   var baseDes=o.destroy;o.destroy=function(){o.setAud(null);baseDes()};
   o.swap=function(u){var t=v.currentTime,p=!v.paused;v.src=u;v.addEventListener('loadedmetadata',function f(){v.removeEventListener('loadedmetadata',f);try{v.currentTime=t}catch(e){}if(p)o.play()})};
   o.el=v;
@@ -614,7 +623,7 @@ function loadVideo(url,silent){
   if(cur){cur.destroy();cur=null}
   if(hosting)stopHosting();
   clearSubs();setAlt(false);$('audRow').classList.add('hide');
-  $('tap').classList.add('hide');
+  $('tap').classList.add('hide');$('unm').classList.add('hide');
   var host=$('host');host.textContent='';
   $('shield').classList.remove('pass');
   if(pv.kind==='acv'){
@@ -1373,10 +1382,12 @@ function onMsg(m){
     if(cur&&curUrl===m.url)return;
     if(!cur||curUrl!==m.url){
       if(!loadVideo(m.url,true))return;
-      cur.whenReady(function(){
-        cur.seek(m.time||0);
+      var got=Date.now(),go=function(){
+        cur.seek((m.time||0)+(m.playing?(Date.now()-got)/1000:0));
         if(m.playing){want=true;cur.play();ui()}
-      });
+      };
+      if(cur.kind==='file'&&cur.el&&cur.el.readyState<1)cur.el.addEventListener('loadedmetadata',function f(){cur.el.removeEventListener('loadedmetadata',f);go()});
+      else cur.whenReady(go);
     }
   }
   else if(m.t==='hb'){
@@ -1426,6 +1437,7 @@ $('bPlay').onclick=function(){if(cur)toggle()};
 $('cPlay').onclick=function(e){e.stopPropagation();if(cur)toggle()};
 $('cBack').onclick=function(e){e.stopPropagation();if(cur)lSeek(cur.time()-10)};
 $('cFwd').onclick=function(e){e.stopPropagation();if(cur)lSeek(cur.time()+10)};
+$('unm').onclick=function(){if(cur&&cur.unmute)cur.unmute();else{$('unm').classList.add('hide');applyVol()}};
 $('tapBtn').onclick=function(){$('tap').classList.add('hide');if(cur&&(want||cur.kind==='rx'))cur.play()};
 $('snd').onclick=function(){if(cur&&cur.kind==='rx'){cur.v.muted=false;var r=cur.v.play();if(r&&r.catch)r.catch(function(){})}$('snd').classList.add('hide')};
 $('seek').addEventListener('input',function(){dragging=true;this.style.setProperty('--p',(this.value/10)+'%');if(cur){var d=cur.dur();$('tmA').textContent=fmt(this.value/1000*d)}});
