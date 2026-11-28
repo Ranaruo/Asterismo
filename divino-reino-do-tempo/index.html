@@ -404,7 +404,7 @@ ol.steps{margin:0;padding-left:20px;color:#d6d1f6;font-size:13px;line-height:1.6
 (function(){
 function $(id){return document.getElementById(id)}
 function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x!=null)e.textContent=x;return e}
-function toast(t){var e=el('div','toast',t);document.body.appendChild(e);setTimeout(function(){e.remove()},3500)}
+function toast(t,ms){var e=el('div','toast',t);document.body.appendChild(e);setTimeout(function(){e.remove()},ms||3500)}
 function rid(n){var a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',s='';for(var i=0;i<n;i++)s+=a.charAt(Math.floor(Math.random()*a.length));return s}
 function fmt(s){s=Math.max(0,Math.floor(s||0));var m=Math.floor(s/60),h=Math.floor(m/60);s%=60;m%=60;return h?h+':'+(m<10?'0':'')+m+':'+(s<10?'0':'')+s:m+':'+(s<10?'0':'')+s}
 function lsGet(k,d){try{var v=localStorage.getItem(k);return v===null?d:v}catch(e){return d}}
@@ -517,7 +517,13 @@ function makeFile(url,host){
   var v=document.createElement('video');v.src=url;v.playsInline=true;v.preload='auto';
   host.appendChild(v);
   v.addEventListener('ended',ended);
-  v.addEventListener('error',function(){toast('Não consegui abrir esse vídeo (link bloqueado ou formato não suportado).')});
+  v.addEventListener('error',function(){
+    var c=v.error&&v.error.code,msg;
+    if(c===4&&/\.mkv(\?|$)/i.test(v.currentSrc||url))msg='Esse .mkv não toca no navegador (provavelmente H.265/10 bits ou áudio incompatível). Converta para MP4 H.264 (HandBrake) e suba de novo.';
+    else if(c===4)msg='O link não abriu como vídeo. Confira se o link público (r2.dev) está ativado no balde e se o arquivo é MP4 H.264.';
+    else msg='Não consegui baixar o vídeo (erro '+c+'). Abra o link numa aba nova pra ver se ele abre.';
+    toast(msg,7000);sys('⚠ '+msg);
+  });
   o.whenReady=function(f){f()};
   o.play=function(){var r=v.play();if(r&&r.catch)r.catch(function(){$('tap').classList.remove('hide')})};
   o.pause=function(){v.pause()};
@@ -537,7 +543,8 @@ function parseVideo(u){
   if(/^acervo:[0-9a-f-]{36}$/i.test(u))return{kind:'acv',id:u.slice(7)};
   var sp=u.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(?:embed\/)?(track|album|playlist|episode|show|artist)\/([A-Za-z0-9]+)/)||u.match(/^spotify:(track|album|playlist|episode|show|artist):([A-Za-z0-9]+)$/);
   if(sp)return{kind:'sp',uri:'spotify:'+sp[1]+':'+sp[2],type:sp[1]};
-  if(/^https?:\/\/.+\.(mp4|webm|ogv|ogg|m4v|mov)(\?.*)?(#.*)?$/i.test(u))return{kind:'file',url:u};
+  if(/^https?:\/\/.+\.(mp4|webm|ogv|ogg|m4v|mov|mkv)(\?.*)?(#.*)?$/i.test(u))return{kind:'file',url:u};
+  if(/^https:\/\/pub-[a-z0-9]+\.r2\.dev\/./i.test(u))return{kind:'file',url:u};
   return null;
 }
 
@@ -545,6 +552,7 @@ function parseVideo(u){
 function loadVideo(url,silent){
   if(/^local:/.test(url))return false;
   var pv=parseVideo(url);
+  if(!pv&&/r2\.cloudflarestorage\.com/i.test(url)){toast('Esse é o link interno da Cloudflare (precisa de senha). Use o link público: ative o “Domínio de desenvolvimento público (r2.dev)” no balde e copie o link que começa com https://pub-…r2.dev/',9000);return false}
   if(!pv){toast(/spotify\.link|spotify\.app\.link/.test(url)?'Abra esse link curto do Spotify no navegador e copie o link completo (open.spotify.com/...).':'Link não suportado. Use YouTube, YouTube Music, Spotify ou um arquivo .mp4 / .webm.');return false}
   if(cur){cur.destroy();cur=null}
   if(hosting)stopHosting();
@@ -1443,6 +1451,7 @@ $('aGo').onclick=function(){
   var t=$('aTit').value.trim(),lg=$('aLeg').value.trim(),db=$('aDub').value.trim();
   if(!t){$('aErr').textContent='Dê um título.';return}
   if(!/^https:\/\//.test(lg)){$('aErr').textContent='Cole o link público (https://…) do vídeo.';return}
+  if(/r2\.cloudflarestorage\.com/i.test(lg+db+$('aSubs').value)){$('aErr').textContent='Esse é o link interno da Cloudflare (exige senha). No balde, ative o “Domínio de desenvolvimento público (r2.dev)” e use o link que começa com https://pub-…r2.dev/';return}
   if(db&&!/^https:\/\//.test(db)){$('aErr').textContent='O link dublado precisa começar com https://';return}
   var leg=[];$('aSubs').value.split('\n').forEach(function(l){l=l.trim();if(!l)return;var p=l.split('|');var u=(p.length>1?p.slice(1).join('|'):p[0]).trim(),n=p.length>1?p[0].trim():'Legenda';if(/^https:\/\//.test(u))leg.push({nome:n.slice(0,40),url:u})});
   $('aGo').disabled=true;
