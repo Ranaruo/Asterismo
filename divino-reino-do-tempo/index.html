@@ -1290,7 +1290,7 @@ function assSync(x){
       var inst=new J({video:v,subContent:x.ass,fonts:(x.fonts||[]).concat(ff),
         workerUrl:base+'jassub-worker.mjs',wasmUrl:base+'jassub-worker.wasm',modernWasmUrl:base+'jassub-worker-modern.wasm',
         wasmWorkerUrl:base+'jassub-worker.js',modernWasmWorkerUrl:base+'jassub-worker-modern.js',
-        availableFonts:{'liberation sans':base+'default.woff2'},defaultFont:'liberation sans',queryFonts:'local',maxRenderHeight:(IOS||lowEnd||innerWidth<800)?720:0,prescaleFactor:(IOS||lowEnd)?0.8:1});
+        availableFonts:{'liberation sans':base+'default.woff2'},defaultFont:'liberation sans',queryFonts:'local',maxRenderHeight:(IOS||lowEnd)?720:0,prescaleFactor:(IOS||lowEnd)?0.8:1});
       assOn={inst:inst,sub:x.id,v:v};assBusy=false;
       if(inst.ready&&inst.ready.catch)inst.ready.catch(function(e){console.warn('ass',e);x.assFail=true;if(assOn&&assOn.inst===inst){try{inst.destroy()}catch(_){}assOn=null}});
     });
