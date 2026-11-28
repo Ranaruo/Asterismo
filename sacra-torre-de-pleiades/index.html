@@ -372,6 +372,12 @@ button.ed:hover{color:var(--gold);box-shadow:none;transform:none}
     </div>
   </header>
 
+  <div class="card hide" id="guestBar" style="margin:4px 0 14px;padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap;border-color:rgba(244,213,141,.45)">
+    <span style="flex:1;min-width:200px;font-size:13px;line-height:1.45">👀 <b style="color:var(--gold)">Modo visitante</b> — os dados são de exemplo e ficam só neste aparelho. Mexa à vontade!</span>
+    <button class="sm" id="guestSignup" type="button">✦ Criar minha conta</button>
+    <button class="ghost sm" id="guestReset" type="button">↺ Recomeçar exemplo</button>
+  </div>
+
   <div class="monthbar" id="monthbar">
     <button class="ghost" id="prev" aria-label="Mês anterior">‹</button>
     <div id="monthLabel"></div>
@@ -777,6 +783,11 @@ button.ed:hover{color:var(--gold);box-shadow:none;transform:none}
         <button class="x" id="aForgot" type="button" style="margin-top:10px;font-size:13px">Esqueci a senha</button>
         <button class="x hide" id="aBack" type="button" style="margin-top:10px;font-size:13px">Voltar</button>
       </div>
+    </div>
+    <div id="aGuestBox">
+      <div class="sep"></div>
+      <button class="ghost" id="aGuest" type="button" style="width:100%">👀 Só quero dar uma olhada — entrar como visitante</button>
+      <div class="hint" style="text-align:center">Sem conta e sem e-mail: abre com dados de exemplo pra você testar à vontade. Fica só neste aparelho.</div>
     </div>
   </div>
 </div>
@@ -2255,9 +2266,11 @@ function setMode(m){
   $('aForgot').classList.toggle('hide',m!=='in');
   $('aBack').classList.toggle('hide',m!=='forgot');
   $('aRememberBox').classList.toggle('hide',!(m==='in'||m==='up'));
+  $('aGuestBox').classList.toggle('hide',!(m==='in'||m==='up'));
   $('aErr').textContent='';$('aMsg').textContent='';
 }
 function showAuth(m){
+  $('guestBar').classList.add('hide');
   $('app').classList.add('hide');$('profile').classList.add('hide');$('auth').classList.remove('hide');
   $('aSetup').classList.toggle('hide',configured);$('aMain').classList.toggle('hide',!configured);
   setMode(m||'in');
@@ -2332,6 +2345,7 @@ $('aForm').addEventListener('submit',function(e){
 function onSession(session){
   if(!session||recovering)return;
   if(userId===session.user.id&&!$('app').classList.contains('hide'))return;
+  guest=false;try{localStorage.removeItem('torre-guest')}catch(e){}$('guestBar').classList.add('hide');
   userId=session.user.id;userMail=session.user.email||'';
   KEY='mapa-estelar-v3-'+userId;
   S=loadLocal()||blank();
@@ -2340,6 +2354,7 @@ function onSession(session){
   setTimeout(gmailMaybeAutoCheck,1500); /* dá um tempo pra sincronizar antes de ver se já passou 2 dias */
 }
 $('outBtn').onclick=function(){
+  if(guest){leaveGuest();showAuth('in');return}
   if(!sb)return;
   flush();
   Promise.race([pushCloud(),new Promise(function(r){setTimeout(r,2500)})]).then(function(){return sb.auth.signOut()}).then(function(){
@@ -2349,8 +2364,42 @@ $('outBtn').onclick=function(){
     showAuth('in');
   });
 };
+/* ---------- modo visitante: sem conta, dados de exemplo, tudo só neste aparelho ---------- */
+var guest=false,GKEY='torre-visitante';
+function guestWanted(){try{return localStorage.getItem('torre-guest')==='1'}catch(e){return false}}
+function demoData(){
+  var t=today0(),d=function(n){return ymd(addDays(t,-n))},m=function(k){return shift(cur,k)};
+  var D=blank();
+  D.user={name:'Visitante',photo:'',cpf6:'',googleClientId:''};
+  D.fixedIncome=2500;
+  D.banks=[{id:'gb1',name:'Nubank',color:'#8a05be',nick:'',balance:640},{id:'gb2',name:'Inter',color:'#ff7a00',nick:'',balance:230},{id:'gb3',name:'Mercado Pago',color:'#009ee3',nick:'Cofrinho',balance:410}];
+  D.fixed=[{id:'gf1',desc:'Aluguel',cat:'Moradia',val:800,from:m(-6),bank:'gb2'},{id:'gf2',desc:'Internet',cat:'Contas',val:99.9,from:m(-6),bank:'gb2'}];
+  D.expenses=[{id:'ge1',desc:'Mercado',cat:'Alimentação',val:186.4,date:d(3),bank:'gb1'},{id:'ge2',desc:'Ônibus',cat:'Transporte',val:42,date:d(6),bank:'gb3'},{id:'ge3',desc:'Cinema',cat:'Lazer',val:38,date:d(9),bank:'gb1'}];
+  D.subs=[{id:'gs1',name:'Spotify',price:21.9,cat:'Música',active:true},{id:'gs2',name:'Netflix',price:44.9,cat:'Streaming',active:true},{id:'gs3',name:'Google One',price:9.99,cat:'Nuvem',active:false}];
+  D.goals=[{id:'gg1',name:'Viagem pra praia',target:3000,deadline:m(8),image:'',deposits:[{id:'gd1',val:400,date:d(40)},{id:'gd2',val:250,date:d(12)}]},{id:'gg2',name:'Notebook novo',target:4500,deadline:'',image:'',deposits:[{id:'gd3',val:900,date:d(20)}]}];
+  D.sel='gg1';
+  D.cards=[{id:'gc1',bank:'gb1',name:'',limit:2500,closeDay:5,dueMode:'after',dueAfter:7,dueDay:10,extra:0},{id:'gc2',bank:'gb2',name:'Gold',limit:1200,closeDay:25,dueMode:'fixed',dueAfter:7,dueDay:3,extra:0}];
+  D.cardBuys=[{id:'gb_1',card:'gc1',desc:'Fone de ouvido',total:480,n:6,date:d(70),cat:'Lazer'},{id:'gb_2',card:'gc1',desc:'Tênis',total:359.9,n:3,date:d(15),cat:'Outros'},{id:'gb_3',card:'gc2',desc:'Celular',total:1800,n:10,date:d(110),cat:'Outros'},{id:'gb_4',card:'gc2',desc:'Livros',total:120,n:1,date:d(4),cat:'Estudos'}];
+  D.invoices=[{id:'gi1',bank:'gb1',month:cur,val:312.5,close:ymd(dayIn(shift(cur,-1),5)),due:ymd(nextBiz(addDays(dayIn(shift(cur,-1),5),7))),paid:false}];
+  return D;
+}
+function enterGuest(fresh){
+  guest=true;userId='';userMail='';KEY=GKEY;
+  try{localStorage.setItem('torre-guest','1')}catch(e){}
+  S=(!fresh&&loadLocal())||demoData();flush();
+  $('auth').classList.add('hide');$('app').classList.remove('hide');$('guestBar').classList.remove('hide');
+  render();setSync('');
+}
+function leaveGuest(){guest=false;KEY='';S=blank();try{localStorage.removeItem('torre-guest')}catch(e){}$('guestBar').classList.add('hide')}
+$('aGuest').onclick=function(){enterGuest(false);toast('Bem-vindo(a) à Torre ✦ Tudo aqui é exemplo — pode mexer sem medo.')};
+$('guestSignup').onclick=function(){leaveGuest();showAuth('up')};
+$('guestReset').onclick=function(){
+  if($('guestReset').dataset.sure){enterGuest(true);toast('Exemplo recomeçado ✦');$('guestReset').dataset.sure='';$('guestReset').textContent='↺ Recomeçar exemplo';return}
+  $('guestReset').dataset.sure='1';$('guestReset').textContent='Tem certeza? Toque de novo';
+  setTimeout(function(){$('guestReset').dataset.sure='';$('guestReset').textContent='↺ Recomeçar exemplo'},3500);
+};
 function startAuth(){
-  if(!sb){showAuth('in');return}
+  if(!sb){if(guestWanted())enterGuest(false);else showAuth('in');return}
   if(recovering)showAuth('recover'); /* evita a corrida com getSession() abrindo o app direto em vez da troca de senha */
   sb.auth.onAuthStateChange(function(ev,session){
     if(ev==='PASSWORD_RECOVERY'){recovering=true;showAuth('recover')}
@@ -2359,7 +2408,7 @@ function startAuth(){
   sb.auth.getSession().then(function(r){
     var ses=r.data&&r.data.session;
     if(ses&&!recovering)onSession(ses);
-    else if(!ses&&!recovering)showAuth('in');
+    else if(!ses&&!recovering){if(guestWanted())enterGuest(false);else showAuth('in')}
   });
 }
 
