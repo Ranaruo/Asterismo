@@ -1029,6 +1029,13 @@ function monthItems(){
   var a=S.expenses.filter(function(e){return e.date.slice(0,7)===cur}).map(function(e){return {id:e.id,desc:e.desc,cat:e.cat,val:e.val,date:e.date,bank:e.bank||'',fixed:false}});
   var f=S.fixed.filter(function(x){return x.from<=cur}).map(function(x){return {id:x.id,desc:x.desc,cat:x.cat,val:x.val,date:'',bank:x.bank||'',fixed:true}});
   var iv=monthInvoices().map(function(i){var bk=bankById(i.bank);return {id:i.id,desc:'Fatura '+(bk?bankName(bk):'do cartão'),cat:'Faturas de cartão',val:invTotal(i),date:i.due||'',bank:i.bank||'',auto:'fatura'}});
+  /* cartões sem fatura lançada neste mês: entra a fatura prevista pelas parcelas cadastradas */
+  (S.cards||[]).forEach(function(c){
+    if(!firstCardOfBank(c)||S.invoices.some(function(v){return v.bank===c.bank&&v.month===cur}))return;
+    var t=0;S.cards.forEach(function(x){if(x.bank===c.bank)t+=cardMonthTotal(x,cur)});t=Math.round(t*100)/100;if(!(t>0))return;
+    var bk=bankById(c.bank),due='';[shift(cur,-2),shift(cur,-1),cur].forEach(function(ym){if(ymd(cardDue(c,ym)).slice(0,7)===cur)due=ymd(cardDue(c,ym))});
+    iv.push({id:'prev-'+c.id,desc:'Fatura '+(bk?bankName(bk):'do cartão')+' (prevista)',cat:'Faturas de cartão',val:t,date:due,bank:c.bank,auto:'fatura',prevCard:c.id});
+  });
   return f.concat(a.sort(function(x,y){return y.date<x.date?-1:1}),iv);
 }
 function monthInvoices(){return S.invoices.filter(function(i){return i.month===cur}).sort(function(a,b){return a.due<b.due?-1:1})}
@@ -1171,7 +1178,7 @@ function renderPainel(){
   var pct=inc>0?Math.min(100,total/inc*100):(total>0?100:0);
   $('usedBar').style.width=pct+'%';
   $('usedTxt').textContent=inc>0?('Você usou '+(total/inc*100).toFixed(0)+'% da renda do mês.'):'Informe sua renda para ver quanto já usou.';
-  var inv=sum(monthInvoices(),function(i){return invTotal(i)}),sb=subsTotal();
+  var inv=sum(items.filter(function(i){return i.auto==='fatura'}),function(i){return i.val}),sb=subsTotal();
   $('extraTxt').textContent='Faturas de cartão já somadas no total: '+brl.format(inv)+'. As assinaturas ('+brl.format(sb)+'/mês) já estão dentro das faturas, por isso não são somadas de novo.';
 
   var ul=$('list');ul.textContent='';
@@ -1185,7 +1192,7 @@ function renderPainel(){
     box.appendChild(t);box.appendChild(el('small',null,i.cat+(i.date?' · '+fmtDate(i.date):'')+(bk?' · '+bk.name:'')));
     if(i.auto)t.appendChild(el('span','tag',i.auto));
     var x=el('button','x','×');x.title=i.auto?'Gerencie na aba '+(i.auto==='fatura'?'Faturas':'Assinaturas'):'Remover';
-    if(i.auto){x.onclick=function(){setTab(i.auto==='fatura'?'faturas':'assinaturas')};x.textContent='›'}
+    if(i.auto){x.onclick=function(){if(i.prevCard){ccSel=i.prevCard;setTab('cartoes')}else setTab(i.auto==='fatura'?'faturas':'assinaturas')};x.textContent='›';if(i.prevCard)x.title='Ver no cartão'}
     else x.onclick=function(){
       confirmDelete('excluir "'+i.desc+'"',function(){
         if(i.fixed)S.fixed=S.fixed.filter(function(f){return f.id!==i.id});
