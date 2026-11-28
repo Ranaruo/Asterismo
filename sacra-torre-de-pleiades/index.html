@@ -203,6 +203,28 @@ html,body{overflow-x:hidden;max-width:100%}
 button.fxbtn{background:none;border:0;color:#c9c5ef;text-shadow:0 1px 6px rgba(5,4,15,.85);font-size:12px;padding:3px 8px;font-weight:500}
 button.fxbtn:hover{color:var(--star);box-shadow:none;transform:none}
 
+/* ---- cartãozinho de instalar o app (desce como floco de neve) ---- */
+#pwaCard{position:fixed;top:calc(12px + env(safe-area-inset-top,0px));left:50%;z-index:57;width:min(360px,calc(100% - 24px));transform:translate(-50%,-160%) rotate(-4deg);opacity:0;pointer-events:none;
+  background:linear-gradient(160deg,rgba(40,32,100,.96),rgba(18,14,52,.96));border:1px solid rgba(220,215,255,.35);border-radius:20px;padding:14px 16px 14px 14px;
+  box-shadow:0 10px 30px rgba(0,0,0,.45),0 0 26px rgba(200,210,255,.18);display:flex;gap:12px;align-items:center;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+#pwaCard.in{pointer-events:auto;animation:snowfall 2.6s cubic-bezier(.25,.8,.3,1) forwards}
+#pwaCard.in .flake{animation:flakeSpin 6s linear infinite 2.6s}
+#pwaCard.out{animation:snowout .7s ease-in forwards}
+@keyframes snowfall{0%{transform:translate(-50%,-160%) rotate(-4deg);opacity:0}25%{transform:translate(calc(-50% + 14px),-70%) rotate(3deg);opacity:1}50%{transform:translate(calc(-50% - 10px),-20%) rotate(-2.5deg)}75%{transform:translate(calc(-50% + 5px),4%) rotate(1.2deg)}100%{transform:translate(-50%,0) rotate(0);opacity:1}}
+@keyframes snowout{to{transform:translate(-50%,-30px) scale(.9);opacity:0}}
+@keyframes flakeSpin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){#pwaCard.in{animation:none;transform:translate(-50%,0);opacity:1}#pwaCard.in .flake{animation:none}}
+#pwaCard .flake{font-size:30px;line-height:1;flex:none;filter:drop-shadow(0 0 8px rgba(200,220,255,.8))}
+#pwaCard .tx{flex:1;min-width:0;font-size:13px;line-height:1.4;color:var(--text)}
+#pwaCard .tx b{display:block;font-family:Cinzel,serif;color:var(--star);font-size:14px;margin-bottom:2px;font-weight:500}
+#pwaCard .bt{display:flex;gap:6px;margin-top:9px;flex-wrap:wrap}
+#pwaCard .bt button{padding:6px 12px;font-size:12px}
+#pwaCard .cx{position:absolute;top:4px;right:6px;background:none;border:0;color:var(--muted);font-size:18px;padding:4px 7px;line-height:1}
+#pwaCard .cx:hover{color:var(--text);box-shadow:none;transform:none}
+#pwaCard .sn{position:absolute;color:#fff;opacity:.7;pointer-events:none;font-size:9px;animation:snDrift 4s ease-in-out infinite}
+@keyframes snDrift{0%,100%{transform:translateY(0)}50%{transform:translateY(4px)}}
+#installOv{z-index:58}
+
 /* ---- edição inline ---- */
 li.item.edit{display:flex;flex-direction:column;align-items:stretch;gap:10px;background:rgba(255,255,255,.035);border-radius:12px;padding:12px;border:1px solid var(--panel-b);margin:4px 0}
 li.item.edit .row3{width:100%;margin-top:0}
@@ -682,7 +704,8 @@ button.ed:hover{color:var(--gold);box-shadow:none;transform:none}
   <div class="box">
     <h3>Confirme sua senha</h3>
     <div class="hint" id="pwConfirmWhat">Por segurança, digite sua senha pra confirmar essa exclusão.</div>
-    <div style="margin-top:12px"><label for="pwConfirmInput">Senha</label><input id="pwConfirmInput" type="password" autocomplete="current-password"></div>
+    <form id="pwConfirmForm" onsubmit="return false"><input id="pwConfirmUser" type="email" autocomplete="username" tabindex="-1" aria-hidden="true" style="position:absolute;opacity:0;width:1px;height:1px;pointer-events:none">
+    <div style="margin-top:12px"><label for="pwConfirmInput">Senha</label><input id="pwConfirmInput" type="password" autocomplete="current-password"></div></form>
     <div class="err" id="pwConfirmErr"></div>
     <div style="display:flex;gap:8px;margin-top:10px">
       <button id="pwConfirmGo" style="flex:1">Confirmar exclusão</button>
@@ -699,6 +722,16 @@ button.ed:hover{color:var(--gold);box-shadow:none;transform:none}
     <div class="hint" id="gmailStarText" style="font-size:14px;line-height:1.5"></div>
     <button id="gmailStarClose" style="margin-top:16px;width:100%">Entendi</button>
   </div>
+</div>
+
+<!-- CARD FOFINHO DE INSTALAR -->
+<div id="pwaCard" role="dialog" aria-label="Adicionar a Torre à tela inicial">
+  <span class="sn" style="top:8px;left:62px">❄</span><span class="sn" style="bottom:10px;left:40%;animation-delay:-1.5s">✦</span><span class="sn" style="top:14px;right:44px;animation-delay:-2.5s">❄</span>
+  <div class="flake">❄️</div>
+  <div class="tx"><b>Leve a Torre com você</b>Adicione o app à tela inicial: abre em tela cheia, com um toquinho ✦
+    <div class="bt"><button id="pwaAdd" type="button">📲 Adicionar</button><button id="pwaDone" type="button" class="ghost">Já adicionei</button></div>
+  </div>
+  <button class="cx" id="pwaX" type="button" title="Agora não" aria-label="Fechar">×</button>
 </div>
 
 <!-- INSTALAR APP -->
@@ -724,6 +757,7 @@ button.ed:hover{color:var(--gold);box-shadow:none;transform:none}
       <form id="aForm" novalidate>
         <div id="aMailBox"><label for="aMail">E-mail</label><input id="aMail" type="email" autocomplete="email" placeholder="voce@email.com"></div>
         <div id="aPassBox"><label for="aPass" style="margin-top:10px">Senha</label><input id="aPass" type="password" autocomplete="current-password" placeholder="Mínimo 6 caracteres"></div>
+        <label class="chk" id="aRememberBox" style="margin-top:10px"><input type="checkbox" id="aRemember" checked> Lembrar e-mail e senha neste aparelho</label>
         <div id="aPass2Box" class="hide"><label for="aPass2" style="margin-top:10px">Repita a senha</label><input id="aPass2" type="password" autocomplete="new-password"></div>
         <div class="err" id="aErr"></div>
         <div class="hint" id="aMsg"></div>
@@ -2177,7 +2211,7 @@ function confirmDelete(what,cb){
   if(!sb||!userMail){cb();return} /* sem login configurado, não dá pra checar senha: segue sem bloquear */
   pwOk=cb;
   $('pwConfirmWhat').textContent=what?('Digite sua senha pra confirmar: '+what):'Por segurança, digite sua senha pra confirmar essa exclusão.';
-  $('pwConfirmInput').value='';$('pwConfirmErr').textContent='';
+  $('pwConfirmUser').value=userMail;$('pwConfirmInput').value='';$('pwConfirmErr').textContent='';
   $('pwConfirm').classList.remove('hide');
   setTimeout(function(){$('pwConfirmInput').focus()},50);
 }
@@ -2209,12 +2243,31 @@ function setMode(m){
   $('aGo').textContent={in:'Entrar',up:'Criar conta',forgot:'Enviar link por e-mail',recover:'Salvar nova senha'}[m];
   $('aForgot').classList.toggle('hide',m!=='in');
   $('aBack').classList.toggle('hide',m!=='forgot');
+  $('aRememberBox').classList.toggle('hide',!(m==='in'||m==='up'));
   $('aErr').textContent='';$('aMsg').textContent='';
 }
 function showAuth(m){
   $('app').classList.add('hide');$('profile').classList.add('hide');$('auth').classList.remove('hide');
   $('aSetup').classList.toggle('hide',configured);$('aMain').classList.toggle('hide',!configured);
   setMode(m||'in');
+  if((m||'in')==='in')fillSavedLogin();
+}
+/* lembrar login: o e-mail fica salvo no aparelho; a SENHA nunca é guardada pelo site —
+   ela vai pro gerenciador de senhas do próprio celular/navegador (Google, iCloud), que é criptografado */
+function rememberLogin(mail,pw){
+  var on=$('aRemember').checked;
+  try{if(on){localStorage.setItem('torre-login-mail',mail);localStorage.setItem('torre-remember','1')}else{localStorage.removeItem('torre-login-mail');localStorage.setItem('torre-remember','0')}}catch(e){}
+  if(on&&window.PasswordCredential&&navigator.credentials){try{navigator.credentials.store(new PasswordCredential({id:mail,password:pw,name:mail})).catch(function(){})}catch(e){}}
+}
+var triedCred=false;
+function fillSavedLogin(){
+  var on=true;try{on=localStorage.getItem('torre-remember')!=='0';var m=localStorage.getItem('torre-login-mail');if(m&&!$('aMail').value)$('aMail').value=m}catch(e){}
+  $('aRemember').checked=on;
+  if(!on||triedCred||!window.PasswordCredential||!navigator.credentials)return;
+  triedCred=true;
+  navigator.credentials.get({password:true,mediation:'optional'}).then(function(c){
+    if(c&&c.password){$('aMail').value=c.id;$('aPass').value=c.password;$('aMsg').textContent='✦ Login salvo preenchido — é só tocar em Entrar.'}
+  }).catch(function(){});
 }
 function msgErr(e){
   var m=((e&&e.message)||'').toLowerCase();
@@ -2243,10 +2296,11 @@ $('aForm').addEventListener('submit',function(e){
   (sendsMail?checkMailCooldown():Promise.resolve(0)).then(function(left){
     if(left>0){go.disabled=false;watchMailCooldown(go,$('aErr'));return}
     var p;
-    if(mode==='in')p=sb.auth.signInWithPassword({email:mail,password:pw}).then(function(r){if(r.error)throw r.error});
+    if(mode==='in')p=sb.auth.signInWithPassword({email:mail,password:pw}).then(function(r){if(r.error)throw r.error;rememberLogin(mail,pw)});
     else if(mode==='up')p=sb.auth.signUp({email:mail,password:pw,options:{emailRedirectTo:back}}).then(function(r){
       if(r.error)throw r.error;
       if(r.data&&r.data.user&&r.data.user.identities&&r.data.user.identities.length===0)throw {message:'already registered'};
+      rememberLogin(mail,pw);
       if(!r.data.session){setMode('in');$('aMail').value=mail;$('aMsg').textContent='Enviamos um e-mail de confirmação. Clique no link dele para ativar a conta e depois entre aqui.'}
     });
     else if(mode==='forgot')p=sb.auth.resetPasswordForEmail(mail,{redirectTo:back}).then(function(r){
@@ -2638,21 +2692,35 @@ startAuth();
   var btn=document.getElementById('installBtn'),ov=document.getElementById('installOv'),txt=document.getElementById('installTxt'),deferred=null;
   var standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
   if('serviceWorker' in navigator&&location.protocol==='https:')navigator.serviceWorker.register('sw.js').catch(function(){});
-  if(standalone)return; /* já está aberto como app */
+  if(standalone){try{localStorage.setItem('pwa-installed','1')}catch(e){}document.getElementById('pwaCard').classList.add('hide');return} /* já está aberto como app */
   btn.classList.remove('hide');
   addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e});
   addEventListener('appinstalled',function(){btn.classList.add('hide');deferred=null});
   var ua=navigator.userAgent,ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
-  btn.onclick=function(){
-    if(deferred){deferred.prompt();deferred.userChoice.then(function(){deferred=null});return}
+  function openInstall(){
+    if(deferred){deferred.prompt();deferred.userChoice.then(function(ch){if(ch&&ch.outcome==='accepted')markInstalled();deferred=null});return}
     var h;
     if(ios)h='No iPhone/iPad, use o <b>Safari</b>:<br>1. Toque no botão <b>Compartilhar</b> (o quadrado com a setinha pra cima ⬆️).<br>2. Role e toque em <b>Adicionar à Tela de Início</b>.<br>3. Toque em <b>Adicionar</b>. Pronto: a Torre vira um ícone e abre em tela cheia ✦';
     else if(/Android/.test(ua))h='No Android, no <b>Chrome</b>:<br>1. Toque no menu <b>⋮</b> (três pontinhos, canto de cima).<br>2. Toque em <b>Instalar app</b> (ou <b>Adicionar à tela inicial</b>).<br>3. Confirme. A Torre vira um ícone e abre em tela cheia ✦';
     else h='No computador, no <b>Chrome</b> ou <b>Edge</b>: clique no ícone de instalar (um monitor com setinha ⬇️) no fim da barra de endereço, ou no menu <b>⋮</b> → <b>Transmitir, salvar e compartilhar</b> → <b>Instalar página como app</b>.';
     txt.innerHTML=h+'<br><br><small>O app se atualiza sozinho sempre que o site muda, e abre mesmo sem internet (mostrando a última versão salva).</small>';
     ov.classList.remove('hide');
-  };
+  }
+  btn.onclick=openInstall;
   document.getElementById('installClose').onclick=function(){ov.classList.add('hide')};
+
+  /* cartãozinho que desce como neve a cada visita; o × esconde só até sair do site;
+     depois de instalar (ou de tocar em "Já adicionei") some pra sempre */
+  var card=document.getElementById('pwaCard');
+  function installed(){try{return localStorage.getItem('pwa-installed')==='1'}catch(e){return false}}
+  function markInstalled(){try{localStorage.setItem('pwa-installed','1')}catch(e){}hideCard();btn.classList.add('hide')}
+  function hideCard(){if(!card.classList.contains('in'))return;card.classList.remove('in');card.classList.add('out');setTimeout(function(){card.classList.add('hide')},700)}
+  addEventListener('appinstalled',markInstalled);
+  if(installed()){btn.classList.add('hide');card.classList.add('hide');return}
+  document.getElementById('pwaAdd').onclick=function(){openInstall()};
+  document.getElementById('pwaDone').onclick=function(){markInstalled();var t=document.createElement('div');t.className='toast';t.textContent='Oba! A Torre já mora na sua tela inicial ✦';document.body.appendChild(t);setTimeout(function(){t.remove()},3000)};
+  document.getElementById('pwaX').onclick=hideCard;
+  setTimeout(function(){card.classList.remove('hide','out');card.classList.add('in')},2200);
 })();
 </script>
 </body>
