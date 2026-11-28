@@ -177,6 +177,7 @@ h3{font-family:Cinzel,serif;font-size:14px;letter-spacing:.08em;color:var(--gold
         <div class="filebar">
           <button class="ghost" id="fileBtn">📁 Transmitir vídeo do meu PC</button>
           <input type="file" id="fileIn" accept="video/*,.mkv" class="hide">
+          <button class="ghost" id="tabBtn" title="Abra o vídeo em outra aba do Chrome/Edge e mande essa aba ao vivo (imagem e som)">🖥 Transmitir uma aba</button>
           <button class="ghost" id="dirBtn" title="Escolha a pasta com os episódios: eles tocam em ordem, sozinhos">📂 Pasta de episódios</button>
           <input type="file" id="dirIn" webkitdirectory multiple class="hide">
           <button class="ghost" id="altBtn" title="Escolha o arquivo com o áudio dublado (antes ou depois do vídeo)">🎙 Áudio dublado</button>
@@ -571,6 +572,37 @@ function onRtc(m){
     else(icePend[m.from]=icePend[m.from]||[]).push(m.d);
   }
 }
+/* ---------- transmitir uma aba / janela (qualquer site, sem DRM) ---------- */
+function makeHostTab(ms,host){
+  var o={kind:'host',tab:true};
+  var v=document.createElement('video');v.muted=true;v.playsInline=true;v.autoplay=true;v.srcObject=ms;
+  v.style.cssText='width:100%;height:100%;object-fit:contain;background:#000';host.appendChild(v);v.play().catch(function(){});
+  try{ms.getVideoTracks().forEach(function(t){t.contentHint='motion'})}catch(e){}
+  strStream=ms;
+  ms.getVideoTracks().forEach(function(t){t.addEventListener('ended',function(){if(cur===o){sys('A transmissão da aba terminou.');o.destroy();cur=null;curUrl='';send({t:'stopstream'});ui()}})});
+  o.whenReady=function(f){f()};
+  o.play=function(){};o.pause=function(){};o.seek=function(){};
+  o.time=function(){return 0};o.dur=function(){return 0};
+  o.setVol=function(){};
+  o.destroy=function(){try{ms.getTracks().forEach(function(t){t.stop()})}catch(e){}stopHosting();v.srcObject=null;host.textContent=''};
+  o.el=v;o.audioCount=ms.getAudioTracks().length;
+  return o;
+}
+$('tabBtn').onclick=function(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){toast('Isso só funciona no Chrome ou Edge do computador.');return}
+  if(!window.RTCPeerConnection){toast('Seu navegador não suporta transmissão.');return}
+  navigator.mediaDevices.getDisplayMedia({video:{frameRate:{ideal:30},height:{ideal:1080}},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},preferCurrentTab:false,selfBrowserSurface:'exclude',surfaceSwitching:'include',systemAudio:'include'}).then(function(ms){
+    if(cur){cur.destroy();cur=null;curUrl=''}
+    closeRx();clearSubs();$('tap').classList.add('hide');var host=$('host');host.textContent='';
+    cur=makeHostTab(ms,host);hosting=true;want=true;hostSid=rid(6);setAlt(false);lastMain=null;
+    curUrl='local:'+me.id;
+    send({t:'stream',fname:'aba do navegador',sid:hostSid,alt:false});
+    sys('Você está transmitindo uma aba.'+(ms.getAudioTracks().length?'':' ⚠ Sem som: na próxima vez marque “Compartilhar áudio da guia”.'));
+    strInfo('Aguardando a outra pessoa…');ui();
+    toast('Pronto ✦ Controle o vídeo direto na aba que você escolheu.');
+  }).catch(function(e){if(e&&e.name!=='NotAllowedError')toast('Não consegui capturar a aba.')});
+};
+if(!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia))$('tabBtn').classList.add('hide');
 function startHosting(file,aud,resumeAt){
   if(!file)return;window.__warnedCodec=0;
   if(!window.RTCPeerConnection){toast('Seu navegador não suporta transmissão.');return}
@@ -735,7 +767,7 @@ $('trkGo').onclick=function(){
   });
 };
 $('qual').addEventListener('change',function(){Object.keys(peersRtc).forEach(function(k){applyQuality(peersRtc[k])})});
-setInterval(function(){if(hosting&&cur&&ch)send({t:'sh',time:cur.time(),dur:cur.dur(),playing:want})},1000);
+setInterval(function(){if(hosting&&cur&&ch)send({t:'sh',time:cur.time(),dur:cur.dur(),playing:cur.tab?true:want})},1000);
 var outPrev={};
 setInterval(function(){
   if(!hosting)return;
@@ -955,6 +987,7 @@ function onMsg(m){
     sys((m.name||'Alguém')+' está transmitindo: '+(m.fname||'um vídeo')+'. Aguarde conectar…');ui();
     sendRtc(m.from,'want',1);
   }
+  else if(m.t==='stopstream'){if(cur&&cur.kind==='rx'&&rxHostId===m.from){cur.destroy();cur=null;curUrl='';closeRx();$('host').textContent='';sys((m.name||'Alguém')+' parou de transmitir.');ui()}}
   else if(m.t==='sh'){if(cur&&cur.kind==='rx'&&rxHostId===m.from){cur.setInfo(m);want=!!m.playing;ui()}}
   else if(m.t==='req'){
     if(hosting&&cur)send({t:'stream',fname:'',sid:hostSid,alt:hostAlt,to:m.from});
