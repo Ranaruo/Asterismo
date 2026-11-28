@@ -255,6 +255,7 @@ button.ed:hover{color:var(--gold);box-shadow:none;transform:none}
 .cc::before{content:'';position:absolute;inset:0;pointer-events:none;opacity:.7;background-image:radial-gradient(1px 1px at 12% 22%,#fff,transparent),radial-gradient(1px 1px at 68% 14%,#fff,transparent),radial-gradient(1.6px 1.6px at 88% 64%,#fff6d6,transparent),radial-gradient(1px 1px at 38% 84%,#fff,transparent),radial-gradient(1px 1px at 56% 46%,#fff,transparent),radial-gradient(1.4px 1.4px at 24% 62%,#fff6d6,transparent),radial-gradient(1px 1px at 92% 30%,#fff,transparent)}
 .cc::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(circle at var(--mx,25%) var(--my,15%),rgba(255,255,255,.2),transparent 45%)}
 .cc:hover{box-shadow:0 10px 30px rgba(0,0,0,.35),0 0 24px rgba(167,139,250,.25)}
+.cc.ghostcc{border:1.5px dashed rgba(244,213,141,.45);background:rgba(20,16,60,.55);cursor:default;transform:none}
 .cc.on{box-shadow:0 0 0 2px var(--gold),0 0 30px rgba(244,213,141,.32)}
 .cc>*{position:relative;z-index:1}
 .cc .cch{display:flex;align-items:center;gap:10px}
@@ -2000,7 +2001,7 @@ var ccSel='',ccEdit='',calSel='';
 /* bancos que ainda não viraram cartão também aparecem nas listas: o cartão é criado sozinho na primeira compra,
    com fechamento e vencimento deduzidos das faturas que você já lançou desse banco */
 function guessCardFor(bankId){
-  var inv=S.invoices.filter(function(i){return i.bank===bankId&&i.close&&i.due}).sort(function(a,b){return a.close<b.close?1:-1})[0];
+  var inv=S.invoices.filter(function(i){if(!(i.bank===bankId&&i.close&&i.due))return false;var g=(parseD(i.due)-parseD(i.close))/864e5;return g>=0&&g<=40}).sort(function(a,b){return a.close<b.close?1:-1})[0];
   var cd=inv?+inv.close.slice(8):((S.invDays&&S.invDays.close)||10);
   var gap=inv?Math.round((parseD(inv.due)-parseD(inv.close))/864e5):(((S.invDays&&S.invDays.due)||17)-cd);
   if(!(gap>=1&&gap<=31))gap=7;
@@ -2022,6 +2023,19 @@ function renderCards(){
   var grid=$('ccGrid');grid.textContent='';
   if(!S.cards.length)grid.appendChild(el('div','empty','Nenhum cartão ainda. Toque em “＋ Novo cartão” pra cadastrar o primeiro ✦'));
   S.cards.forEach(function(c){grid.appendChild(cardTile(c))});
+  /* bancos com fatura lançada mas sem cartão: o limite não tem onde ser contado */
+  S.banks.forEach(function(bk){
+    if(S.cards.some(function(c){return c.bank===bk.id}))return;
+    var t0=today0(),open=S.invoices.filter(function(v){return v.bank===bk.id&&!v.paid&&v.due&&(parseD(v.due)-t0)/864e5>=-60});
+    if(!open.length)return;
+    var tot=sum(open,function(v){return invTotal(v)}),g=el('div','cc ghostcc');
+    var hd=el('div','cch');hd.appendChild(logo(bk.name,bk.color||'#7c6cf0'));hd.appendChild(el('b',null,bankName(bk)));g.appendChild(hd);
+    var p=el('p',null,open.length+(open.length>1?' faturas lançadas':' fatura lançada')+' em aberto ('+brl.format(tot)+'), mas esse banco ainda não tem cartão aqui — por isso não entra em nenhum limite.');
+    p.style.cssText='font-size:13px;line-height:1.45;margin:10px 0';g.appendChild(p);
+    var b=el('button','add','＋ Cadastrar cartão do '+bk.name);b.type='button';b.style.width='100%';
+    b.onclick=function(e){e.stopPropagation();var gc=guessCardFor(bk.id);openCcForm({bank:bk.id,name:'',limit:'',closeDay:gc.closeDay,dueMode:gc.dueMode||'after',dueAfter:gc.dueAfter,dueDay:gc.dueDay});setTimeout(function(){$('ccLimit').focus()},450)};
+    g.appendChild(b);grid.appendChild(g);
+  });
   buyPreview();renderSim();renderBuyList();renderProj();renderCal();
 }
 function gauge(pct,av){
@@ -2122,7 +2136,7 @@ function openCcForm(c){
   $('ccName').value=c?c.name||'':'';$('ccLimit').value=c?c.limit||'':'';$('ccClose').value=c?c.closeDay:'';
   $('ccDueMode').value=c?c.dueMode||'after':'after';$('ccDueN').value=c?(c.dueMode==='fixed'?c.dueDay:c.dueAfter):7;
   $('ccExtra').value=c&&c.extra?c.extra:'';
-  $('ccFormTitle').textContent=c?'EDITAR CARTÃO':'NOVO CARTÃO';
+  $('ccFormTitle').textContent=c&&c.id?'EDITAR CARTÃO':'NOVO CARTÃO';
   $('ccForm').classList.remove('hide');ccPrevUpd();
   $('ccForm').scrollIntoView({behavior:'smooth',block:'center'});
 }
