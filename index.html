@@ -906,6 +906,8 @@ function trkLabel(t){return (LANGS[t.lang]||t.lang||'?')+(t.name?' – '+t.name:
 var trkCancel=false,trkInfo=null,trkFile=null;
 function trkClose(){$('trk').classList.add('hide');trkCancel=false}
 var plAuto=false;
+/* o Chrome/Edge toca H.265 quando a placa de vídeo do PC ajuda (a maioria dos PCs de 2016 pra cá) */
+function hevcOk(){try{var v=document.createElement('video');return !!(v.canPlayType('video/mp4; codecs="hvc1.1.6.L120.90"')||v.canPlayType('video/mp4; codecs="hev1.1.6.L120.90"')||(window.MediaSource&&(MediaSource.isTypeSupported('video/mp4; codecs="hvc1.1.6.L120.90"')||MediaSource.isTypeSupported('video/mp4; codecs="hvc1.2.4.L120.90"'))))}catch(e){return false}}
 function openFile(f,auto){
   plAuto=!!auto;
   if(!window.MKV||!/\.(mkv|webm|mka)$/i.test(f.name)){startHosting(f,pendingAlt?{dub:pendingAlt}:null);return}
@@ -913,7 +915,7 @@ function openFile(f,auto){
     var au=info.tracks.filter(function(t){return t.type===2}),sb=info.tracks.filter(function(t){return t.type===17});
     var vt=info.tracks.filter(function(t){return t.type===1})[0],bad='';
     if(vt){
-      if(/HEVC/.test(vt.codec))bad='H.265 (HEVC)';
+      if(/HEVC/.test(vt.codec)&&!hevcOk())bad='H.265 (HEVC)';
       else if(/AVC/.test(vt.codec)&&vt.priv&&vt.priv.length>1&&vt.priv[1]>=110)bad='H.264 de 10 bits';
     }
     if(au.length<2&&!sb.length&&!bad){startHosting(f,pendingAlt?{dub:pendingAlt}:null);return}
