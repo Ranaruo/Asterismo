@@ -311,7 +311,7 @@
     var minf = box('minf', [head, dinf, box('stbl', tabs)]);
     var mdhd = box('mdhd', [A([0, 0, 0, 0]), A(u32(0)), A(u32(0)), A(u32(tk.tscale)), A(u32(total)), A([0x55, 0xC4, 0, 0])]);
     var hdlr = box('hdlr', [A([0, 0, 0, 0]), A(u32(0)), A(tk.kind.split('').map(function (c) { return c.charCodeAt(0); })), A(u32(0)), A(u32(0)), A(u32(0)), A([0])]);
-    var tkhd = box('tkhd', [A([0, 0, 0, 3]), A(u32(0)), A(u32(0)), A(u32(tk.id)), A(u32(0)), A(u32(tk.durMs)), A(u32(0)), A(u32(0)), A([0, 0]), A(tk.kind === 'soun' ? [1, 0] : [0, 0]), A([0, 0]), A(MATRIX), A(u32((tk.w || 0) * 65536 >>> 0)), A(u32((tk.h || 0) * 65536 >>> 0))]);
+    var tkhd = box('tkhd', [A([0, 0, 0, 3]), A(u32(0)), A(u32(0)), A(u32(tk.id)), A(u32(0)), A(u32(tk.durMs)), A(u32(0)), A(u32(0)), A([0, 0]), A([0, 0]), A(tk.kind === 'soun' ? [1, 0] : [0, 0]), A([0, 0]), A(MATRIX), A(u32((tk.w || 0) * 65536 >>> 0)), A(u32((tk.h || 0) * 65536 >>> 0))]);
     var parts = [tkhd];
     if (tk.delay) parts.push(box('edts', [box('elst', [A([0, 0, 0, 0]), A(u32(1)), A(u32(tk.durMs)), A(u32(tk.delay)), A([0, 1, 0, 0])])]));
     parts.push(box('mdia', [mdhd, hdlr, minf]));
