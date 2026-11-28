@@ -182,6 +182,15 @@ ol.steps{margin:0;padding-left:20px;color:#d6d1f6;font-size:13px;line-height:1.6
 #hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;max-height:min(46vh,420px);overflow:auto}
 #hist li{font-size:13px;color:#d6d1f6;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.04)}
 #hist li:hover{background:rgba(255,255,255,.09)}
+.acvlist{display:flex;flex-direction:column;gap:14px;max-height:420px;overflow:auto}
+.acvser h4{margin:0 0 8px;font-family:Cinzel,serif;font-size:14px;color:var(--star);letter-spacing:.04em;font-weight:500}
+.acveps{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px}
+.acvep{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--panel-b);cursor:pointer;text-align:left}
+.acvep:hover{border-color:rgba(185,168,255,.55);background:rgba(124,108,255,.14)}
+.acvep.on{background:linear-gradient(135deg,rgba(109,91,255,.4),rgba(167,139,250,.25));border-color:rgba(185,168,255,.6)}
+.acvep .n{width:34px;height:34px;flex:none;border-radius:10px;display:flex;align-items:center;justify-content:center;background:rgba(244,213,141,.15);color:var(--gold);font-weight:700;font-size:13px}
+.acvep .t{flex:1;min-width:0}.acvep .t b{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.acvep .t small{font-size:11px;color:var(--muted)}
+.acvep .x{background:transparent;border:0;padding:4px 6px;font-size:14px;color:var(--muted)}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:#1d1948;border:1px solid var(--panel-b);padding:10px 16px;border-radius:12px;z-index:200;font-size:14px;max-width:90vw;box-shadow:0 10px 30px rgba(0,0,0,.5)}
 
 /* modais */
@@ -268,12 +277,17 @@ ol.steps{margin:0;padding-left:20px;color:#d6d1f6;font-size:13px;line-height:1.6
 
         <div class="card">
           <div class="tabs" id="srcTabs">
-            <button data-p="pLink" class="on">🔗 Link</button>
+            <button data-p="pAcv" class="on">🎞 Acervo</button>
+            <button data-p="pLink">🔗 Link</button>
             <button data-p="pPc">📁 Do meu PC</button>
             <button data-p="pTab">🖥 Uma aba</button>
             <button data-p="pSub">💬 Legenda e áudio</button>
           </div>
-          <div class="pane" id="pLink">
+          <div class="pane" id="pAcv">
+            <div class="urlbar"><input id="acvQ" type="text" placeholder="Procurar no acervo…"><button class="gold" id="acvAdd">＋ Adicionar vídeo</button></div>
+            <div id="acvList" class="acvlist"><div class="hint">Abrindo o acervo…</div></div>
+          </div>
+          <div class="pane hide" id="pLink">
             <div class="urlbar"><input id="url" type="url" placeholder="Cole aqui: YouTube, YouTube Music, Spotify ou .mp4"><button id="urlGo">▶ Pôr na sala</button></div>
             <div class="srcs"><span>▶ YouTube</span><span>♫ YouTube Music</span><span>♫ Spotify (música, álbum, playlist, podcast)</span><span>🎞 .mp4 / .webm</span></div>
             <div class="hint" id="linkHint">Play, pausa e avanço valem para todos. Volume e mudo são só seus.</div>
@@ -349,6 +363,27 @@ ol.steps{margin:0;padding-left:20px;color:#d6d1f6;font-size:13px;line-height:1.6
   <div class="acts"><button id="trkGo">Extrair e transmitir</button><button class="ghost" id="trkPlain">Transmitir sem extrair</button><button class="ghost" id="trkCancel">Cancelar</button></div>
 </div></div>
 
+<div id="acvM" class="modal hide"><div class="box">
+  <h3>🎞 ADICIONAR AO ACERVO</h3>
+  <div class="hint">Suba o vídeo no R2 da Cloudflare (balde <b>divino-reino-videos</b>) e cole aqui o link público dele. De preferência .mp4 (H.264), que toca em qualquer celular.</div>
+  <div class="row" style="display:grid;gap:10px;margin-top:10px">
+    <div><label for="aTit">Título do episódio</label><input id="aTit" type="text" maxlength="160" placeholder="Ex.: O começo de tudo"></div>
+    <div style="display:grid;grid-template-columns:1fr 110px;gap:10px"><div><label for="aSer">Série / coleção</label><input id="aSer" type="text" maxlength="120" placeholder="Opcional" list="aSerList"><datalist id="aSerList"></datalist></div><div><label for="aEp">Episódio</label><input id="aEp" type="text" maxlength="20" placeholder="Ex.: 1"></div></div>
+    <div><label for="aLeg">Link do vídeo (original / legendado)</label><input id="aLeg" type="url" placeholder="https://pub-….r2.dev/episodio1.mp4"></div>
+    <div><label for="aDub">Link da versão dublada (opcional)</label><input id="aDub" type="url" placeholder="https://pub-….r2.dev/episodio1-dub.mp4"></div>
+    <div><label for="aSubs">Legendas (opcional) — uma por linha: <i>nome | link .srt/.vtt</i></label><textarea id="aSubs" rows="3" style="width:100%;background:rgba(8,7,30,.75);border:1px solid var(--panel-b);border-radius:12px;padding:10px 12px;color:var(--text);font:inherit" placeholder="Português | https://pub-….r2.dev/episodio1.pt.vtt"></textarea></div>
+  </div>
+  <div class="err" id="aErr"></div>
+  <div class="hint">Use o acervo só com vídeos seus, dos seus amigos ou que vocês podem compartilhar.</div>
+  <div class="acts"><button id="aGo">Guardar no acervo</button><button class="ghost" id="aCancel">Cancelar</button></div>
+</div></div>
+<div id="logM" class="modal hide"><div class="box">
+  <h3>🔑 ENTRAR PRA MEXER NO ACERVO</h3>
+  <div class="hint">Use a mesma conta da Sacra Torre de Plêiades. Pra assistir não precisa.</div>
+  <div style="display:grid;gap:10px;margin-top:10px"><div><label for="lgMail">E-mail</label><input id="lgMail" type="text" inputmode="email" autocomplete="username"></div><div><label for="lgPw">Senha</label><input id="lgPw" type="password" autocomplete="current-password" style="width:100%;background:rgba(8,7,30,.75);border:1px solid var(--panel-b);border-radius:12px;padding:11px 14px;color:var(--text)"></div></div>
+  <div class="err" id="lgErr"></div>
+  <div class="acts"><button id="lgGo">Entrar</button><button class="ghost" id="lgCancel">Cancelar</button></div>
+</div></div>
 <div id="inv" class="modal hide"><div class="box" style="text-align:center">
   <h3>✉ CONVIDAR PARA A SALA</h3>
   <div class="hint">Mande o link. Quem abrir entra direto nesta sala.</div>
@@ -491,6 +526,7 @@ function makeFile(url,host){
   o.dur=function(){return isFinite(v.duration)?v.duration:0};
   o.setVol=function(vv,m){v.volume=Math.max(0,Math.min(1,vv/100));v.muted=!!m};
   o.destroy=function(){v.pause();v.removeAttribute('src');v.load();host.textContent=''};
+  o.swap=function(u){var t=v.currentTime,p=!v.paused;v.src=u;v.addEventListener('loadedmetadata',function f(){v.removeEventListener('loadedmetadata',f);try{v.currentTime=t}catch(e){}if(p)o.play()})};
   o.el=v;
   return o;
 }
@@ -498,6 +534,7 @@ function parseVideo(u){
   u=(u||'').trim();if(!u)return null;
   var m=u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
   if(m)return{kind:'yt',id:m[1]};
+  if(/^acervo:[0-9a-f-]{36}$/i.test(u))return{kind:'acv',id:u.slice(7)};
   var sp=u.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(?:embed\/)?(track|album|playlist|episode|show|artist)\/([A-Za-z0-9]+)/)||u.match(/^spotify:(track|album|playlist|episode|show|artist):([A-Za-z0-9]+)$/);
   if(sp)return{kind:'sp',uri:'spotify:'+sp[1]+':'+sp[2],type:sp[1]};
   if(/^https?:\/\/.+\.(mp4|webm|ogv|ogg|m4v|mov)(\?.*)?(#.*)?$/i.test(u))return{kind:'file',url:u};
@@ -515,6 +552,15 @@ function loadVideo(url,silent){
   $('tap').classList.add('hide');
   var host=$('host');host.textContent='';
   $('shield').classList.remove('pass');
+  if(pv.kind==='acv'){
+    var it=acvById(pv.id);
+    if(!it){acvFetch().then(function(){if(acvById(pv.id))loadVideo(url,silent);else toast('Esse vídeo não está mais no acervo.')});return true}
+    nowLabel=acvName(it);
+    cur=makeFile(lang==='dub'&&it.url_dub?it.url_dub:it.url_leg,host);cur.acv=it;curUrl=url;want=false;applyVol();setAlt(!!it.url_dub);
+    acvSubs(it);markAcv();
+    if(!silent){send({t:'load',url:url});sys('Você colocou “'+nowLabel+'” do acervo.')}
+    addHist(url);ui();return true;
+  }
   nowLabel=pv.kind==='sp'?({track:'Música',album:'Álbum',playlist:'Playlist',episode:'Episódio de podcast',show:'Podcast',artist:'Artista'}[pv.type]+' do Spotify'):pv.kind==='yt'?'Vídeo do YouTube':decodeURIComponent((pv.url.split('?')[0].split('/').pop())||'Vídeo');
   cur=pv.kind==='yt'?makeYT(pv.id,host):pv.kind==='sp'?makeSP(pv.uri,host):makeFile(pv.url,host);
   curUrl=url;want=false;applyVol();
@@ -527,7 +573,7 @@ function addHist(u){if(hist.indexOf(u)<0){hist.push(u);renderHist()}}
 function renderHist(){
   var ul=$('hist');ul.textContent='';
   if(!hist.length){ul.appendChild(el('li',null,'Nenhum ainda.'));return}
-  hist.forEach(function(u){var li=el('li',null,u);li.title=u;li.onclick=function(){if(loadVideo(u,false))$('url').value=''};ul.appendChild(li)});
+  hist.forEach(function(u){var a0=/^acervo:/.test(u)?acvById(u.slice(7)):null;var li=el('li',null,a0?'🎞 '+acvName(a0):u);li.title=u;li.onclick=function(){if(loadVideo(u,false))$('url').value=''};ul.appendChild(li)});
 }
 function ended(){want=false;ui();if(hosting&&pl&&pl.i<pl.files.length-1)setTimeout(function(){plNext=1;plPlay(pl.i+1)},1200)}
 function applyVol(){if(cur)cur.setVol(vol,muted)}
@@ -856,6 +902,7 @@ $('bSub').onclick=function(){
 };
 $('bLang').onclick=function(){
   lang=lang==='dub'?'leg':'dub';lsSet('sala-lang',lang);updLang();applyAudioMode();
+  if(cur&&cur.acv&&cur.swap)cur.swap(lang==='dub'&&cur.acv.url_dub?cur.acv.url_dub:cur.acv.url_leg);
   if(lang==='dub'){subSel='';$('subSel').value='';clearSubTxt()}
   else if(!subSel&&subs.length){subSel=subs[0].id;$('subSel').value=subSel}
   toast(lang==='dub'?'Áudio dublado (só para você).':'Áudio original com legenda (só para você).');
@@ -1337,6 +1384,80 @@ $('bEnd').onclick=function(){if(cur&&cur.dur())lSeek(Math.max(0,cur.dur()-3))};
 $('urlGo').onclick=function(){var u=$('url').value.trim();if(!u)return;if(loadVideo(u,false))$('url').value=''};
 $('url').addEventListener('keydown',function(e){if(e.key==='Enter')$('urlGo').click()});
 
+/* ---------- acervo (vídeos guardados no R2 da Cloudflare) ---------- */
+var acv=[],acvUser=null,acvP=null;
+function acvById(id){for(var i=0;i<acv.length;i++)if(acv[i].id===id)return acv[i];return null}
+function acvName(a){return (a.serie?a.serie+(a.episodio?' · Ep. '+a.episodio:'')+' — ':(a.episodio?'Ep. '+a.episodio+' — ':''))+a.titulo}
+function acvFetch(){
+  if(!sb)return Promise.resolve();
+  acvP=sb.from('acervo').select('*').order('serie',{ascending:true,nullsFirst:false}).order('created_at',{ascending:true}).then(function(r){
+    if(r.error){$('acvList').innerHTML='';$('acvList').appendChild(el('div','hint','Não consegui abrir o acervo: '+r.error.message));return}
+    acv=r.data||[];renderAcv();renderHist();
+  });
+  return acvP;
+}
+function epNum(a){var n=parseFloat(a.episodio);return isNaN(n)?1e9:n}
+function renderAcv(){
+  var box=$('acvList'),q=$('acvQ').value.trim().toLowerCase();box.textContent='';
+  var list=acv.filter(function(a){return !q||(a.titulo+' '+(a.serie||'')+' '+(a.episodio||'')).toLowerCase().indexOf(q)>=0});
+  if(!list.length){box.appendChild(el('div','hint',acv.length?'Nada com esse nome.':'O acervo está vazio. Suba um vídeo no R2 da Cloudflare e toque em “＋ Adicionar vídeo”.'));return}
+  var groups={},order=[];
+  list.forEach(function(a){var k=a.serie||'Avulsos';if(!groups[k]){groups[k]=[];order.push(k)}groups[k].push(a)});
+  var dl=$('aSerList');dl.textContent='';
+  order.forEach(function(k){
+    if(k!=='Avulsos'){var o=document.createElement('option');o.value=k;dl.appendChild(o)}
+    var g=el('div','acvser');g.appendChild(el('h4',null,'✦ '+k));var w=el('div','acveps');
+    groups[k].sort(function(x,y){return epNum(x)-epNum(y)||x.created_at.localeCompare(y.created_at)}).forEach(function(a){
+      var b=el('div','acvep');b.dataset.id=a.id;b.appendChild(el('span','n',a.episodio||'▶'));
+      var t=el('div','t');t.appendChild(el('b',null,a.titulo));t.appendChild(el('small',null,(a.url_dub?'Leg + Dub':'1 versão')+(a.legendas&&a.legendas.length?' · '+a.legendas.length+' legenda(s)':'')));b.appendChild(t);
+      if(acvUser&&acvUser.id===a.owner){var x=el('button','x','🗑');x.title='Tirar do acervo';x.onclick=function(e){e.stopPropagation();if(!confirm('Tirar “'+a.titulo+'” do acervo? (o arquivo continua no R2)'))return;sb.from('acervo').delete().eq('id',a.id).then(function(r){if(r.error)toast('Não consegui: '+r.error.message);else{toast('Tirado do acervo.');acvFetch()}})};b.appendChild(x)}
+      b.onclick=function(){if(!code){toast('Entre numa sala primeiro.');return}loadVideo('acervo:'+a.id,false)};
+      w.appendChild(b);
+    });
+    g.appendChild(w);box.appendChild(g);
+  });
+  markAcv();
+}
+function markAcv(){var id=/^acervo:/.test(curUrl)?curUrl.slice(7):'';[].slice.call(document.querySelectorAll('.acvep')).forEach(function(b){b.classList.toggle('on',b.dataset.id===id)})}
+function acvSubs(a){
+  (a.legendas||[]).forEach(function(L,k){
+    if(!L||!L.url)return;
+    fetch(L.url).then(function(r){if(!r.ok)throw 0;return r.arrayBuffer()}).then(function(buf){
+      var cues=parseSubs(decodeText(buf),L.url.split('?')[0]);if(!cues.length)return;
+      addSub({id:'acv:'+a.id+':'+k,label:L.nome||('Legenda '+(k+1)),cues:cues,mine:false},false);
+      if(k===0&&lang!=='dub'&&!subSel){subSel='acv:'+a.id+':0';$('subSel').value=subSel}
+    }).catch(function(){sys('⚠ Não consegui baixar a legenda “'+(L.nome||L.url)+'”. Confira se o link está público e se o CORS do balde está liberado.')});
+  });
+}
+$('acvQ').addEventListener('input',renderAcv);
+if(sb){sb.auth.getSession().then(function(r){acvUser=r.data.session?r.data.session.user:null;renderAcv()});sb.auth.onAuthStateChange(function(ev,ss){acvUser=ss?ss.user:null;renderAcv()})}
+acvFetch();
+var acvAfter=null;
+$('acvAdd').onclick=function(){
+  if(!acvUser){acvAfter=function(){$('acvAdd').click()};$('lgErr').textContent='';$('logM').classList.remove('hide');setTimeout(function(){$('lgMail').focus()},50);return}
+  ['aTit','aSer','aEp','aLeg','aDub','aSubs'].forEach(function(i){$(i).value=''});$('aErr').textContent='';$('aGo').disabled=false;$('acvM').classList.remove('hide');
+};
+$('aLeg').addEventListener('change',function(){if(!$('aTit').value){var n=decodeURIComponent(this.value.split('?')[0].split('/').pop()||'').replace(/\.[a-z0-9]+$/i,'').replace(/[_.-]+/g,' ').trim();$('aTit').value=n}});
+$('aCancel').onclick=function(){$('acvM').classList.add('hide')};
+$('aGo').onclick=function(){
+  var t=$('aTit').value.trim(),lg=$('aLeg').value.trim(),db=$('aDub').value.trim();
+  if(!t){$('aErr').textContent='Dê um título.';return}
+  if(!/^https:\/\//.test(lg)){$('aErr').textContent='Cole o link público (https://…) do vídeo.';return}
+  if(db&&!/^https:\/\//.test(db)){$('aErr').textContent='O link dublado precisa começar com https://';return}
+  var leg=[];$('aSubs').value.split('\n').forEach(function(l){l=l.trim();if(!l)return;var p=l.split('|');var u=(p.length>1?p.slice(1).join('|'):p[0]).trim(),n=p.length>1?p[0].trim():'Legenda';if(/^https:\/\//.test(u))leg.push({nome:n.slice(0,40),url:u})});
+  $('aGo').disabled=true;
+  sb.from('acervo').insert({titulo:t,serie:$('aSer').value.trim()||null,episodio:$('aEp').value.trim()||null,url_leg:lg,url_dub:db||null,legendas:leg}).then(function(r){
+    $('aGo').disabled=false;
+    if(r.error){$('aErr').textContent='Não consegui guardar: '+r.error.message;return}
+    $('acvM').classList.add('hide');toast('“'+t+'” está no acervo ✦');acvFetch();
+  });
+};
+$('lgGo').onclick=function(){
+  var m=$('lgMail').value.trim(),pw=$('lgPw').value;if(!m||!pw){$('lgErr').textContent='Preencha e-mail e senha.';return}
+  $('lgGo').disabled=true;
+  sb.auth.signInWithPassword({email:m,password:pw}).then(function(r){$('lgGo').disabled=false;if(r.error){$('lgErr').textContent=/invalid/i.test(r.error.message)?'E-mail ou senha errados.':r.error.message;return}$('logM').classList.add('hide');if(acvAfter){var f=acvAfter;acvAfter=null;setTimeout(f,200)}});
+};
+$('lgCancel').onclick=function(){$('logM').classList.add('hide');acvAfter=null};
 /* abas */
 function paneTabs(boxId){
   var bx=$(boxId);
@@ -1377,7 +1498,7 @@ function enter(c){
   if(c.length!==6){$('jErr').textContent='O código tem 6 letras ou números.';return}
   me.name=name;lsSet('sala-nome',name);code=c;$('jErr').textContent='';
   location.hash=code;
-  $('join').classList.add('hide');$('room').classList.remove('hide');$('rCode').textContent=code;
+  $('join').classList.add('hide');$('joinNav').classList.add('hide');$('room').classList.remove('hide');$('rCode').textContent=code;
   $('chat').textContent='';hist=[];renderHist();ui();setConn(false,'conectando…');
   ch=sb.channel('sala-'+code,{config:{broadcast:{self:false},presence:{key:me.id}}});
   ch.on('broadcast',{event:'m'},function(p){onMsg(p.payload)});
@@ -1392,7 +1513,7 @@ function enter(c){
 function leave(){
   if(cur){cur.destroy();cur=null;curUrl=''}want=false;stopHosting();closeRx();setAlt(false);pendingAlt=null;
   if(ch){try{sb.removeChannel(ch)}catch(e){}ch=null}
-  $('room').classList.add('hide');$('join').classList.remove('hide');$('host').textContent='';
+  $('room').classList.add('hide');$('join').classList.remove('hide');$('joinNav').classList.remove('hide');$('host').textContent='';
   history.replaceState(null,'',location.pathname);$('jCode').value='';
 }
 $('jNew').onclick=function(){enter(rid(6))};
