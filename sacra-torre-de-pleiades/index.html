@@ -238,7 +238,13 @@ html,body{overflow-x:hidden;max-width:100%}
             <button id="incAdd" type="button" class="ghost">+ Somar</button>
             <button id="incSub" type="button" class="ghost">− Tirar</button>
           </div>
-          <div class="hint">“Salvar” define o total do mês. “Somar” e “Tirar” ajustam o valor já salvo.</div>
+          <div class="hint">“Salvar” define o total só deste mês. “Somar” e “Tirar” ajustam o valor já em uso neste mês.</div>
+        </div>
+        <div style="margin-top:14px">
+          <label for="incFixed">Renda fixa (R$, repete todo mês)</label>
+          <input id="incFixed" type="number" min="0" step="0.01" placeholder="0,00" inputmode="decimal">
+          <div class="mini"><button id="incFixedSet" type="button" class="ghost">⭐ Salvar como fixa</button></div>
+          <div class="hint">Define uma renda padrão pra todo mês, sem precisar lançar de novo. Se um mês for diferente (bônus, por exemplo), use "Salvar renda" ali em cima só pra ele.</div>
         </div>
         <div class="pbar" style="margin-top:14px"><i id="usedBar" style="width:0"></i></div>
         <div class="hint" id="usedTxt"></div>
@@ -518,7 +524,7 @@ var cfg=window.APP_CONFIG||{};
 var configured=!!(window.supabase&&cfg.SUPABASE_URL&&cfg.SUPABASE_ANON_KEY&&String(cfg.SUPABASE_URL).indexOf('COLE')<0&&String(cfg.SUPABASE_ANON_KEY).indexOf('COLE')<0);
 var sb=configured?window.supabase.createClient(cfg.SUPABASE_URL,cfg.SUPABASE_ANON_KEY,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}}):null;
 var userId='',userMail='',KEY='',recovering=false;
-function blank(){return {income:{},expenses:[],fixed:[],goals:[],sel:'',banks:[],invoices:[],subs:[],invDays:{close:10,due:17},user:{name:'',photo:'',cpf6:'',googleClientId:''},updated:0,pendingInv:[],pendingPaid:[],pendingPurchases:[],gmailLastCheck:0,gmailSeen:[]}}
+function blank(){return {income:{},fixedIncome:0,expenses:[],fixed:[],goals:[],sel:'',banks:[],invoices:[],subs:[],invDays:{close:10,due:17},user:{name:'',photo:'',cpf6:'',googleClientId:''},updated:0,pendingInv:[],pendingPaid:[],pendingPurchases:[],gmailLastCheck:0,gmailSeen:[]}}
 function normalize(d){
   var b=blank();d=d||{};
   Object.keys(b).forEach(function(k){if(d[k]===undefined||d[k]===null)d[k]=b[k]});
@@ -737,8 +743,9 @@ function renderProfile(){
 function renderPainel(){
   var items=monthItems();
   var total=sum(items,function(i){return i.val});
-  var inc=S.income[cur]||0;
+  var inc=S.income[cur]!==undefined?S.income[cur]:(S.fixedIncome||0);
   $('sInc').textContent=brl.format(inc);
+  $('incFixed').value=S.fixedIncome||'';
   $('sExp').textContent=brl.format(total);
   var bal=inc-total;
   var b=$('sBal');b.textContent=brl.format(bal);b.className=bal>=0?'pos':'neg';
@@ -1379,10 +1386,18 @@ function renderBanks(){
 $('prev').onclick=function(){cur=shift(cur,-1);render()};
 $('next').onclick=function(){cur=shift(cur,1);render()};
 function incVal(){var v=parseFloat($('inc').value);return isNaN(v)?null:v}
-$('incSet').onclick=function(){var v=incVal();if(v===null||v<0){toast('Digite um valor válido.');return}S.income[cur]=v;save();$('inc').value='';render();toast('Renda salva: '+brl.format(v))};
-$('incAdd').onclick=function(){var v=incVal();if(!(v>0)){toast('Digite o valor a somar.');return}S.income[cur]=(S.income[cur]||0)+v;save();$('inc').value='';render();toast('Somado '+brl.format(v)+' · total '+brl.format(S.income[cur]))};
-$('incSub').onclick=function(){var v=incVal();if(!(v>0)){toast('Digite o valor a tirar.');return}S.income[cur]=Math.max(0,(S.income[cur]||0)-v);save();$('inc').value='';render();toast('Retirado '+brl.format(v)+' · total '+brl.format(S.income[cur]))};
+function incFixedVal(){var v=parseFloat($('incFixed').value);return isNaN(v)?null:v}
+function curInc(){return S.income[cur]!==undefined?S.income[cur]:(S.fixedIncome||0)}
+$('incSet').onclick=function(){var v=incVal();if(v===null||v<0){toast('Digite um valor válido.');return}S.income[cur]=v;save();$('inc').value='';render();toast('Renda salva: '+brl.format(v)+' (só este mês)')};
+$('incAdd').onclick=function(){var v=incVal();if(!(v>0)){toast('Digite o valor a somar.');return}S.income[cur]=curInc()+v;save();$('inc').value='';render();toast('Somado '+brl.format(v)+' · total '+brl.format(S.income[cur]))};
+$('incSub').onclick=function(){var v=incVal();if(!(v>0)){toast('Digite o valor a tirar.');return}S.income[cur]=Math.max(0,curInc()-v);save();$('inc').value='';render();toast('Retirado '+brl.format(v)+' · total '+brl.format(S.income[cur]))};
 $('inc').addEventListener('keydown',function(e){if(e.key==='Enter')$('incSet').click()});
+$('incFixedSet').onclick=function(){
+  var v=incFixedVal();if(v===null||v<0){toast('Digite um valor válido.');return}
+  S.fixedIncome=v;save();render();
+  toast('Renda fixa salva: '+brl.format(v)+' por mês. Todo mês novo já começa com ela.');
+};
+$('incFixed').addEventListener('keydown',function(e){if(e.key==='Enter')$('incFixedSet').click()});
 $('f').addEventListener('submit',function(e){
   e.preventDefault();
   var desc=$('desc').value.trim(),val=parseFloat($('val').value),cat=$('cat').value,date=$('date').value,bank=$('bank').value;
