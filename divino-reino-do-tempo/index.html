@@ -1577,6 +1577,13 @@ $('url').addEventListener('keydown',function(e){if(e.key==='Enter')$('urlGo').cl
 
 /* ---------- acervo (vídeos guardados no R2 da Cloudflare) ---------- */
 var acv=[],acvUser=null,acvP=null;
+/* reenviou um episódio que já estava no acervo (mesma série e número)? tira a versão antiga */
+function acvReplaceOld(serie,ep,tit){
+  if(!acvUser||(!ep&&!tit))return Promise.resolve(0);
+  var norm=function(t){return String(t||'').toLowerCase().replace(/[^a-z0-9]+/g,'')};
+  var old=acv.filter(function(x){return x.owner===acvUser.id&&((ep&&(x.serie||'')===(serie||'')&&String(x.episodio||'')===String(ep))||(tit&&norm(x.titulo)===norm(tit)))});
+  return Promise.all(old.map(function(x){return sb.from('acervo').delete().eq('id',x.id)})).then(function(){return old.length});
+}
 function acvById(id){for(var i=0;i<acv.length;i++)if(acv[i].id===id)return acv[i];return null}
 function acvName(a){return (a.serie?a.serie+(a.episodio?' · Ep. '+a.episodio:'')+' — ':(a.episodio?'Ep. '+a.episodio+' — ':''))+a.titulo}
 function acvFetch(){
@@ -1744,7 +1751,7 @@ $('aDirIn').addEventListener('change',function(){
   var tot=vids.reduce(function(s,f){return s+f.size},0);
   if(!confirm('Enviar '+vids.length+' vídeo(s) da pasta “'+pasta+'” ('+(tot/1073741824).toFixed(1)+' GB) como a série “'+serie+'”?\n\nCada vídeo vira um episódio, com as legendas e os áudios (original e dublado) tirados de dentro dele. Deixe esta página aberta até terminar.'))return;
   dirBusy=true;$('aErr').textContent='';$('aUpL').innerHTML='';$('aUpW').classList.remove('hide');$('aGo').disabled=true;$('aFolder').disabled=true;
-  var ok=0,fail=0,ch=Promise.resolve();
+  var ok=0,fail=0,rep=0,ch=Promise.resolve();
   vids.forEach(function(f,i){ch=ch.then(function(){
     var head='Episódio '+(i+1)+' de '+vids.length+': ';
     var prog=function(t,p){$('aUpT').textContent=head+t;if(p!=null)$('aUpB').style.width=(p*100).toFixed(1)+'%'};
@@ -1753,13 +1760,13 @@ $('aDirIn').addEventListener('change',function(){
     return processVideo(f,prog,mine).then(function(o){
       var ep=fileEp(f.name);
       return sb.from('acervo').insert({titulo:base.replace(/[_.]+/g,' ').trim().slice(0,160),serie:serie||null,episodio:ep||null,url_leg:o.url,url_dub:null,legendas:o.legendas,audios:o.audios,aud_leg:o.aud_leg,aud_dub:o.aud_dub}).then(function(r){
-        if(r.error)throw new Error(r.error.message);ok++;
+        if(r.error)throw new Error(r.error.message);ok++;acvReplaceOld(serie||null,ep||null,base.replace(/[_.]+/g,' ').trim()).then(function(n){if(n)rep++});
         $('aUpL').insertAdjacentHTML('beforeend','<div>✓ '+esc(f.name)+(o.msg?' — '+esc(o.msg):'')+'</div>');
       });
     }).catch(function(e){fail++;$('aUpL').insertAdjacentHTML('beforeend','<div style="color:var(--bad,#ff8a8a)">✗ '+esc(f.name)+' — '+esc(e.message||String(e))+'</div>')});
   })});
   ch.then(function(){dirBusy=false;$('aGo').disabled=false;$('aFolder').disabled=false;$('aUpB').style.width='100%';
-    $('aUpT').textContent='Pronto: '+ok+' episódio(s) no acervo'+(fail?' · '+fail+' com erro':'')+'.';acvFetch();if(ok)toast('“'+serie+'”: '+ok+' episódio(s) no acervo ✦',4000)});
+    $('aUpT').textContent='Pronto: '+ok+' episódio(s) no acervo'+(rep?' (substituí '+rep+' versão(ões) antiga(s))':'')+(fail?' · '+fail+' com erro':'')+'.';acvFetch();if(ok)toast('“'+serie+'”: '+ok+' episódio(s) no acervo ✦',4000)});
 });
 /* tira as legendas de texto e os áudios de dentro do .mkv (no seu PC) e sobe pro R2 */
 function toVtt(cues){
@@ -1866,7 +1873,7 @@ $('aGo').onclick=function(){
   sb.from('acervo').insert({titulo:t,serie:$('aSer').value.trim()||null,episodio:$('aEp').value.trim()||null,url_leg:lg,url_dub:db||null,legendas:leg,aud_leg:$('aAudLeg').value||null,aud_dub:$('aAudDub').value||null,audios:$('aAuds').value?JSON.parse($('aAuds').value):[]}).then(function(r){
     $('aGo').disabled=false;
     if(r.error){$('aErr').textContent='Não consegui guardar: '+r.error.message;return}
-    $('acvM').classList.add('hide');toast('“'+t+'” está no acervo ✦');acvFetch();
+    $('acvM').classList.add('hide');toast('“'+t+'” está no acervo ✦');acvReplaceOld($('aSer').value.trim()||null,$('aEp').value.trim()||null,t).then(acvFetch);
   });
 };
 $('lgGo').onclick=function(){
