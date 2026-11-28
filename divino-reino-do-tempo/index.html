@@ -549,6 +549,7 @@ function makeSP(uri,host){
   return o;
 }
 var IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+var MOBILE=IOS||/Android|Mobi/i.test(navigator.userAgent);
 function makeFile(url,host){
   var o={kind:'file'};
   var v=document.createElement('video');v.src=url;v.playsInline=true;v.preload='auto';
@@ -567,7 +568,7 @@ function makeFile(url,host){
     v.addEventListener('loadedmetadata',function f(){v.removeEventListener('loadedmetadata',f);try{v.currentTime=t}catch(e){}if(pl)o.play()});
   };
   o.checkFrames=function(){
-    if(!v.requestVideoFrameCallback||v.paused||document.hidden)return;
+    if(MOBILE||!v.requestVideoFrameCallback||v.paused||document.hidden)return;
     var got=false,t0=v.currentTime;v.requestVideoFrameCallback(function(){got=true});
     setTimeout(function(){if(cur&&cur.el===v&&!got&&!v.paused&&!document.hidden&&v.currentTime>t0+0.5)o.resetDecoder()},1600);
   };
@@ -585,7 +586,7 @@ function makeFile(url,host){
   var blackChk=false;v.addEventListener('timeupdate',function(){
     if(blackChk||v.currentTime<3)return;blackChk=true;
     var q=v.getVideoPlaybackQuality?v.getVideoPlaybackQuality():null;
-    if(v.videoWidth===0||(q&&q.totalVideoFrames===0)){
+    if(v.videoWidth===0||(!MOBILE&&q&&q.totalVideoFrames===0)){
       var m='Tela preta: este navegador/PC não consegue mostrar a imagem desse vídeo (ele é H.265/x265, provavelmente 10 bits). O som funciona porque é outro formato. Tente no Chrome ou Edge com aceleração de hardware ligada, ou no iPhone; se não der, converta para H.264 (HandBrake) e suba de novo.';
       toast(m,12000);sys('⚠ '+m);
     }
@@ -1525,7 +1526,7 @@ function fsState(){
   [80,400,1200].forEach(function(ms){setTimeout(kickVideo,ms)});
 }
 function kickVideo(){
-  var v=cur&&cur.el;if(!v||v.tagName!=='VIDEO'||v.srcObject)return;
+  var v=cur&&cur.el;if(MOBILE||!v||v.tagName!=='VIDEO'||v.srcObject)return;
   v.style.transform='translateZ(0)';v.style.opacity='0.999';
   requestAnimationFrame(function(){requestAnimationFrame(function(){v.style.transform='';v.style.opacity=''})});
   if(v.paused&&v.readyState>=2){try{v.currentTime=v.currentTime+0.001}catch(e){}}
