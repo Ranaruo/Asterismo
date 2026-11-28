@@ -262,6 +262,48 @@ button.ed:hover{color:var(--gold);box-shadow:none;transform:none}
 .cc .ccinfo small{color:rgba(233,231,255,.72);font-size:12px;line-height:1.35}
 .cc .ccfoot{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,.1);font-size:13px}
 .cc .ccfoot span{flex:1;min-width:140px}
+.cc .ccfoot{flex-direction:column;align-items:stretch;gap:8px}
+.bill{display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:8px 10px;border-radius:12px;background:rgba(5,4,15,.28);border:1px solid rgba(255,255,255,.1)}
+.bill .bt{flex:1;min-width:150px;line-height:1.4}
+.bill .bt small{display:block;color:rgba(233,231,255,.72);font-size:12px}
+.bill .bb{display:flex;gap:6px;flex-wrap:wrap}
+.bill.ask{border-color:rgba(244,213,141,.55);box-shadow:0 0 16px rgba(244,213,141,.16);animation:askglow 2.8s ease-in-out infinite}
+.bill.late{border-color:rgba(255,143,163,.55)}
+.bill.paid{border-color:rgba(139,224,194,.4)}
+.bill.paid .bt{color:var(--ok)}
+@keyframes askglow{50%{box-shadow:0 0 24px rgba(244,213,141,.32)}}
+button.yes{background:linear-gradient(135deg,#3fb68f,#2a8a6c);color:#fff;border:0;padding:6px 12px;font-size:12px}
+button.no{background:rgba(255,143,163,.16);color:#ffc2cd;border:1px solid rgba(255,143,163,.45);padding:6px 12px;font-size:12px}
+.flash{animation:flashme 1.6s ease-out 2}
+@keyframes flashme{0%{box-shadow:0 0 0 3px var(--gold),0 0 40px rgba(244,213,141,.6)}100%{box-shadow:0 0 0 0 rgba(244,213,141,0)}}
+/* ---- card flutuante de faturas perto de vencer ---- */
+#dueCard{position:fixed;right:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:56;width:min(330px,calc(100% - 24px));
+  background:linear-gradient(160deg,rgba(52,36,110,.97),rgba(20,14,56,.97));border:1px solid rgba(244,213,141,.5);border-radius:18px;padding:12px 14px;
+  box-shadow:0 10px 30px rgba(0,0,0,.5),0 0 26px rgba(244,213,141,.2);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);
+  transform:translateY(140%);opacity:0;transition:transform .7s cubic-bezier(.2,.9,.3,1.2),opacity .5s;pointer-events:none}
+#dueCard.in{transform:none;opacity:1;pointer-events:auto;animation:dueBob 4s ease-in-out infinite .8s}
+@keyframes dueBob{50%{transform:translateY(-5px)}}
+#dueCard.mini{width:auto;padding:8px 12px;border-radius:99px}
+#dueCard.mini ul,#dueCard.mini small,#dueCard.mini .cx{display:none}
+#dueCard.mini .dh{padding-right:0}
+#dueCard.mini .dh b{font-size:13px}
+#dueCard .dh{display:flex;align-items:center;gap:10px;cursor:pointer;padding-right:20px}
+#dueCard .dh .ic{font-size:24px;filter:drop-shadow(0 0 8px rgba(244,213,141,.8));animation:flakeSpin 9s linear infinite}
+#dueCard .dh b{font-family:Cinzel,serif;color:var(--star);font-size:14px;font-weight:500;display:block}
+#dueCard .dh small{color:var(--muted);font-size:12px}
+#dueCard ul{list-style:none;margin:8px 0 0;padding:0;display:flex;flex-direction:column;gap:5px;max-height:40vh;overflow:auto}
+#dueCard li{display:flex;align-items:center;gap:8px;padding:7px 9px;border-radius:10px;background:rgba(255,255,255,.06);cursor:pointer;font-size:13px}
+#dueCard li.more{justify-content:center;color:var(--lilac);background:none}
+@media(min-width:601px){#dueCard li.more{display:none!important}#dueCard li:nth-child(n){display:flex}}
+#dueCard li:hover{background:rgba(255,255,255,.12)}
+#dueCard li span{flex:1;min-width:0}
+#dueCard li em{font-style:normal;font-size:11px;padding:2px 8px;border-radius:99px;white-space:nowrap}
+#dueCard li em.w{background:rgba(244,213,141,.2);color:var(--star)}#dueCard li em.b{background:rgba(255,143,163,.2);color:#ffc2cd}
+#dueCard .cx{position:absolute;top:4px;right:6px;background:none;border:0;color:var(--muted);font-size:18px;padding:4px 7px;line-height:1}
+#dueCard .cx:hover{color:var(--text);box-shadow:none;transform:none}
+@media(max-width:600px){#dueCard:not(.mini){right:50%;transform:translate(50%,140%)}#dueCard.in:not(.mini){transform:translate(50%,0);animation-name:dueBobM}#dueCard.mini{right:12px}#dueCard li:not(.more):nth-child(n+4){display:none}#dueCard.all li{display:flex}}
+@keyframes dueBobM{0%,100%{transform:translate(50%,0)}50%{transform:translate(50%,-5px)}}
+@media (prefers-reduced-motion:reduce){#dueCard.in{animation:none}#dueCard .dh .ic{animation:none}}
 @media(max-width:400px){.cc .ccb{flex-direction:column;align-items:stretch}.cc .orb{margin:0 auto}}
 .ccform{margin-top:14px;padding:14px;border-radius:14px;background:rgba(255,255,255,.035);border:1px solid var(--panel-b)}
 .pdots{display:flex;gap:3px;flex-wrap:wrap;margin-top:5px}
@@ -744,6 +786,7 @@ button.ed:hover{color:var(--gold);box-shadow:none;transform:none}
 </div>
 
 <!-- CARD FOFINHO DE INSTALAR -->
+<div id="dueCard" role="status" aria-live="polite"><button class="cx" id="dueX" title="Esconder por agora" aria-label="Fechar">×</button><div class="dh" id="dueHead"><span class="ic">🌠</span><div><b id="dueTitle"></b><small id="dueSub"></small></div></div><ul id="dueList"></ul></div>
 <div id="pwaCard" role="dialog" aria-label="Adicionar a Torre à tela inicial">
   <span class="sn" style="top:8px;left:62px">❄</span><span class="sn" style="bottom:10px;left:40%;animation-delay:-1.5s">✦</span><span class="sn" style="top:14px;right:44px;animation-delay:-2.5s">❄</span>
   <div class="flake">❄️</div>
@@ -1050,6 +1093,53 @@ function render(){
   else if(tab==='assinaturas')renderSubs();
   else if(tab==='metas')renderGoalsTab();
   else renderBanks();
+  updateDueCard();
+}
+/* ---------- card flutuante: faturas perto de vencer ---------- */
+var DUE_AHEAD=5;
+function dueAlerts(){
+  var out=[],t0=today0(),cardBanks={};
+  (S.cards||[]).forEach(function(c){cardBanks[c.bank]=1;
+    cardBills(c).forEach(function(bl){
+      if(bl.st==='paid')return;
+      if(bl.st==='open'&&bl.days>DUE_AHEAD)return;
+      out.push({kind:'card',id:c.id,ym:bl.dueYm,name:cardLabel(c),val:bl.val,days:bl.days,st:bl.st});
+    })});
+  S.invoices.forEach(function(i){
+    if(i.paid||!i.due||cardBanks[i.bank])return;
+    var d=Math.round((parseD(i.due)-t0)/864e5);if(d>DUE_AHEAD||d<-60)return;
+    var bk=bankById(i.bank);out.push({kind:'inv',id:i.id,month:i.month,ym:i.month,name:bk?bankName(bk):'Fatura',val:i.val,days:d,st:d<0?'late':'open'});
+  });
+  return out.sort(function(a,b){return a.days-b.days});
+}
+var dueMini=false;
+function goDue(a){
+  var dc=$('dueCard');dueMini=true;dc.classList.add('mini');
+  if(a.kind==='card'){ccSel=a.id;setTab('cartoes')}
+  else{cur=a.month;setTab('faturas')}
+  setTimeout(function(){var e=$(a.kind==='card'?'cc-'+a.id:'inv-'+a.id);if(!e)return;
+    var tg=a.kind==='card'&&e.querySelector('.ccfoot')||e;tg.scrollIntoView({behavior:'smooth',block:'center'});e.classList.remove('flash');void e.offsetWidth;e.classList.add('flash');
+    setTimeout(function(){e.classList.remove('flash')},3400)},120);
+  updateDueCard();
+}
+function updateDueCard(){
+  var dc=$('dueCard');if(!dc)return;
+  var al=dueAlerts(),sig=al.map(function(a){return a.kind+a.id+a.st+a.days}).join('|'),hid='';
+  try{hid=sessionStorage.getItem('due-hide')||''}catch(e){}
+  if(!al.length||hid===sig||!KEY){dc.classList.remove('in');return}
+  var late=al.filter(function(a){return a.days<0}).length;
+  dc.classList.toggle('mini',dueMini);
+  $('dueTitle').textContent=dueMini?al.length+(al.length===1?' fatura':' faturas'):al.length===1?(late?'Uma fatura já venceu':'Uma fatura está perto de vencer'):(late?al.length+' faturas pedem atenção':al.length+' faturas perto de vencer');
+  $('dueSub').textContent=late?'Toque pra confirmar se já pagou':'Toque pra ver no site';
+  var ul=$('dueList');ul.textContent='';
+  al.forEach(function(a){var li=el('li');var sp=el('span',null,a.name+' · '+brl.format(a.val));sp.appendChild(el('small',null,' · fatura de '+label(a.ym).split(' ')[0].toLowerCase()));sp.lastChild.style.color='var(--muted)';li.appendChild(sp);
+    li.appendChild(el('em',a.days<0?'b':'w',a.st==='ask'?'venceu · pagou?':daysTxt(a.days)));
+    li.onclick=function(e){e.stopPropagation();goDue(a)};ul.appendChild(li)});
+  dc.classList.remove('all');
+  if(al.length>3){var mo=el('li',null,'');mo.className='more';mo.appendChild(el('span',null,'＋ ver todas ('+al.length+')'));mo.onclick=function(e){e.stopPropagation();dc.classList.add('all');mo.remove()};ul.appendChild(mo)}
+  $('dueHead').onclick=function(){if(dueMini){dueMini=false;updateDueCard();return}goDue(al[0])};
+  $('dueX').onclick=function(e){e.stopPropagation();try{sessionStorage.setItem('due-hide',sig)}catch(x){}dc.classList.remove('in')};
+  if(!dc.classList.contains('in'))setTimeout(function(){dc.classList.add('in')},900);
 }
 function renderProfile(){
   setAv($('meAv'),S.user);
@@ -1582,7 +1672,7 @@ function renderInvoices(){
   var today=today0(); /* antes usava a data de quando a página abriu: deixando aberta de um dia pro outro, o "vence em" ficava errado */
   list.forEach(function(i){
     var bk=bankById(i.bank);
-    var li=el('li','item');
+    var li=el('li','item');li.id='inv-'+i.id;
     var l=logo(bk?bk.name:'Outro',bk?bk.color:'#7c6cf0');
     var box=el('div','d');var t=el('span',null,bk?bankName(bk):'Banco removido');
     if(i.paid)t.appendChild(el('span','tag ok','paga'));
@@ -1820,6 +1910,37 @@ function cardUsage(c){
 }
 function cardMonthTotal(c,ym){var t=0;S.cardBuys.forEach(function(b){if(b.card===c.id)installments(b).forEach(function(i){if(i.dueYm===ym)t+=i.val})});return Math.round(t*100)/100}
 function openInv(c){var ym=buyCloseYm(c,ymd(today0()));return {ym:ym,close:cardClose(c,ym),due:cardDue(c,ym),raw:cardDueRaw(c,ym)}}
+/* faturas já fechadas de um cartão: pede pra confirmar se pagou quando o vencimento chega */
+function billRec(c,dueYm){return S.invoices.filter(function(x){return x.bank===c.bank&&x.month===dueYm})[0]}
+function cardBills(c){
+  var oi=openInv(c),t0=today0(),out=[];
+  for(var k=1;k<=3;k++){
+    var ym=shift(oi.ym,-k),due=cardDue(c,ym),dueYm=ymd(due).slice(0,7),rec=billRec(c,dueYm);
+    var val=rec?rec.val:cardMonthTotal(c,dueYm);if(!rec&&!(val>0))continue;
+    var days=Math.round((due-t0)/864e5),st=rec&&rec.paid?'paid':days>=0?'open':rec?'late':'ask';
+    if(k>1&&(st==='paid'||days<-60))continue;
+    out.push({ym:ym,dueYm:dueYm,close:cardClose(c,ym),due:due,val:val,rec:rec,st:st,days:days});
+  }
+  return out.reverse();
+}
+function setBillPaid(c,bl,paid){
+  var rec=bl.rec||billRec(c,bl.dueYm);
+  if(rec)rec.paid=paid;
+  else{rec={id:uid(),bank:c.bank,month:bl.dueYm,val:bl.val,close:ymd(bl.close),due:ymd(bl.due),paid:paid};S.invoices.push(rec);absorbCardPurchases(rec)}
+  save();render();
+  toast(paid?'Fatura marcada como paga ✦ o limite foi liberado.':'Anotado: a fatura continua em aberto e segue ocupando o limite.');
+}
+function daysTxt(d){return d===0?'vence hoje':d===1?'vence amanhã':d>1?'vence em '+d+' dias':d===-1?'venceu ontem':'venceu há '+(-d)+' dias'}
+function billRow(c,bl){
+  var r=el('div','bill '+bl.st),tx=el('div','bt'),bb=el('div','bb');
+  var nm='Fatura de '+label(bl.dueYm)+' · '+brl.format(bl.val);
+  function btn(cls,txt,fn){var b=el('button',cls,txt);b.type='button';b.onclick=function(e){e.stopPropagation();fn()};bb.appendChild(b)}
+  if(bl.st==='paid'){tx.appendChild(el('span',null,'✓ '+nm+' — paga'));tx.appendChild(el('small',null,'Venceu '+fmtDW(bl.due)));btn('ghost sm','desfazer',function(){setBillPaid(c,bl,false)})}
+  else if(bl.st==='open'){tx.appendChild(el('span',null,nm));tx.appendChild(el('small',null,'Fechou '+fmtDW(bl.close)+' · '+daysTxt(bl.days)+' ('+fmtDW(bl.due)+')'));btn('yes','✓ Já paguei',function(){setBillPaid(c,bl,true)})}
+  else if(bl.st==='ask'){tx.appendChild(el('span',null,'💫 '+nm));tx.appendChild(el('small',null,'Venceu '+fmtDW(bl.due)+'. Você pagou essa fatura?'));btn('yes','✓ Paguei',function(){setBillPaid(c,bl,true)});btn('no','✗ Ainda não',function(){setBillPaid(c,bl,false)})}
+  else{tx.appendChild(el('span',null,'⚠ '+nm+' — em atraso'));tx.appendChild(el('small',null,daysTxt(bl.days)+' ('+fmtDW(bl.due)+')'));btn('yes','✓ Paguei agora',function(){setBillPaid(c,bl,true)})}
+  r.appendChild(tx);r.appendChild(bb);return r;
+}
 function dueTxt(c,ym){var raw=cardDueRaw(c,ym),d=cardDue(c,ym);return fmtDW(d)+(ymd(raw)!==ymd(d)?' — o dia '+raw.getDate()+' é '+whyOff(raw)+', então passa pro próximo dia útil':'')}
 
 /* ---------- aba cartões ---------- */
@@ -1876,7 +1997,7 @@ function gauge(pct,av){
 }
 function cardTile(c){
   var col=cardColor(c),u=cardUsage(c),lim=c.limit||0,pct=lim>0?u/lim*100:0,av=Math.round((lim-u)*100)/100;
-  var t=el('div','cc'+(ccSel===c.id?' on':''));
+  var t=el('div','cc'+(ccSel===c.id?' on':''));t.id='cc-'+c.id;
   t.style.background='linear-gradient(135deg,'+col+'cc 0%,#1a1448 55%,#0b0930 100%)';
   var hd=el('div','cch');hd.appendChild(logo(bankById(c.bank)?bankById(c.bank).name:'Outro',col));
   var nm=el('b',null,cardLabel(c));hd.appendChild(nm);
@@ -1896,23 +2017,11 @@ function cardTile(c){
   var oi=openInv(c);
   inf.appendChild(el('small',null,'◐ Fatura aberta fecha '+fmtDW(oi.close)+' · '+inDays(oi.close)));
   inf.appendChild(el('small',null,'★ Vence '+dueTxt(c,oi.ym)));
-  var prev=shift(oi.ym,-1),pd=cardDue(c,prev);
-  if(pd>=today0()){var pt=cardMonthTotal(c,ymd(pd).slice(0,7));if(pt>0)inf.appendChild(el('small',null,'Fatura já fechada: '+brl.format(pt)+' · vence '+fmtDW(pd)))}
   inf.appendChild(el('small',null,'🌟 Melhor dia pra comprar: dia '+c.closeDay));
   bd.appendChild(inf);t.appendChild(bd);
-  var ft=el('div','ccfoot'),mt=cardMonthTotal(c,cur);
-  var inv=S.invoices.filter(function(i){return i.bank===c.bank&&i.month===cur})[0];
-  var curHit=[shift(cur,-2),shift(cur,-1),cur].filter(function(ym){return ymd(cardDue(c,ym)).slice(0,7)===cur})[0],gone=curHit&&cardDue(c,curHit)<today0();
-  ft.appendChild(el('span',null,'Fatura de '+label(cur)+': '+(inv?brl.format(inv.val)+(inv.paid?' (paga)':' (lançada)'):brl.format(mt)+(gone?' (já venceu)':' (prevista)'))));
-  if(!inv&&mt>0&&!gone){
-    var lb=el('button','ghost sm','→ lançar em Faturas');lb.type='button';
-    lb.onclick=function(e){e.stopPropagation();
-      var hit=[shift(cur,-2),shift(cur,-1),cur].filter(function(ym){return ymd(cardDue(c,ym)).slice(0,7)===cur})[0];if(!hit)return;
-      var ni={id:uid(),bank:c.bank,month:cur,val:mt,close:ymd(cardClose(c,hit)),due:ymd(cardDue(c,hit)),paid:false};
-      S.invoices.push(ni);absorbCardPurchases(ni);save();render();toast('Fatura de '+label(cur)+' lançada na aba Faturas ✦');
-    };
-    ft.appendChild(lb);
-  }
+  var ft=el('div','ccfoot'),bills=cardBills(c);
+  if(!bills.length)ft.appendChild(el('span',null,'Nenhuma fatura fechada pendente ✦'));
+  bills.forEach(function(bl){ft.appendChild(billRow(c,bl))});
   t.appendChild(ft);
   t.onclick=function(){ccSel=ccSel===c.id?'':c.id;renderCards()};
   t.onpointermove=function(e){if(e.pointerType!=='mouse')return;var r=t.getBoundingClientRect(),px=(e.clientX-r.left)/r.width,py=(e.clientY-r.top)/r.height;
