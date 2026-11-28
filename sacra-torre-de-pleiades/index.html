@@ -1894,7 +1894,10 @@ function cardById(id){for(var i=0;i<S.cards.length;i++)if(S.cards[i].id===id)ret
 function cardLabel(c){var b=bankById(c.bank);return (b?b.name:'Cartão')+(c.name?' · '+c.name:'')}
 function cardColor(c){var b=bankById(c.bank);return b?b.color:'#7c6cf0'}
 function dayIn(ym,day){var p=ym.split('-');var last=new Date(+p[0],+p[1],0).getDate();return new Date(+p[0],+p[1]-1,Math.min(day,last))}
-function cardClose(c,ym){return dayIn(ym,c.closeDay)}  /* fatura identificada pelo mês em que fecha */
+function cardClose(c,ym){
+  /* cadastrado pelo vencimento: fecha exatamente N dias antes do vencimento (respeita meses de 28/30/31 dias) */
+  if(c.base==='due'&&c.gap>0&&c.dueDay){var dym=c.dueDay-c.gap<1?shift(ym,1):ym;return addDays(dayIn(dym,c.dueDay),-c.gap)}
+  return dayIn(ym,c.closeDay)}  /* fatura identificada pelo mês em que fecha */
 function cardDueRaw(c,ym){
   if(c.dueMode==='fixed')return dayIn(c.dueDay>c.closeDay?ym:shift(ym,1),c.dueDay);
   return addDays(cardClose(c,ym),c.dueAfter||7);
@@ -2077,7 +2080,7 @@ function cardTile(c){
   else inf.appendChild(el('span',null,'Limite '+brl.format(lim)));
   inf.appendChild(el('span',null,'Usado '+brl.format(u)));
   var oi=openInv(c);
-  inf.appendChild(el('small',null,'🌟 Melhor dia pra comprar: dia '+c.closeDay));
+  inf.appendChild(el('small',null,'🌟 Melhor dia pra comprar: dia '+oi.close.getDate()));
   bd.appendChild(inf);t.appendChild(bd);
   var ft=el('div','ccfoot'),bills=cardBills(c);
   var eb=extraBuyAsks(c);
@@ -2131,7 +2134,7 @@ function ccBaseUpd(){
   var b=$('ccBase').value;
   $('ccDayLbl').textContent=b==='due'?'Dia do vencimento':'Dia do fechamento';
   $('ccGapLbl').textContent=b==='close'?'Vence quantos dias depois?':b==='due'?'Fecha quantos dias antes?':'Dia do vencimento';
-  $('ccBaseHint').textContent=b==='both'?'':'Não sabe a diferença? A maioria dos bancos fecha uns 7 a 10 dias antes de vencer — deixei 7, dá pra mudar.';
+  $('ccBaseHint').textContent=b==='both'?'':'Não sabe a diferença? A maioria dos bancos fecha uns 7 dias antes de vencer (o Nubank é 7) — deixei 7, dá pra mudar.';
 }
 function ccPrevUpd(){
   ccBaseUpd();
