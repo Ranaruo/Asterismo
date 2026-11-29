@@ -450,6 +450,7 @@ button.icon-only{padding:7px;min-width:34px}
   <h3>🎞 ADICIONAR AO ACERVO</h3>
   <div class="hint">Escolha <b>um vídeo</b> e o site faz o resto: envia pro R2 e tira de dentro dele as legendas e os áudios (original e dublado). Ou escolha <b>a pasta inteira</b> e cada vídeo vira um episódio.</div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px"><button type="button" data-up="aLeg" data-i="film">Escolher um vídeo</button><button type="button" id="aFolder" data-i="folder-open">Escolher a pasta toda</button></div>
+  <div class="urlbar" style="margin-top:10px"><input id="aFromUrl" type="url" placeholder="…ou cole o link direto do vídeo (.mp4/.mkv, Google Drive, Dropbox)"><button type="button" id="aFromGo" class="ghost" data-i="download">Guardar do link</button></div>
   <label class="hint" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;cursor:pointer"><input type="checkbox" id="aConv" checked style="width:auto;margin-top:2px"> <span>Converter vídeos <b>x265/H.265</b> para <b>H.264</b> antes de enviar (toca em qualquer celular, tablet e PC). Feito no seu PC, leva alguns minutos por episódio.</span></label>
   <div class="row" style="display:grid;gap:10px;margin-top:10px">
     <div><label for="aTit">Título do episódio</label><input id="aTit" type="text" maxlength="160" placeholder="Ex.: O começo de tudo"></div>
@@ -2011,6 +2012,80 @@ $('aDirIn').addEventListener('change',function(){
   ch.then(function(){dirBusy=false;$('aGo').disabled=false;$('aFolder').disabled=false;$('aUpB').style.width='100%';
     $('aUpT').textContent='Pronto: '+ok+' episódio(s) no acervo'+(rep?' (substituí '+rep+' versão(ões) antiga(s))':'')+(fail?' · '+fail+' com erro':'')+'.';acvFetch();if(ok)toast('“'+serie+'”: '+ok+' episódio(s) no acervo ✦',4000)});
 });
+/* guardar no acervo a partir de um LINK DIRETO de vídeo: o servidor copia pro R2 em partes; .mkv é processado aqui (áudios, legendas, H.264) */
+function normLink(u){
+  u=u.trim();var m=u.match(/drive\.google\.com\/(?:file\/d\/|open\?id=|uc\?(?:export=download&)?id=)([\w-]{20,})/);
+  if(m)return 'https://drive.usercontent.google.com/download?id='+m[1]+'&export=download&confirm=t';
+  if(/^https:\/\/(www\.)?dropbox\.com\//.test(u))return u.replace(/([?&])dl=0/,'$1dl=1').replace(/^(?!.*[?&]dl=1)(.*)$/,function(x){return x+(x.indexOf('?')<0?'?':'&')+'dl=1'});
+  return u;
+}
+function r2c(body){
+  return sb.functions.invoke('r2-copy',{body:body}).then(function(r){
+    var d=r.data;if(d&&!d.error&&!r.error)return d;
+    if(d&&d.error)throw new Error(d.error);
+    if(r.error&&r.error.context&&r.error.context.json)return r.error.context.json().then(function(j){throw new Error(j.error||'falhou')});
+    throw new Error((r.error&&r.error.message)||'falhou');
+  });
+}
+function acvInsertFrom(o,fname,serie){
+  var base=fname.replace(/\.[^.]+$/,''),tit=($('aTit').value.trim()||base.replace(/[_.]+/g,' ').trim()).slice(0,160),ep=$('aEp').value.trim()||fileEp(fname)||null;
+  return sb.from('acervo').insert({titulo:tit,serie:serie||null,episodio:ep,url_leg:o.url,url_dub:null,legendas:o.legendas||[],audios:o.audios||[],aud_leg:o.aud_leg||null,aud_dub:o.aud_dub||null}).then(function(r){
+    if(r.error)throw new Error(r.error.message);return acvReplaceOld(serie||null,ep,tit).then(function(){return tit});
+  });
+}
+var urlBusy=false;
+$('aFromGo').onclick=function(){
+  var raw=$('aFromUrl').value.trim();$('aErr').textContent='';
+  if(!raw){$('aErr').textContent='Cole o link direto do vídeo.';return}
+  if(/^magnet:|\.torrent(\?|$)/i.test(raw)){$('aErr').textContent='Magnet e torrent não são aceitos. Use o link direto do arquivo de vídeo.';return}
+  if(!/^https?:\/\//i.test(raw)){$('aErr').textContent='O link precisa começar com https://';return}
+  if(urlBusy||upXhr||dirBusy){toast('Espere o envio atual terminar.');return}
+  if(!acvUser){acvAfter=function(){$('acvAdd').click()};$('logM').classList.remove('hide');return}
+  var url=normLink(raw),serie=$('aSer').value.trim()||null,st=null,d=null;
+  urlBusy=true;$('aGo').disabled=true;$('aFromGo').disabled=true;$('aUpW').classList.remove('hide');$('aUpL').textContent='';
+  var prog=function(t,p){$('aUpT').textContent=t;if(p!=null)$('aUpB').style.width=(p*100).toFixed(1)+'%'};
+  prog('Conferindo o link…',0);
+  r2c({action:'probe',url:url}).then(function(x){
+    d=x;var nm=d.name||'video';if(!/\.[a-z0-9]{2,4}$/i.test(nm))nm+=/matroska/.test(d.type)?'.mkv':'.mp4';d.name=nm;
+    if(!/^video\/|matroska|octet-stream|application\/mp4/i.test(d.type||'')&&!/\.(mkv|mp4|m4v|webm|mov)$/i.test(nm))throw new Error('esse link não parece ser de um vídeo ('+(d.type||'tipo desconhecido')+').');
+    if(!d.ranges&&d.size>180*1048576)throw new Error('esse site não deixa copiar o arquivo em partes e ele é grande. Baixe no PC e envie pelo botão de cima.');
+    return r2c({action:'start',name:nm,type:/matroska|\.mkv$/i.test(d.type+nm)?'video/x-matroska':'video/mp4'});
+  }).then(function(s){
+    st=s;var PART=32*1048576,parts=[],done=0,t0=Date.now();
+    if(!d.ranges||!d.size){prog('Copiando o vídeo pro seu R2…',null);return r2c({action:'part',key:st.key,uploadId:st.uploadId,n:1,url:d.finalUrl||url,whole:true}).then(function(r){parts.push({n:1,etag:r.etag})}).then(function(){return parts})}
+    var N=Math.ceil(d.size/PART),next=1;
+    function one(n,tries){var a=(n-1)*PART,b=Math.min(d.size,n*PART)-1;
+      return r2c({action:'part',key:st.key,uploadId:st.uploadId,n:n,url:d.finalUrl||url,start:a,end:b}).then(function(r){
+        parts.push({n:n,etag:r.etag});done+=b-a+1;var el=(Date.now()-t0)/1000,sp=done/Math.max(1,el),left=(d.size-done)/Math.max(1,sp);
+        prog('Copiando pro seu R2 — '+Math.round(done/d.size*100)+'% de '+(d.size/1073741824).toFixed(2)+' GB · falta '+(left>90?Math.round(left/60)+' min':Math.round(left)+' s'),done/d.size);
+      }).catch(function(e){if(tries<3)return new Promise(function(r){setTimeout(r,1500*tries)}).then(function(){return one(n,tries+1)});throw e})}
+    function worker(){if(next>N)return Promise.resolve();var n=next++;return one(n,1).then(worker)}
+    return Promise.all([worker(),worker(),worker()]).then(function(){return parts});
+  }).then(function(parts){
+    prog('Juntando as partes…',1);return r2c({action:'finish',key:st.key,uploadId:st.uploadId,parts:parts});
+  }).then(function(){
+    var mkv=/\.(mkv|webm)$/i.test(d.name)||/matroska|webm/i.test(d.type||'');
+    if(!mkv)return acvInsertFrom({url:st.publicUrl},d.name,serie).then(function(t){return {t:t,msg:'guardado direto'}});
+    /* .mkv: traz pro navegador, separa áudios/legendas, converte H.265 → H.264 e envia o .mp4 pronto */
+    prog('Baixando pro seu PC pra preparar (áudios, legendas, H.264)…',0);
+    return fetch(st.publicUrl).then(function(res){
+      if(!res.ok)throw new Error('não consegui ler a cópia ('+res.status+')');
+      var total=+res.headers.get('content-length')||d.size,got=0,chunks=[],rd=res.body.getReader();
+      function pump(){return rd.read().then(function(x){if(x.done)return;chunks.push(x.value);got+=x.value.length;prog('Baixando pro seu PC pra preparar… '+Math.round(got/total*100)+'%',got/total);return pump()})}
+      return pump().then(function(){return new File(chunks,d.name,{type:'video/x-matroska'})});
+    }).then(function(file){return processVideo(file,prog)}).then(function(o){
+      return acvInsertFrom(o,d.name,serie).then(function(t){r2c({action:'delete',key:st.key}).catch(function(){});return {t:t,msg:o.msg}});
+    });
+  }).then(function(r){
+    urlBusy=false;$('aGo').disabled=false;$('aFromGo').disabled=false;$('aFromUrl').value='';
+    prog('✓ “'+r.t+'” está no acervo'+(r.msg?' · '+r.msg:'')+'.',1);acvFetch();toast('Guardado no acervo ✦');
+  }).catch(function(e){
+    urlBusy=false;$('aGo').disabled=false;$('aFromGo').disabled=false;
+    if(st&&st.uploadId)r2c({action:'abort',key:st.key,uploadId:st.uploadId}).catch(function(){});
+    $('aUpW').classList.add('hide');$('aErr').textContent='Não consegui guardar do link: '+(e.message||e);
+  });
+};
+
 /* tira as legendas de texto e os áudios de dentro do .mkv (no seu PC) e sobe pro R2 */
 function toVtt(cues){
   function ts(x){x=Math.max(0,x);var h=Math.floor(x/3600),m=Math.floor(x%3600/60),s=(x%60).toFixed(3);return (h<10?'0':'')+h+':'+(m<10?'0':'')+m+':'+(s<10?'0':'')+s}
@@ -2104,7 +2179,7 @@ function mkvUpload(pp,f,prog){
     if(pp.hevc)bits.push('⚠ vídeo H.265 (x265): em alguns PCs fica tela preta; o ideal é H.264');out.msg=bits.join(' + ')+(pp.img&&out.legendas.length?' ('+pp.img+' legenda(s) em imagem ficaram de fora)':'')+pp.badA;return out;
   });
 }
-window.addEventListener('beforeunload',function(e){if(upXhr||dirBusy){e.preventDefault();e.returnValue=''}});
+window.addEventListener('beforeunload',function(e){if(upXhr||dirBusy||urlBusy){e.preventDefault();e.returnValue=''}});
 $('aGo').onclick=function(){
   var t=$('aTit').value.trim(),lg=$('aLeg').value.trim(),db=$('aDub').value.trim();
   if(!t){$('aErr').textContent='Dê um título.';return}
