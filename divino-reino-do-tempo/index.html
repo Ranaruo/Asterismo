@@ -3330,7 +3330,7 @@ window.addEventListener('message',function(e){
 
 
 /* Capi: dicas desta página */
-(function(){var e=document.querySelector('.capi-empty');if(e)e.innerHTML=DV.capi();var jc=$('joinCapi');if(jc){jc.innerHTML=DV.capi();jc.onclick=function(){var b=document.querySelector('.capi-b');if(b)b.click()}}
+(function(){if(!DV.capi)return;var e=document.querySelector('.capi-empty');if(e)e.innerHTML=DV.capi();var jc=$('joinCapi');if(jc){jc.innerHTML=DV.capi();jc.onclick=function(){var b=document.querySelector('.capi-b');if(b)b.click()}}
 DV.dicas=[
  function(){var n=(me.name||'').split(' ')[0];return 'Oi'+(n?', <b>'+DV.esc(n)+'</b>':'')+'! Eu sou a <b>Capi</b>, a capivara estelar do reino ✦ Crie uma sala e mande o código pros amigos.'},
  'Na <b>chamada</b> você entra só ouvindo. Toque no microfone quando quiser falar.',

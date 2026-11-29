@@ -580,7 +580,9 @@ function renderVazio(){$('mTitle').textContent='';$('msgs').innerHTML='<div clas
 /* ---------- início ---------- */
 $('cfgBtn').onclick=function(){DV.openSettings()};
 DV.dicas=['Oi! Eu sou a <b>Capi</b> ✦ Crie um grupo no <b>+</b> e convide seus amigos.','Arraste ou cole (Ctrl+V) uma foto ou arquivo pra mandar no canal.','Link de vídeo no chat vira botão <b>Assistir junto no Chamado</b>.'];
+var startedFor=null;
 function start(){
+  if(startedFor===user.id)return;startedFor=user.id;
   $('gate').classList.add('hide');$('app').classList.remove('hide');
   ensurePerfil().then(function(){
     var m=location.hash.match(/entrar=([A-Z0-9]{7})/i);
@@ -589,7 +591,7 @@ function start(){
   });
   rtStart();
 }
-function stop(){$('app').classList.add('hide');$('gate').classList.remove('hide');if(rt){sb.removeChannel(rt);rt=null}grupos=[];gAtual=null}
+function stop(){startedFor=null;$('app').classList.add('hide');$('gate').classList.remove('hide');if(rt){sb.removeChannel(rt);rt=null}grupos=[];gAtual=null}
 if(!sb){$('gate').classList.remove('hide');$('gate').querySelector('.hint').textContent='O site ainda não está configurado.';return}
 sb.auth.getSession().then(function(r){user=r.data.session?r.data.session.user:null;if(user)start();else stop()});
 sb.auth.onAuthStateChange(function(ev,s){var was=user&&user.id;user=s?s.user:null;if((user&&user.id)!==was){if(user)start();else stop()}});
