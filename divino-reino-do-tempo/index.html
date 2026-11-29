@@ -365,7 +365,7 @@ button.icon-only{padding:7px;min-width:34px}
             <div id="acvList" class="acvlist"><div class="hint">Abrindo o acervo…</div></div>
           </div>
           <div class="pane hide" id="pLink">
-            <div class="urlbar"><input id="url" type="text" placeholder="Cole aqui: YouTube, Spotify, .mp4 ou magnet:?"><button id="urlGo">▶ Pôr na sala</button></div>
+            <div class="urlbar"><input id="url" type="text" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" inputmode="url" placeholder="Cole aqui: YouTube, Spotify, .mp4 ou magnet:?"><button id="urlGo">▶ Pôr na sala</button></div>
             <div class="srcs"><span>▶ YouTube</span><span>♫ YouTube Music</span><span>♫ Spotify (música, álbum, playlist, podcast)</span><span>🎞 .mp4 / .webm</span><span>🧲 magnet:?</span></div>
             <div class="hint" id="linkHint">Play, pausa e avanço valem para todos. Volume e mudo são só seus.</div>
             <div id="magnetBox" class="card hide" style="background:rgba(255,255,255,.04);padding:12px;margin-top:4px">
@@ -790,13 +790,16 @@ function makeMagnet(magnetUri,host){
 function parseVideo(u){
   u=(u||'').trim();if(!u)return null;
   if(/^magnet:\?/i.test(u))return{kind:'magnet',uri:u};
-  var m=u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+  if(/^[a-z]+:\/\//i.test(u))u=u.replace(/^[a-z]+:/i,function(x){return x.toLowerCase()});
+  var m=u.match(/(?:youtube(?:-nocookie)?\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/|v\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/i);
   if(m)return{kind:'yt',id:m[1]};
   if(/^acervo:[0-9a-f-]{36}$/i.test(u))return{kind:'acv',id:u.slice(7)};
   var sp=u.match(/open\.spotify\.com\/(?:intl-[a-z-]+\/)?(?:embed\/)?(track|album|playlist|episode|show|artist)\/([A-Za-z0-9]+)/)||u.match(/^spotify:(track|album|playlist|episode|show|artist):([A-Za-z0-9]+)$/);
   if(sp)return{kind:'sp',uri:'spotify:'+sp[1]+':'+sp[2],type:sp[1]};
   if(/^https?:\/\/.+\.(mp4|webm|ogv|ogg|m4v|mov|mkv)(\?.*)?(#.*)?$/i.test(u))return{kind:'file',url:u};
   if(/^https:\/\/pub-[a-z0-9]+\.r2\.dev\/./i.test(u))return{kind:'file',url:u};
+  /* qualquer outro link http(s) (Drive, Dropbox, servidores sem extensão): tenta tocar como arquivo de vídeo */
+  if(/^https?:\/\/[^\s]+$/i.test(u)&&!/(^|\.)(youtube\.com|youtu\.be|spotify\.com)\//i.test(u.replace(/^https?:\/\//i,'')))return{kind:'file',url:typeof normLink==='function'?normLink(u):u};
   return null;
 }
 
@@ -822,7 +825,7 @@ function loadVideo(url,silent){
     if(!silent){send({t:'load',url:url});sys('Você colocou “'+nowLabel+'” do acervo.')}
     addHist(url);ui();return true;
   }
-  nowLabel=pv.kind==='magnet'?parseMagnetInfo(pv.uri).name:pv.kind==='sp'?({track:'Música',album:'Álbum',playlist:'Playlist',episode:'Episódio de podcast',show:'Podcast',artist:'Artista'}[pv.type]+' do Spotify'):pv.kind==='yt'?'Vídeo do YouTube':decodeURIComponent((pv.url.split('?')[0].split('/').pop())||'Vídeo');
+  nowLabel=pv.kind==='magnet'?parseMagnetInfo(pv.uri).name:pv.kind==='sp'?({track:'Música',album:'Álbum',playlist:'Playlist',episode:'Episódio de podcast',show:'Podcast',artist:'Artista'}[pv.type]+' do Spotify'):pv.kind==='yt'?'Vídeo do YouTube':/drive\.(usercontent\.)?google/.test(pv.url)?'Vídeo do Google Drive':decodeURIComponent((pv.url.split('?')[0].split('/').pop())||'Vídeo');
   cur=pv.kind==='magnet'?makeMagnet(pv.uri,host):pv.kind==='yt'?makeYT(pv.id,host):pv.kind==='sp'?makeSP(pv.uri,host):makeFile(pv.url,host);
   curUrl=url;want=false;applyVol();
   if(pv.kind==='sp'&&!silent)sys('Spotify: cada um precisa estar logado no Spotify neste navegador pra ouvir a música inteira (sem login toca só 30 s). O volume do Spotify é o do aparelho.');
