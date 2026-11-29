@@ -2893,7 +2893,7 @@ DV.sections.unshift({id:'perfil',nome:'Perfil',icon:'user-round-pen',render:func
   draw();el2.appendChild(w);
 }});
 DV.sections.push({id:'chamada',nome:'Chamada',icon:'phone',render:function(el2){
-  var p=document.createElement('p');p.className='dv-hint';p.textContent='A chamada é opcional: só entra quem tocar no botão de telefone. O áudio não sobe nem desce sozinho (o controle automático de volume fica desligado).';el2.appendChild(p);
+  var p=document.createElement('p');p.className='dv-hint';p.textContent='A chamada é opcional e você entra só ouvindo. O microfone só abre quando você se desmuta — mutado, ele fica fechado de verdade e o som do vídeo continua normal. Quando o microfone está aberto, o celular entra em “modo ligação” e o som do vídeo pode ficar um pouco mais baixo; com fone e a opção “Com fone” isso diminui.';el2.appendChild(p);
   var r=document.createElement('div');r.className='dv-row';r.innerHTML='<span class="dv-rt"><b>Volume das vozes <em>'+DV.cfg('vozVol')+'%</em></b><small>Padrão pra todo mundo. Dá pra ajustar cada pessoa tocando na foto dela na chamada.</small></span>';
   var i=document.createElement('input');i.type='range';i.min=0;i.max=200;i.value=DV.cfg('vozVol');i.className='dv-range';i.oninput=function(){r.querySelector('em').textContent=this.value+'%';DV.setCfg('vozVol',+this.value);Object.keys(vc.peers).forEach(function(k){if(vc.vol[k]==null)vcSetVol(k,null)})};r.appendChild(i);el2.appendChild(r);
   var s=document.createElement('div');s.className='dv-row';s.innerHTML='<span class="dv-rt"><b>Microfone</b><small>“Fone” tira todo processamento: som mais natural e estável, mas use fone de ouvido pra não dar eco.</small></span>';
@@ -2910,31 +2910,44 @@ function vcMunge(sdp){
   return sdp.replace(/a=fmtp:(\d+) (.*minptime.*)/g,function(l,pt,p){if(!/useinbandfec/.test(p))p+=';useinbandfec=1';p=p.replace(/;?usedtx=\d/,'')+';usedtx=0;stereo=0;maxaveragebitrate=40000';return 'a=fmtp:'+pt+' '+p});
 }
 function vcConstraints(){var fone=DV.cfg('vozProc')==='fone';return {audio:{echoCancellation:!fone,noiseSuppression:!fone,autoGainControl:false,channelCount:1,sampleRate:48000}}}
+/* O microfone só fica aberto enquanto você está DESmutado. Mutado, ele é fechado de verdade:
+   assim o celular/PC sai do “modo ligação” (som abafado, baixo, outros apps travando) e o vídeo volta ao normal. */
+function vcSetSession(t){try{if(navigator.audioSession)navigator.audioSession.type=t}catch(e){}}
 function vcJoin(){
   if(vc.on)return;if(!ch){toast('Entre numa sala primeiro.');return}
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('Seu navegador não deixa usar o microfone.');return}
-  vcCtx();
-  try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}
-  navigator.mediaDevices.getUserMedia(vcConstraints()).then(function(ms){
-    vc.ms=ms;vc.on=true;vc.muted=false;
+  if(!window.RTCPeerConnection){toast('Seu navegador não suporta chamada.');return}
+  vcCtx();vc.on=true;vc.muted=true;vc.track=null;vcSetSession('playback');
+  send({t:'vc',k:'join',mute:true,prof:myProfMini()});sys('Você entrou na chamada ouvindo 🎧 Toque no microfone pra falar.');renderVc();keepAlive();
+}
+function vcMicOn(){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('Seu navegador não deixa usar o microfone.');return Promise.reject()}
+  vcSetSession('play-and-record');
+  return navigator.mediaDevices.getUserMedia(vcConstraints()).then(function(ms){
+    if(!vc.on||vc.muted===true&&vc._want===false){ms.getTracks().forEach(function(t){t.stop()});return}
     var tr=ms.getAudioTracks()[0];try{tr.contentHint='speech'}catch(e){}
-    /* medidor da sua voz (só pra mostrar quando você fala) */
-    try{var src=vc.ctx.createMediaStreamSource(ms),an=vc.ctx.createAnalyser();an.fftSize=512;src.connect(an);vc.myAn=an}catch(e){}
-    send({t:'vc',k:'join',mute:false,prof:myProfMini()});sys('Você entrou na chamada 🎙');renderVc();keepAlive(true);
-  }).catch(function(e){toast(e&&e.name==='NotAllowedError'?'O microfone foi bloqueado. Libere nas permissões do site.':'Não consegui abrir o microfone.')});
+    vc.track=tr;vc.ms=ms;
+    try{var src=vc.ctx.createMediaStreamSource(ms),an=vc.ctx.createAnalyser();an.fftSize=512;src.connect(an);vc.myAn=an;vc.mySrc=src}catch(e){}
+    Object.keys(vc.peers).forEach(function(k){var sd=vcSender(vc.peers[k]);if(sd)sd.replaceTrack(tr).catch(function(){})});
+  }).catch(function(e){vcSetSession('playback');toast(e&&e.name==='NotAllowedError'?'O microfone foi bloqueado. Libere nas permissões do site.':'Não consegui abrir o microfone.');throw e});
+}
+function vcMicOff(){
+  Object.keys(vc.peers).forEach(function(k){var sd=vcSender(vc.peers[k]);if(sd)sd.replaceTrack(null).catch(function(){})});
+  if(vc.ms)vc.ms.getTracks().forEach(function(t){t.stop()});
+  try{vc.mySrc&&vc.mySrc.disconnect()}catch(e){}
+  vc.ms=null;vc.track=null;vc.myAn=null;vc.mySrc=null;vcSetSession('playback');
 }
 function vcLeave(silent){
   if(!vc.on)return;vc.on=false;
   Object.keys(vc.peers).forEach(vcDrop);
-  if(vc.ms)vc.ms.getTracks().forEach(function(t){t.stop()});vc.ms=null;vc.myAn=null;
-  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
-  if(!silent)send({t:'vc',k:'leave'});vc.who={};renderVc();keepAlive(false);
+  vcMicOff();vcSetSession('auto');
+  if(!silent)send({t:'vc',k:'leave'});vc.who={};renderVc();keepAlive();
 }
 function vcDrop(pid){var p=vc.peers[pid];if(!p)return;try{p.pc.close()}catch(e){}try{p.g&&p.g.disconnect()}catch(e){}if(p.a){p.a.srcObject=null;p.a.remove()}delete vc.peers[pid]}
-function vcPeer(pid){
+function vcSender(p){var t=p.pc.getTransceivers().filter(function(x){return x.receiver&&x.receiver.track&&x.receiver.track.kind==='audio'})[0];return t&&t.sender}
+function vcPeer(pid,offerer){
   if(vc.peers[pid])return vc.peers[pid];
   var pc=new RTCPeerConnection({iceServers:ICE}),p={pc:pc,a:null,g:null,an:null,rd:false,ice:[]};vc.peers[pid]=p;
-  vc.ms.getTracks().forEach(function(t){pc.addTrack(t,vc.ms)});
+  if(offerer){var tx=pc.addTransceiver('audio',{direction:'sendrecv'});if(vc.track)tx.sender.replaceTrack(vc.track).catch(function(){})}
   pc.onicecandidate=function(e){if(e.candidate)send({t:'vc',k:'ice',to:pid,d:e.candidate.toJSON?e.candidate.toJSON():e.candidate})};
   pc.onconnectionstatechange=function(){if(pc.connectionState==='failed'){vcDrop(pid);if(vc.on&&me.id<pid)setTimeout(function(){vcCall(pid)},1500)}renderVc()};
   pc.ontrack=function(e){
@@ -2952,7 +2965,7 @@ function vcVolOf(pid){if(vc.sil[pid])return 0;var v=vc.vol[pid];if(v==null)v=DV.
 function vcSetVol(pid,v){if(v!=null)vc.vol[pid]=v;var p=vc.peers[pid];if(p&&p.g){var c=vcCtx();p.g.gain.setTargetAtTime(vcVolOf(pid),c.currentTime,.05)}}
 function vcSil(pid,v){vc.sil[pid]=v==null?!vc.sil[pid]:!!v;vcSetVol(pid,vc.vol[pid]==null?null:vc.vol[pid]);renderVc();toast(vc.sil[pid]?'Você silenciou '+((vc.who[pid]||{}).name||'essa pessoa')+' (só pra você)':'Voz de '+((vc.who[pid]||{}).name||'essa pessoa')+' de volta',1800)}
 function vcCall(pid){
-  var p=vcPeer(pid);
+  var p=vcPeer(pid,true);
   p.pc.createOffer().then(function(o){o.sdp=vcMunge(o.sdp);return p.pc.setLocalDescription(o).then(function(){send({t:'vc',k:'offer',to:pid,d:{type:o.type,sdp:o.sdp}})})}).catch(function(e){console.warn('vc offer',e)});
 }
 function vcMsg(m){
@@ -2961,14 +2974,15 @@ function vcMsg(m){
   if(m.k==='leave'){delete vc.who[pid];vcDrop(pid);renderVc();return}
   if(m.k==='mute'){if(vc.who[pid])vc.who[pid].mute=!!m.v;renderVc();return}
   if(!vc.on)return;
-  if(m.k==='offer'){var p=vcPeer(pid);p.pc.setRemoteDescription(m.d).then(function(){vcRd(p);return p.pc.createAnswer()}).then(function(a){a.sdp=vcMunge(a.sdp);return p.pc.setLocalDescription(a).then(function(){send({t:'vc',k:'answer',to:pid,d:{type:a.type,sdp:a.sdp}})})}).catch(function(e){console.warn('vc ans',e)});return}
+  if(m.k==='offer'){var p=vcPeer(pid,false);p.pc.setRemoteDescription(m.d).then(function(){vcRd(p);var t=p.pc.getTransceivers()[0];if(t){try{t.direction='sendrecv'}catch(e){}if(vc.track)t.sender.replaceTrack(vc.track).catch(function(){})}return p.pc.createAnswer()}).then(function(a){a.sdp=vcMunge(a.sdp);return p.pc.setLocalDescription(a).then(function(){send({t:'vc',k:'answer',to:pid,d:{type:a.type,sdp:a.sdp}})})}).catch(function(e){console.warn('vc ans',e)});return}
   if(m.k==='answer'){var q=vc.peers[pid];if(q)q.pc.setRemoteDescription(m.d).then(function(){vcRd(q)}).catch(function(){});return}
-  if(m.k==='ice'){var r=vc.peers[pid]||vcPeer(pid);if(r.rd)r.pc.addIceCandidate(m.d).catch(function(){});else r.ice.push(m.d);return}
+  if(m.k==='ice'){var r=vc.peers[pid]||vcPeer(pid,false);if(r.rd)r.pc.addIceCandidate(m.d).catch(function(){});else r.ice.push(m.d);return}
 }
 function vcMute(v){
-  if(!vc.on)return;vc.muted=v==null?!vc.muted:!!v;
-  if(vc.ms)vc.ms.getAudioTracks().forEach(function(t){t.enabled=!vc.muted});
-  send({t:'vc',k:'mute',v:vc.muted});renderVc();toast(vc.muted?'Microfone desligado':'Microfone ligado',1500);
+  if(!vc.on||vc._busy)return;var want=v==null?!vc.muted:!!v;if(want===vc.muted)return;
+  if(want){vc._want=false;vc.muted=true;vcMicOff();send({t:'vc',k:'mute',v:true});renderVc();toast('Microfone desligado (som do vídeo volta ao normal)',1600);return}
+  vc._busy=true;vc._want=true;
+  vcMicOn().then(function(){vc._busy=false;if(!vc.on||!vc.track)return;vc.muted=false;send({t:'vc',k:'mute',v:false});renderVc();toast('Microfone ligado',1200)},function(){vc._busy=false;renderVc()});
 }
 function renderVc(){
   var d=$('vcDock'),b=$('vcBtn');
