@@ -415,6 +415,11 @@ body[data-barra=arco] #seek::-moz-range-progress{background:linear-gradient(90de
 .acvser .acvhd{position:relative}.acvser .acvhd .qall,.acvser .acvhd .qinfo{width:100%;justify-content:center}
 .acvser .acveps{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:10px;align-content:start}
 @media(max-width:700px){.acvser{grid-template-columns:1fr;gap:12px}.acvser .acvhd{flex-direction:row;align-items:flex-start;flex-wrap:wrap}.acvser .acvhd .capa{width:84px;height:120px}.acvhn{flex:1;width:auto}.acvser .acvhd .qall{width:auto}}
+.cor-b{display:flex;gap:8px;margin-bottom:12px}.cor-b input{flex:1}
+.cor-l{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;max-height:60vh;overflow:auto}
+.cor-it{display:flex!important;flex-direction:column;align-items:stretch!important;gap:4px!important;padding:6px!important;background:rgba(255,255,255,.04)!important;border:1px solid var(--panel-b)!important;border-radius:12px 4px 12px 4px!important;text-align:left;white-space:normal!important;box-shadow:none!important}
+.cor-it:hover{border-color:var(--gold)!important}.cor-it img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px}.cor-it b{font-size:12.5px;line-height:1.25}.cor-it small{font-size:11px;color:var(--muted);font-weight:400}
+.cor-n{align-self:flex-start;margin-top:6px;font-size:12px!important}
 </style>
 </head>
 <body>
@@ -2154,7 +2159,7 @@ function obraInfo(obra){
 }
 function capaBusca(obra){return obraInfo(obra).then(function(i){return i&&i.u||null})}
 function capaEl(obra,ep){
-  var d=el('span','capa');d.innerHTML='<i>'+DV.esc((obra||'?').trim().charAt(0).toUpperCase())+'</i>'+(ep!=null&&ep!==''?'<b>'+DV.esc(String(ep))+'</b>':'');
+  var d=el('span','capa');d.dataset.k=normO(obra);d.innerHTML='<i>'+DV.esc((obra||'?').trim().charAt(0).toUpperCase())+'</i>'+(ep!=null&&ep!==''?'<b>'+DV.esc(String(ep))+'</b>':'');
   capaBusca(obra).then(function(u){if(u&&/^https:\/\//.test(u)){var im=new Image();im.alt='';im.loading='lazy';im.referrerPolicy='no-referrer';im.onload=function(){d.classList.add('ok')};im.src=u;d.insertBefore(im,d.firstChild)}});
   return d;
 }
@@ -3638,29 +3643,75 @@ function acvFilaBtns(){
 var _renderAcv=renderAcv;renderAcv=function(){_renderAcv();acvFilaBtns()};
 
 /* ---------- reconhecer a obra pelos frames do vídeo (trace.moe) + nome do arquivo ---------- */
-var traceFeito={};
-function traceOlha(v,titulo,acvId){
-  var key=normO(titulo);if(!key||traceFeito[key]||obraFix[key])return;traceFeito[key]=1;
+/* várias olhadas em pontos diferentes do vídeo; só decide quando os frames concordam */
+var traceVotos={},traceFim={};
+function traceOlha(v,titulo,acvId,ponto){
+  var key=normO(titulo);if(!key||traceFim[key])return;var V=traceVotos[key]=traceVotos[key]||{pontos:{},res:[]};if(V.pontos[ponto])return;V.pontos[ponto]=1;
   var cv=document.createElement('canvas'),w=Math.min(640,v.videoWidth||640);cv.width=w;cv.height=Math.round(w*(v.videoHeight||360)/(v.videoWidth||640));
-  try{cv.getContext('2d').drawImage(v,0,0,cv.width,cv.height)}catch(e){return}
+  try{cv.getContext('2d').drawImage(v,0,0,cv.width,cv.height)}catch(e){traceFim[key]=1;return}
   try{cv.toBlob(function(bl){if(!bl)return;
     fetch('https://api.trace.moe/search?anilistInfo&cutBorders',{method:'POST',body:bl,headers:{'Content-Type':'image/jpeg'}}).then(function(r){return r.json()}).then(function(d){
-      var r0=d&&d.result&&d.result[0];if(!r0||r0.similarity<0.9||!r0.anilist)return;
-      var p=_parseObra(titulo),t=r0.anilist.title||{},nome=t.english||t.romaji;if(!nome)return;
-      var bate=[t.english,t.romaji].concat(r0.anilist.synonyms||[]).some(function(n){n=normO(n);var k=normO(p.obra);return n&&k&&(n.indexOf(k)===0||k.indexOf(n)===0)});
-      if(bate)return;/* o nome do arquivo já estava certo */
-      obraFix[key]={obra:nome,ep:p.ep!=null?p.ep:(r0.episode||null)};fixSalva();
-      if(acvId&&acvUser&&typeof ACV_DONO!=='undefined'&&acvUser.id===ACV_DONO){var a0=acvById(acvId);if(a0&&!a0.serie)sb.from('acervo').update({serie:nome}).eq('id',acvId).then(function(){acvFetch()})}
-      toast('Pelos frames do vídeo, isso é '+nome+' ✦',3000);renderAcv();renderFila();if(cur&&cur.el===v){nowLabel=rotulo(parseObra(titulo));ui()}
+      var r0=d&&d.result&&d.result[0];V.res.push(r0&&r0.anilist?{id:r0.anilist.id,sim:r0.similarity,t:r0.anilist.title||{},syn:r0.anilist.synonyms||[],ep:r0.episode}:{id:null,sim:0});
+      traceDecide(key,titulo,acvId);
     }).catch(function(){});
-  },'image/jpeg',.85)}catch(e){}
+  },'image/jpeg',.85)}catch(e){traceFim[key]=1}
 }
-
+function traceDecide(key,titulo,acvId){
+  var V=traceVotos[key],bons=V.res.filter(function(r){return r.id&&r.sim>=0.86}),cont={};
+  bons.forEach(function(r){cont[r.id]=(cont[r.id]||[]).concat(r)});
+  var melhor=Object.keys(cont).map(function(id){return cont[id]}).sort(function(a,b){return b.length-a.length})[0];
+  var ok=melhor&&(melhor.length>=2||(melhor[0].sim>=0.95&&V.res.length>=2));
+  if(!ok){if(V.res.length>=3)traceFim[key]=1;return}
+  traceFim[key]=1;var r0=melhor[0],p=_parseObra(titulo),nome=r0.t.english||r0.t.romaji;if(!nome)return;
+  /* capa da obra que os frames acharam (pelo id exato do AniList) */
+  var ql='query($id:Int){Media(id:$id){id idMal format episodes averageScore genres description(asHtml:false) title{romaji english} startDate{year} coverImage{extraLarge large}}}';
+  fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({query:ql,variables:{id:r0.id}})}).then(function(r){return r.json()}).then(function(d){
+    var x=d&&d.data&&d.data.Media;if(!x)return;
+    var inf={u:x.coverImage.extraLarge||x.coverImage.large,nome:x.title.english||x.title.romaji,romaji:x.title.romaji,mal:x.idMal||null,al:x.id,desc:String(x.description||'').replace(/<[^>]+>/g,'').trim().slice(0,600),nota:x.averageScore||null,eps:x.episodes||null,gen:(x.genres||[]).slice(0,4),ano:x.startDate.year||null};
+    var bate=[r0.t.english,r0.t.romaji].concat(r0.syn).some(function(n){n=normO(n);var k=normO(p.obra);return n&&k&&(n.indexOf(k)===0||k.indexOf(n)===0)});
+    var obraNome=bate?p.obra:nome;
+    if(!bate){obraFix[key]={obra:nome,ep:p.ep!=null?p.ep:(r0.ep||null)};fixSalva();
+      if(acvId&&acvUser&&typeof ACV_DONO!=='undefined'&&acvUser.id===ACV_DONO){var a0=acvById(acvId);if(a0&&!a0.serie)sb.from('acervo').update({serie:nome}).eq('id',acvId).then(function(){acvFetch()})}}
+    var c=capas[normO(obraNome)];if(!(c&&c.fixo))fixaObra(obraNome,inf);
+    if(!bate){toast('Pelos frames do vídeo, isso é '+nome+' ✦',3000);if(cur&&cur.el&&!cur.el.paused){nowLabel=rotulo(parseObra(titulo));ui()}}
+  }).catch(function(){});
+}
 setInterval(function(){
-  if(!cur||!cur.el||cur.el.tagName!=='VIDEO'||cur.el.paused||cur.el.currentTime<20||document.hidden)return;
+  if(!cur||!cur.el||cur.el.tagName!=='VIDEO'||cur.el.paused||document.hidden)return;
   var t=cur.acv?cur.acv.titulo:(hosting&&lastMain&&lastMain.name)||'';if(!t)return;
-  traceOlha(cur.el,t,cur.acv&&cur.acv.id);
-},6000);
+  var v=cur.el,d=isFinite(v.duration)&&v.duration>60?v.duration:1440,c=v.currentTime;
+  /* olha em 5 pontos: começo, ~20%, ~40%, ~60% e ~80% do episódio (pula abertura e encerramento) */
+  [[Math.min(25,d*.05),'a'],[d*.2,'b'],[d*.4,'c'],[d*.6,'d'],[d*.8,'e']].forEach(function(pt){if(c>=pt[0]&&c<pt[0]+30)traceOlha(v,t,cur.acv&&cur.acv.id,pt[1])});
+},5000);
+
+/* ---------- obra certa: correção manual (fica salva pra todos) + capas fixadas ---------- */
+function capaFixa(k,inf){capas[k]=Object.assign({},inf,{t:Date.now(),v:3,fixo:true});capaSalva()}
+function capasFixLoad(){if(!sb)return;sb.from('capas_fix').select('chave,info').then(function(r){(r.data||[]).forEach(function(x){if(x.info&&x.info.u)capaFixa(x.chave,x.info)});renderAcv();renderFila();renderPlAcv()})}
+capasFixLoad();
+function fixaObra(obra,inf){
+  var k=normO(obra);capaFixa(k,inf);
+  if(acvUser&&typeof ACV_DONO!=='undefined'&&acvUser.id===ACV_DONO)sb.from('capas_fix').upsert({chave:k,info:inf,atualizado:new Date().toISOString()}).then(function(r){if(r.error)toast('Ficou só neste aparelho: '+r.error.message)});
+  /* atualiza as capas já na tela */
+  [].forEach.call(document.querySelectorAll('.capa[data-k="'+k+'"]'),function(d){d.querySelectorAll('img').forEach(function(i){i.remove()});var im=new Image();im.alt='';im.referrerPolicy='no-referrer';im.onload=function(){d.classList.add('ok')};im.src=inf.u;d.insertBefore(im,d.firstChild)});
+  renderAcv();toast('Pronto: '+obra+' agora usa '+inf.nome+' ✦',2500);
+}
+function corrigirObra(obra){
+  var m=el('div','dv-modal');m.innerHTML='<div class="dv-box" style="width:min(640px,100%)"><div class="dv-head"><b>✦ Qual é a obra certa?</b><button type="button" class="dv-x">'+DV.icon('x')+'</button></div><div class="dv-body"><p class="dv-hint" style="margin-top:0">Escolha a capa certa pra <b>'+DV.esc(obra)+'</b>. Pode mudar a busca (nome original, em inglês…).</p><div class="cor-b"><input id="corQ" value="'+DV.esc(obra)+'"><button type="button" id="corGo" data-i="search">Buscar</button></div><div class="cor-l" id="corL"></div></div></div>';
+  document.body.appendChild(m);DV.paint(m);var close=function(){m.remove()};m.querySelector('.dv-x').onclick=close;m.onclick=function(e){if(e.target===m)close()};
+  var busca=function(){var q=$('corQ').value.trim();if(!q)return;var L=$('corL');L.innerHTML='<div class="hint">Procurando…</div>';
+    var ql='query($s:String){Page(perPage:12){media(search:$s,type:ANIME){id idMal format episodes averageScore genres description(asHtml:false) title{romaji english} startDate{year} coverImage{extraLarge large}}}}';
+    Promise.all([
+      fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({query:ql,variables:{s:q}})}).then(function(r){return r.json()}).then(function(d){return ((d.data&&d.data.Page&&d.data.Page.media)||[]).filter(function(x){return x.coverImage}).map(function(x){return {u:x.coverImage.extraLarge||x.coverImage.large,nome:x.title.english||x.title.romaji,romaji:x.title.romaji,mal:x.idMal||null,al:x.id,desc:String(x.description||'').replace(/<[^>]+>/g,'').trim().slice(0,600),nota:x.averageScore||null,eps:x.episodes||null,gen:(x.genres||[]).slice(0,4),ano:x.startDate.year||null,tipo:'Anime'+(x.format?' · '+x.format:'')}})}).catch(function(){return []}),
+      fetch('https://api.tvmaze.com/search/shows?q='+encodeURIComponent(q)).then(function(r){return r.ok?r.json():[]}).then(function(a){return a.map(function(x){return x.show}).filter(function(s){return s.image}).slice(0,12).map(function(s){return {u:s.image.original||s.image.medium,nome:s.name,desc:String(s.summary||'').replace(/<[^>]+>/g,'').trim().slice(0,600),nota:s.rating&&s.rating.average?Math.round(s.rating.average*10):null,gen:(s.genres||[]).slice(0,4),ano:s.premiered?+s.premiered.slice(0,4):null,link:s.url,tipo:'Série'+(s.network?' · '+s.network.name:s.webChannel?' · '+s.webChannel.name:'')}})}).catch(function(){return []})
+    ]).then(function(rs){var all=rs[1].concat(rs[0]);L.textContent='';if(!all.length){L.innerHTML='<div class="hint">Nada encontrado. Tente outro nome.</div>';return}
+      all.forEach(function(inf){var b=el('button','cor-it');b.type='button';b.innerHTML='<img src="'+DV.esc(inf.u)+'" alt="" referrerpolicy="no-referrer" loading="lazy"><b>'+DV.esc(inf.nome)+'</b><small>'+DV.esc([inf.tipo,inf.ano].filter(Boolean).join(' · '))+'</small>';b.onclick=function(){close();var x=Object.assign({},inf);delete x.tipo;fixaObra(obra,x)};L.appendChild(b)})});
+  };
+  $('corGo').onclick=busca;$('corQ').addEventListener('keydown',function(e){if(e.key==='Enter')busca()});busca();
+}
+/* ficha com botão “não é essa?” */
+abrirFicha=function(obra){
+  obraInfo(obra).then(function(inf){var m=el('div','dv-modal');m.innerHTML='<div class="dv-box" style="width:min(520px,100%);padding:16px"><button type="button" class="dv-x" style="float:right">'+DV.icon('x')+'</button>'+fichaHTML(obra,inf,'<button type="button" class="ghost sm cor-n">Não é essa obra? Escolher a certa</button>')+'</div>';document.body.appendChild(m);m.querySelector('.dv-x').onclick=function(){m.remove()};m.onclick=function(e){if(e.target===m)m.remove()};m.querySelector('.cor-n').onclick=function(){m.remove();corrigirObra(obra)}});
+};
 
 })();
 </script>
