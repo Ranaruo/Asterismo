@@ -360,6 +360,8 @@ body[data-barra=fina] #seek::-moz-range-track,body[data-barra=fina] #seek::-moz-
 body[data-barra=neon] #seek::-moz-range-progress{background:linear-gradient(90deg,#22d3ee,#a78bfa)}
 body[data-barra=arco] #seek::-moz-range-progress{background:linear-gradient(90deg,#f87171,#fbbf24,#34d399,#60a5fa,#a78bfa)}
 .av-f{display:grid;gap:10px;grid-template-columns:1fr 1fr}.av-f label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:5px}.av-f input{width:100%}@media(max-width:560px){.av-f{grid-template-columns:1fr}}.av-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
+.porta-ic .ic{width:44px;height:44px;color:var(--gold);margin-bottom:6px}
+.amz-aqui{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--ok);padding:4px 8px;border-radius:99px;background:rgba(139,224,194,.1);border:1px solid rgba(139,224,194,.35)}.amz-aqui .ic{width:13px;height:13px}
 </style>
 </head>
 <body>
@@ -1812,6 +1814,8 @@ $('audSel').addEventListener('change',function(){
 /* ---------- mensagens ---------- */
 function onMsg(m){
   if(!m||m.from===me.id)return;
+  if(m.t==='porta'||m.t==='bater'){portaMsg(m);return}
+  if(porta.esperando)return;
   if(m.t==='ctl')remote(m);
   else if(m.t==='buf'){
     if(!cur||cur.kind!=='file')return;
@@ -2166,7 +2170,7 @@ function renderAmigos(){
   if(!amigos.length)h+='<div class="hint">Nenhum amigo ainda. Mande o seu código pra eles ou adicione o código deles aí em cima.</div>';
   amigos.forEach(function(a){
     var st=a.pend?'pedido enviado':assistindoAmz(a)?'<span class="amz-live"></span>assistindo: '+DV.esc(a.assistindo):onlineAmz(a)?'online':tempoAmz(a);
-    h+='<div class="amz-it'+(assistindoAmz(a)?' live':'')+'">'+avHTML(a)+'<div class="amz-nm"><b>'+DV.esc(a.nome)+'</b><small>'+st+'</small></div>'+(code&&!a.pend&&!(assistindoAmz(a)&&String(a.assistindo).indexOf(code)>=0)?'<button type="button" class="sm" data-conv="'+a.id+'" data-i="send">Chamar</button>':'')+(assistindoAmz(a)&&!a.pend?'<button type="button" class="sm btn-gold" data-join="'+a.id+'" data-i="door-open">Entrar</button>':'')+'<button type="button" class="ghost sm icon-only" data-rm="'+a.rel+'" title="Desfazer amizade" data-i="user-x"></button></div>';
+    h+='<div class="amz-it'+(assistindoAmz(a)?' live':'')+'">'+avHTML(a)+'<div class="amz-nm"><b>'+DV.esc(a.nome)+'</b><small>'+st+'</small></div>'+(code&&uidsNaSala().indexOf(a.id)>=0?'<span class="amz-aqui">'+DV.icon('check')+'aqui na sala</span>':(code&&!a.pend?'<button type="button" class="sm" data-conv="'+a.id+'" data-i="send">Chamar</button>':'')+(assistindoAmz(a)&&!a.pend?'<button type="button" class="sm btn-gold" data-join="'+a.id+'" data-i="door-open">Entrar</button>':''))+'<button type="button" class="ghost sm icon-only" data-rm="'+a.rel+'" title="Desfazer amizade" data-i="user-x"></button></div>';
   });
   box.innerHTML=h;DV.paint(box);
   $('amzCopy').onclick=function(){try{navigator.clipboard.writeText(perfil.codigo);toast('Código copiado ✦ Mande pro seu amigo adicionar.')}catch(e){toast(perfil.codigo)}};
@@ -2230,7 +2234,7 @@ function amzMsg(m){
   }
   if(m.t==='resposta'){
     if(!amzWait||amzWait.id!==m.de)return;amzWait=null;$('amzCard')&&$('amzCard').remove();
-    if(m.ok&&/^[A-Z0-9]{6}$/.test(m.sala||'')){if(code)leave();toast((m.nome||'Seu amigo')+' aceitou ✦ Entrando…');if(!$('jName').value.trim())$('jName').value=(perfil&&perfil.nome)||'Amigo';enter(m.sala)}
+    if(m.ok&&/^[A-Z0-9]{6}$/.test(m.sala||'')){portaOk(m.sala);if(code)leave();toast((m.nome||'Seu amigo')+' aceitou ✦ Entrando…');if(!$('jName').value.trim())$('jName').value=(perfil&&perfil.nome)||'Amigo';enter(m.sala)}
     else toast(m.motivo==='fora'?(m.nome||'Seu amigo')+' saiu da sala.':(m.nome||'Seu amigo')+' não aceitou agora.');
   }
 }
@@ -2737,6 +2741,7 @@ $('chatForm').addEventListener('submit',function(e){e.preventDefault();var t=$('
 
 /* presença */
 function renderPeople(){
+  setTimeout(amzSalaMudou,0);
   var box=$('people');box.textContent='';
   var st={};try{st=ch.presenceState()}catch(e){}
   Object.keys(st).forEach(function(k){
@@ -2766,7 +2771,7 @@ function enter(c){
   var myCh=ch;
   ch.subscribe(function(status){
     if(ch!==myCh)return;
-    if(status==='SUBSCRIBED'){connOk=true;setConn(true,'conectado');ch.track({name:me.name,prof:myProfMini()});send({t:'req'});var ab=null;try{ab=sessionStorage.getItem('divino-abrir');sessionStorage.removeItem('divino-abrir')}catch(e){}if(ab)setTimeout(function(){$('url').value=ab;$('urlGo').click()},900)}
+    if(status==='SUBSCRIBED'){connOk=true;setConn(true,'conectado');portaria(function(){ch.track(meuTrack());send({t:'req'})});var ab=null;try{ab=sessionStorage.getItem('divino-abrir');sessionStorage.removeItem('divino-abrir')}catch(e){}if(ab)setTimeout(function(){$('url').value=ab;$('urlGo').click()},900)}
     else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){connOk=false;setConn(false,'reconectando…');scheduleRejoin()}
   });
 }
@@ -2793,14 +2798,14 @@ function rejoin(){
   ch.on('presence',{event:'leave'},presLeave);
   ch.subscribe(function(status){
     if(ch!==myCh)return;
-    if(status==='SUBSCRIBED'){connOk=true;setConn(true,'conectado');ch.track({name:me.name,prof:myProfMini()});send({t:'req'});sys('✓ Reconectado.')}
+    if(status==='SUBSCRIBED'){connOk=true;setConn(true,'conectado');portaria(function(){ch.track(meuTrack());send({t:'req'});sys('✓ Reconectado.')})}
     else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){connOk=false;setConn(false,'reconectando…');scheduleRejoin()}
   });
 }
 window.addEventListener('online',function(){if(code&&!connOk)scheduleRejoin()});
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&code&&ch){if(!connOk)scheduleRejoin();else send({t:'req'})}});
 function leave(){
-  setTimeout(amzPing,300);vcLeave();polls={};
+  setTimeout(amzPing,300);portaFim();vcLeave();polls={};
   if(cur){cur.destroy();cur=null;curUrl=''}want=false;stopHosting();closeRx();setAlt(false);pendingAlt=null;
   if(ch){try{sb.removeChannel(ch)}catch(e){}ch=null}
   code='';keepAlive();
@@ -2840,7 +2845,7 @@ var prof=Object.assign({emoji:'',img:'',mold:'ouro',anim:'nada',cor:'padrao',cap
 function myProf(){return prof}
 function myProfMini(){return {emoji:prof.emoji,img:prof.img&&prof.img.length<90000?prof.img:'',mold:prof.mold,anim:prof.anim,cor:prof.cor,capa:prof.capa,bio:(prof.bio||'').slice(0,140)}}
 function saveProf(){try{localStorage.setItem('divino-perfil',JSON.stringify(prof))}catch(e){toast('A imagem é grande demais pra guardar. Tente outra menor.')}
-  if(ch){try{ch.track({name:me.name,prof:myProfMini()})}catch(e){}}
+  if(ch){try{ch.track(meuTrack())}catch(e){}}
   if(amzOn()&&perfil)sb.from('perfis').update({avatar:(prof.emoji||'').slice(0,8)||null,perfil:myProfMini()}).eq('id',acvUser.id).then(function(){});
   renderPeople();if(vc.on)renderVc();
 }
@@ -3152,7 +3157,7 @@ function conviteCard(c){
   plim();
   amzCard(avHTML(fr)+'<div><b>'+DV.esc(fr.nome)+' te chamou pra party 🔮</b><small>'+(c.oque?'assistindo: '+DV.esc(c.oque):'sala '+c.sala)+'</small></div>',[
     ['Agora não','ghost',function(){conviteVisto(c.sala)}],
-    ['Entrar','btn-gold',function(){conviteVisto(c.sala);if(code&&!confirm('Sair desta sala e entrar na de '+fr.nome+'?'))return;if(code)leave();if(!$('jName').value.trim())$('jName').value=(perfil&&perfil.nome)||me.name||'Amigo';enter(c.sala)}]
+    ['Entrar','btn-gold',function(){conviteVisto(c.sala);if(code&&!confirm('Sair desta sala e entrar na de '+fr.nome+'?'))return;portaOk(c.sala);if(code)leave();if(!$('jName').value.trim())$('jName').value=(perfil&&perfil.nome)||me.name||'Amigo';enter(c.sala)}]
   ],90000);
 }
 function conviteVisto(sala){if(amzOn())sb.from('convites').update({visto:true}).eq('para',acvUser.id).eq('sala',sala).then(function(){})}
@@ -3212,6 +3217,59 @@ function aplicarPreset(id){
   var id=m[1];history.replaceState(null,'',location.pathname+location.hash.replace(/[#&]?perfil=[a-z]+/,'').replace(/^#?$/,''));
   setTimeout(function(){amzCard('<span class="pav mf-arco ma-balanço"><i>🤡</i></span><div><b>Alguém te mandou um perfil de presente</b><small>Usar a foto de '+PRESETS[id].nome.toLowerCase()+' no seu perfil?</small></div>',[['Não','ghost',function(){}],['Usar','btn-gold',function(){aplicarPreset(id)}]],60000)},900);
 })();
+
+
+/* ---------- portaria: quem chega numa sala com gente pede pra entrar; quem está dentro aceita ou recusa ---------- */
+var porta={esperando:false,t:null,el:null,feito:null};
+function portaOk(sala){try{sessionStorage.setItem('sala-ok-'+sala,'1')}catch(e){}}
+function portaJaOk(sala){try{return sessionStorage.getItem('sala-ok-'+sala)==='1'}catch(e){return false}}
+function portaFim(){clearTimeout(porta.t);porta.esperando=false;porta.feito=null;if(porta.el){porta.el.remove();porta.el=null}}
+function portaria(done){
+  if(portaJaOk(code)){done();return}
+  var meuCh=ch;
+  setTimeout(function(){
+    if(ch!==meuCh)return;
+    var st={};try{st=ch.presenceState()}catch(e){}
+    var outros=Object.keys(st).filter(function(k){return k!==me.id});
+    if(!outros.length){portaOk(code);done();return}
+    porta.esperando=true;porta.feito=done;
+    var o=el('div','modal porta-ov');o.innerHTML='<div class="box" style="text-align:center;max-width:380px"><div class="porta-ic">'+DV.icon('door-open')+'</div><h3>BATENDO NA PORTA…</h3><div class="hint">Pedimos pra quem está na sala <b>'+DV.esc(code)+'</b> deixar você entrar.</div><div class="acts" style="justify-content:center"><button type="button" class="ghost" id="portaX">Desistir</button></div></div>';
+    document.body.appendChild(o);porta.el=o;DV.paint(o);$('portaX').onclick=function(){portaFim();leave()};
+    send({t:'bater',prof:myProfMini()});
+    porta.t=setTimeout(function(){if(!porta.esperando)return;porta.el.querySelector('.hint').innerHTML='Ninguém respondeu ainda. Pode esperar mais ou tentar de novo.';var b=el('button','',' Bater de novo');b.type='button';b.onclick=function(){send({t:'bater',prof:myProfMini()});porta.el.querySelector('.hint').textContent='Pedido enviado de novo…'};porta.el.querySelector('.acts').prepend(b)},45000);
+  },1300);
+}
+var portaCards={};
+function portaMsg(m){
+  if(m.t==='bater'){
+    if(porta.esperando||!code)return;
+    var pid=m.from;if(portaCards[pid])portaCards[pid].remove();
+    var c=el('div','amz-card porta-card');c.innerHTML='<div class="amz-ct">'+avHTMLp(m.prof,m.name,'')+'<div><b>'+DV.esc(m.name||'Alguém')+' quer entrar na sala</b><small>Deixar entrar?</small></div></div>';
+    var a=el('div','amz-ca');
+    [['Recusar','ghost',false],['Aceitar','btn-gold',true]].forEach(function(x){var b=el('button',x[1]+' sm',x[0]);b.type='button';b.onclick=function(){c.remove();delete portaCards[pid];send({t:'porta',to:pid,ok:x[2]});if(x[2])sys('Você deixou '+(m.name||'alguém')+' entrar ✦')};a.appendChild(b)});
+    c.appendChild(a);document.body.appendChild(c);portaCards[pid]=c;portaEmpilha();
+    if(DV.cfg('vib')&&navigator.vibrate)try{navigator.vibrate([120,60,120])}catch(e){}
+    plim();setTimeout(function(){if(portaCards[pid]===c){c.remove();delete portaCards[pid];portaEmpilha()}},60000);
+    return;
+  }
+  if(m.t==='porta'){
+    if(m.to===me.id&&porta.esperando){
+      var f=porta.feito;portaFim();
+      if(m.ok){portaOk(code);toast((m.name||'Alguém')+' deixou você entrar ✦');f&&f()}
+      else{toast('Não deixaram você entrar agora.',4000);leave()}
+      return;
+    }
+    if(portaCards[m.to]){portaCards[m.to].remove();delete portaCards[m.to];portaEmpilha();if(m.ok)sys((m.name||'Alguém')+' deixou alguém entrar.')}
+  }
+}
+function portaEmpilha(){var i=0;Object.keys(portaCards).forEach(function(k){portaCards[k].style.bottom=(16+i*128)+'px';i++})}
+
+
+function meuTrack(){var o={name:me.name,prof:myProfMini()};if(acvUser)o.uid=acvUser.id;return o}
+/* amigos que já estão nesta sala (pela presença) */
+function uidsNaSala(){var st={},u=[];try{st=ch?ch.presenceState():{}}catch(e){}Object.keys(st).forEach(function(k){var x=(st[k]||[])[0];if(x&&x.uid&&k!==me.id)u.push(x.uid)});return u}
+var ultUids='';
+function amzSalaMudou(){var u=uidsNaSala().sort().join(',');if(u!==ultUids){ultUids=u;if(amzOn()&&perfil)renderAmigos()}}
 
 })();
 </script>
