@@ -378,6 +378,8 @@
   }
   var temSessao = false;
   try { for (var i0 = 0; i0 < localStorage.length; i0++) { if (/^sb-.*-auth-token$/.test(localStorage.key(i0))) temSessao = true; } } catch (e) {}
+  /* volta do Google com a sala no endereço (#SALA#access_token=…): arruma antes do Supabase ler, senão o login se perde */
+  (function () { var m = location.hash.match(/^#([A-Za-z0-9]{6})#(.*access_token=.*)$/); if (m) { try { sessionStorage.setItem('ultima-sala', m[1].toUpperCase()); } catch (e) {} history.replaceState(null, '', location.pathname + location.search + '#' + m[2]); } })();
   var voltandoGoogle = /access_token=|[?&]code=/.test(location.href);
   if (!temSessao && !lsG('divino-visitante', '') && !voltandoGoogle) document.documentElement.classList.add('dv-portal');
   DV.conta = null;
@@ -452,9 +454,9 @@
     $p('dvpSwap').onclick = function () { setModo(!criar); };
     $p('dvpG').onclick = function () {
       if (!portalSb) return msg('O site ainda não está configurado.');
-      try { sessionStorage.setItem('dv-trans', '1'); } catch (e) {}
+      try { sessionStorage.setItem('dv-trans', '1'); var hs = location.hash.match(/^#([A-Za-z0-9]{6})$/); if (hs) sessionStorage.setItem('ultima-sala', hs[1].toUpperCase()); } catch (e) {}
       msg('Abrindo o Google…', true);
-      portalSb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname + location.hash } }).then(function (r) {
+      portalSb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname } }).then(function (r) {
         if (r.error) msg(/not enabled|provider/i.test(r.error.message) ? 'O login com Google ainda não foi ligado pelo dono do site. Use o e-mail por enquanto.' : r.error.message);
       });
     };
