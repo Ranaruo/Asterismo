@@ -373,6 +373,15 @@ body[data-barra=arco] #seek::-moz-range-progress{background:linear-gradient(90de
 .cfb-capi{width:120px;margin:0 auto;animation:capi-flu 4s ease-in-out infinite}.cfb-capi svg{width:100%;height:auto}.cfb-capi.pulo{animation:capi-pulo .6s ease-out}
 .capi-fb h3{margin:0;font-family:Cinzel,serif;color:var(--star);font-size:18px}.capi-fb .hint{margin:0}.cfb-t{width:100%}.cfb-t button{flex:1}.capi-fb textarea,.capi-fb input{width:100%}.cfb-msg{min-height:16px;font-size:13px;color:var(--muted)}
 .dv-box textarea,.capi-fb textarea{width:100%;background:rgba(var(--inrgb),.75);border:1px solid var(--panel-b);border-radius:12px;padding:11px 14px;color:var(--text);font:inherit;resize:vertical;outline:none}.dv-box textarea:focus{border-color:var(--lilac)}
+#plAcv{list-style:none;padding:0;margin:8px 0 0;display:flex;flex-direction:column;gap:6px;max-height:min(52vh,520px);overflow:auto}
+#plList .acvep,#plAcv .acvep{padding:7px 9px}
+.pl-h{margin:10px 2px 2px;font-family:Cinzel,serif;color:var(--gold);font-size:13px;letter-spacing:.04em}
+.capa{position:relative;width:42px;height:58px;flex:none;border-radius:8px 3px 8px 3px;overflow:hidden;background:linear-gradient(160deg,rgba(var(--a1rgb),.45),rgba(var(--a2rgb),.25));display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,.35)}
+.capa>i{font-style:normal;font-weight:800;color:var(--star);font-size:18px}
+.capa img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity .35s}.capa.ok img{opacity:1}.capa.ok>i{display:none}
+.capa>b{position:absolute;right:2px;bottom:2px;min-width:18px;height:18px;padding:0 4px;border-radius:6px;background:rgba(10,8,30,.85);color:var(--gold);font-size:11px;display:flex;align-items:center;justify-content:center;border:1px solid rgba(var(--goldrgb),.4)}
+.acvhd{display:flex;align-items:center;gap:12px;margin:4px 0 10px}.acvhd .capa{width:54px;height:76px}.acvhd h4{margin:0}.acvhd small{color:var(--muted);font-size:12px}
+.acvep .t{min-width:0;flex:1}.acvep .t b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style>
 </head>
 <body>
@@ -534,7 +543,7 @@ body[data-barra=arco] #seek::-moz-range-progress{background:linear-gradient(90de
             <form class="chatin" id="chatForm"><input id="chatIn" type="text" maxlength="300" placeholder="Escreva algo…" autocomplete="off"><button type="submit" class="sm">Enviar</button></form>
           </div>
           <div class="body hide" id="sAmigos"></div>
-          <div class="body hide" id="plBox"><ul id="plList"></ul><div class="hint" id="plEmpty">Escolha uma “Pasta de episódios” em 📁 Do meu PC.</div></div>
+          <div class="body hide" id="plBox"><ul id="plList"></ul><ul id="plAcv"></ul><div class="hint" id="plEmpty">Os episódios do acervo e de uma “Pasta de episódios” (📁 Do meu PC) aparecem aqui.</div></div>
           <div class="body hide" id="histBox"><ul id="hist"></ul></div>
         </div>
       </div>
@@ -1434,7 +1443,7 @@ function startHosting(file,aud,resumeAt){
   try{cur=makeHostFile(file,host,aud,resumeAt)}catch(e){toast('Não consegui preparar a transmissão neste navegador. Use o Chrome ou Edge no PC.');cur=null;return}
   hosting=true;lastMain=file;lastAud=aud||{};pendingAlt=null;hostAlt=!!(aud&&aud.dub);hostSid=rid(6);setAlt(hostAlt);
   curUrl='local:'+me.id;want=false;applyVol();
-  if(!(pl&&pl.files[pl.i]===file))nowLabel=file.name.replace(/\.[^.]+$/,'');
+  if(!(pl&&pl.files[pl.i]===file))nowLabel=rotulo(parseObra(file.name));
   send({t:'stream',fname:nowLabel||file.name,sid:hostSid,alt:hostAlt});
   sys('Você está transmitindo: '+file.name+(hostAlt?' (com áudio dublado)':''));strInfo('Aguardando a outra pessoa…');ui();
   if(plNext){plNext=0;setTimeout(function(){$('bPlay').click()},700)}
@@ -1494,10 +1503,10 @@ $('dirIn').addEventListener('change',function(){
   plPlay(saved>0&&saved<vids.length?saved:0);
 });
 function renderPl(names,k,mine){
-  var li=$('plList');li.textContent='';$('plEmpty').classList.toggle('hide',!!names.length);
+  var li=$('plList');li.textContent='';$('plEmpty').classList.toggle('hide',!!names.length||acv.length>0);
   names.forEach(function(n,j){
-    var it=el('li');it.appendChild(el('span','n',String(j+1)));it.appendChild(el('span',null,n));it.title=n;
-    if(mine)it.onclick=function(){plPlay(j)};else it.style.cursor='default';
+    var po=parseObra(n);if(po.ep==null)po.ep=j+1;po.titulo=n;
+    var it=epCard(po,'',mine?function(){plPlay(j)}:null,'li');if(!mine)it.style.cursor='default';
     li.appendChild(it);
   });
   markPl(k);
@@ -1507,7 +1516,7 @@ function plPlay(k){
   if(!pl||k<0||k>=pl.files.length)return;
   pl.i=k;lsSet('sala-pl-'+pl.root,k);
   markPl(k);send({t:'pl',names:pl.files.map(function(f){return f.name.replace(/\.[^.]+$/,'')}),i:k});
-  nowLabel='Episódio '+(k+1)+' · '+pl.files[k].name.replace(/\.[^.]+$/,'');
+  var po=parseObra(pl.files[k].name);if(po.ep==null)po.ep=k+1;nowLabel=rotulo(po);
   toast('Episódio '+(k+1)+' de '+pl.files.length);
   openFile(pl.files[k],true);
 }
@@ -1873,7 +1882,7 @@ function onMsg(m){
     sendRtc(m.from,'want',1);
   }
   else if(m.t==='qreq'){if(hosting&&(!m.to||m.to===me.id)){setQual(m.br,false);var n=QL.filter(function(q){return q[0]===m.br})[0];sys((m.name||'Alguém')+' mudou a qualidade da transmissão para '+(n?n[1]:m.br)+'.')}}
-  else if(m.t==='pl'){if(!pl&&m.names){renderPl(m.names,m.i||0,false);nowLabel='Episódio '+((m.i||0)+1)+' · '+(m.names[m.i||0]||'');ui()}}
+  else if(m.t==='pl'){if(!pl&&m.names){renderPl(m.names,m.i||0,false);var po2=parseObra(m.names[m.i||0]||'');if(po2.ep==null)po2.ep=(m.i||0)+1;nowLabel=rotulo(po2);ui()}}
   else if(m.t==='stopstream'){if(cur&&cur.kind==='rx'&&rxHostId===m.from){cur.destroy();cur=null;curUrl='';closeRx();$('host').textContent='';sys((m.name||'Alguém')+' parou de transmitir.');ui()}}
   else if(m.t==='sh'){if(cur&&cur.kind==='rx'&&rxHostId===m.from){cur.setInfo(m);want=!!m.playing;ui()}}
   else if(m.t==='req'){
@@ -2048,7 +2057,65 @@ function acvReplaceOld(serie,ep,tit){
   return Promise.all(old.map(function(x){return sb.from('acervo').delete().eq('id',x.id)})).then(function(){return old.length});
 }
 function acvById(id){for(var i=0;i<acv.length;i++)if(acv[i].id===id)return acv[i];return null}
-function acvName(a){return (a.serie?a.serie+(a.episodio?' · Ep. '+a.episodio:'')+' — ':(a.episodio?'Ep. '+a.episodio+' — ':''))+a.titulo}
+/* ---------- obras: nome da obra + número do episódio a partir do título, e capa automática ---------- */
+var LIXO=/\b(2160p|1080p|720p|540p|480p|4k|uhd|hdr|x26[45]|h\.?26[45]|hevc|avc|web[- ]?dl|web[- ]?rip|webrip|bluray|blu[- ]?ray|bdrip|hdtv|cr|nf|amzn|dsnp|hmax|dual|dual audio|legendado|dublado|leg|dub|multi|multisub|aac|ac3|eac3|ddp?\s?\d?\.?\d?|opus|flac|10bit|8bit|v\d)\b/gi;
+function parseObra(t){
+  var s=String(t||'').replace(/\.(mkv|mp4|m4v|webm|mov|avi)$/i,'');
+  s=s.replace(/\[[^\]]*\]|\([^)]*\)|\{[^}]*\}|【[^】]*】/g,' ').replace(/[._]+/g,' ').replace(/\s+/g,' ').trim();
+  var ep=null,temp=null,obra=s,m;
+  if((m=s.match(/\bS(\d{1,2})\s?E(\d{1,4})\b/i))){temp=+m[1];ep=+m[2];obra=s.slice(0,m.index)}
+  else if((m=s.match(/\b(\d{1,2})x(\d{1,3})\b/))){temp=+m[1];ep=+m[2];obra=s.slice(0,m.index)}
+  else if((m=s.match(/\s[-–]\s*(?:ep(?:is[oó]dio|isode)?\.?\s*)?(\d{1,4})(?:v\d)?(?=\s|$)/i))){ep=+m[1];obra=s.slice(0,m.index)}
+  else if((m=s.match(/\b(?:ep(?:is[oó]dio|isode)?|cap(?:[ií]tulo)?)\.?\s*(\d{1,4})\b/i))){ep=+m[1];obra=s.slice(0,m.index)}
+  else if((m=s.match(/\bE(\d{1,4})\b/))){ep=+m[1];obra=s.slice(0,m.index)}
+  else if((m=s.match(/\s(\d{1,3})(?=\s|$)/))&&m.index>2){ep=+m[1];obra=s.slice(0,m.index)}
+  obra=obra.replace(LIXO,' ').replace(/\s+[-–:]\s*$/,'').replace(/\s{2,}/g,' ').trim();
+  var sm=obra.match(/\s+(?:season|temporada|temp\.?|s)\s*(\d{1,2})$/i)||obra.match(/\s+(\d{1,2})(?:st|nd|rd|th|ª|a)\s+(?:season|temporada)$/i);
+  if(sm){temp=temp||+sm[1];obra=obra.slice(0,sm.index).trim()}
+  var pd=obra.split(/\s[-–]\s/);if(pd.length>1&&pd[0].split(' ').length>=2)obra=pd[0].trim();
+  if(!obra)obra=s.replace(LIXO,' ').trim();
+  return {obra:obra,ep:ep,temp:temp};
+}
+function obraDe(a){var p=parseObra(a.titulo);return {obra:(a.serie||p.obra||a.titulo||'').trim(),ep:a.episodio||p.ep,titulo:a.titulo}}
+function rotulo(o){return o.obra+(o.ep!=null&&o.ep!==''?' · Ep '+o.ep:'')}
+function normO(s){return String(s||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,' ').trim()}
+var capas=(function(){try{return JSON.parse(localStorage.getItem('divino-capas')||'{}')}catch(e){return {}}})(),capaPend={};
+function capaSalva(){try{localStorage.setItem('divino-capas',JSON.stringify(capas))}catch(e){}}
+function capaBusca(obra){
+  var k=normO(obra);if(!k)return Promise.resolve(null);
+  var c=capas[k];if(c&&(c.u||Date.now()-c.t<3*864e5))return Promise.resolve(c.u||null);
+  if(capaPend[k])return capaPend[k];
+  var q='query($s:String){Page(perPage:10){media(search:$s,type:ANIME,sort:SEARCH_MATCH){format title{romaji english native} synonyms startDate{year month} coverImage{extraLarge large color}}}}';
+  capaPend[k]=fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({query:q,variables:{s:obra}})})
+  .then(function(r){return r.json()}).then(function(d){
+    var L=((d&&d.data&&d.data.Page&&d.data.Page.media)||[]).filter(function(x){return x.coverImage});
+    var bate=L.filter(function(x){return [x.title.romaji,x.title.english].concat(x.synonyms||[]).some(function(n){n=normO(n);return n&&(n.indexOf(k)===0||k.indexOf(n)===0)})});
+    /* da mesma obra, a temporada mais recente */
+    var lista=bate.length?bate:L.slice(0,1),tv=lista.filter(function(x){return /^(TV|TV_SHORT|ONA)$/.test(x.format||'')});if(tv.length)lista=tv;
+    lista.sort(function(a,b){return ((b.startDate.year||0)*100+(b.startDate.month||0))-((a.startDate.year||0)*100+(a.startDate.month||0))});
+    var u=lista[0]&&(lista[0].coverImage.extraLarge||lista[0].coverImage.large);
+    if(u)return u;
+    /* não é anime: séries e novelas */
+    return fetch('https://api.tvmaze.com/singlesearch/shows?q='+encodeURIComponent(obra)).then(function(r){return r.ok?r.json():null}).then(function(s){return s&&s.image&&(s.image.original||s.image.medium)||null});
+  }).catch(function(){return null}).then(function(u){capas[k]={u:u||'',t:Date.now()};capaSalva();delete capaPend[k];return u||null});
+  return capaPend[k];
+}
+function capaEl(obra,ep){
+  var d=el('span','capa');d.innerHTML='<i>'+DV.esc((obra||'?').trim().charAt(0).toUpperCase())+'</i>'+(ep!=null&&ep!==''?'<b>'+DV.esc(String(ep))+'</b>':'');
+  capaBusca(obra).then(function(u){if(u&&/^https:\/\//.test(u)){var im=new Image();im.alt='';im.loading='lazy';im.referrerPolicy='no-referrer';im.onload=function(){d.classList.add('ok')};im.src=u;d.insertBefore(im,d.firstChild)}});
+  return d;
+}
+/* cartão de episódio (acervo e lista de episódios) */
+function epCard(o,extra,onclick,tag){
+  var b=el(tag||'div','acvep');b.appendChild(capaEl(o.obra,o.ep));
+  var t=el('div','t');t.appendChild(el('b',null,o.obra));t.appendChild(el('small',null,(o.ep!=null&&o.ep!==''?'Episódio '+o.ep:'')+(extra?(o.ep!=null&&o.ep!==''?' · ':'')+extra:'')));b.appendChild(t);
+  if(o.titulo)b.title=o.titulo;if(onclick)b.onclick=onclick;return b;
+}
+/* preencher série e episódio sozinho a partir do título */
+function autoObra(){var p=parseObra($('aTit').value);if(!$('aSer').value.trim()&&p.obra&&p.ep!=null)$('aSer').value=p.obra;if(!$('aEp').value.trim()&&p.ep!=null)$('aEp').value=p.ep}
+$('aTit').addEventListener('change',autoObra);$('aTit').addEventListener('blur',autoObra);
+
+function acvName(a){return rotulo(obraDe(a))}
 function acvFetch(){
   if(!sb)return Promise.resolve();
   acvP=sb.from('acervo').select('*').order('serie',{ascending:true,nullsFirst:false}).order('created_at',{ascending:true}).then(function(r){
@@ -2062,24 +2129,23 @@ function renderAcv(){
   var box=$('acvList'),q=$('acvQ').value.trim().toLowerCase();box.textContent='';
   var list=acv.filter(function(a){return !q||(a.titulo+' '+(a.serie||'')+' '+(a.episodio||'')).toLowerCase().indexOf(q)>=0});
   if(!list.length){box.appendChild(el('div','hint',acv.length?'Nada com esse nome.':'O acervo está vazio. Suba um vídeo no R2 da Cloudflare e toque em “＋ Adicionar vídeo”.'));return}
-  var groups={},order=[];
-  list.forEach(function(a){var k=a.serie||'Avulsos';if(!groups[k]){groups[k]=[];order.push(k)}groups[k].push(a)});
-  var dl=$('aSerList');dl.textContent='';
+  var groups={},order=[],dl=$('aSerList');dl.textContent='';
+  list.forEach(function(a){var o=obraDe(a),k=normO(o.obra)||'?';if(!groups[k]){groups[k]={nome:o.obra,its:[]};order.push(k)}groups[k].its.push(a)});
   order.forEach(function(k){
-    if(k!=='Avulsos'){var o=document.createElement('option');o.value=k;dl.appendChild(o)}
-    var g=el('div','acvser');g.appendChild(el('h4',null,'✦ '+k));var w=el('div','acveps');
-    groups[k].sort(function(x,y){return epNum(x)-epNum(y)||x.created_at.localeCompare(y.created_at)}).forEach(function(a){
-      var b=el('div','acvep');b.dataset.id=a.id;b.appendChild(el('span','n',a.episodio||'▶'));
-      var t=el('div','t');t.appendChild(el('b',null,a.titulo));t.appendChild(el('small',null,(a.url_dub||a.aud_dub?'Leg + Dub':'1 versão')+(a.legendas&&a.legendas.length?' · '+a.legendas.length+' legenda(s)':'')));b.appendChild(t);
+    var G=groups[k],o2=document.createElement('option');o2.value=G.nome;dl.appendChild(o2);
+    var g=el('div','acvser'),hd=el('div','acvhd');hd.appendChild(capaEl(G.nome,null));var hn=el('div');hn.appendChild(el('h4',null,G.nome));hn.appendChild(el('small',null,G.its.length+(G.its.length>1?' episódios':' episódio')));hd.appendChild(hn);g.appendChild(hd);
+    var w=el('div','acveps');
+    G.its.sort(function(x,y){return epNum(obraDe(x).ep!=null?{episodio:obraDe(x).ep}:x)-epNum(obraDe(y).ep!=null?{episodio:obraDe(y).ep}:y)||x.created_at.localeCompare(y.created_at)}).forEach(function(a){
+      var b=epCard(obraDe(a),(a.url_dub||a.aud_dub||(a.audios&&a.audios.length>1)?'Leg + Dub':'1 versão')+(a.legendas&&a.legendas.length?' · '+a.legendas.length+' legenda(s)':''),function(){if(!code){toast('Entre numa sala primeiro.');return}loadVideo('acervo:'+a.id,false)});b.dataset.id=a.id;
       if(acvUser&&acvUser.id===a.owner){var x=el('button','x','🗑');x.title='Tirar do acervo';x.onclick=function(e){e.stopPropagation();if(!confirm('Tirar “'+a.titulo+'” do acervo? (o arquivo continua no R2)'))return;sb.from('acervo').delete().eq('id',a.id).then(function(r){if(r.error)toast('Não consegui: '+r.error.message);else{toast('Tirado do acervo.');acvFetch()}})};b.appendChild(x)}
-      b.onclick=function(){if(!code){toast('Entre numa sala primeiro.');return}loadVideo('acervo:'+a.id,false)};
       w.appendChild(b);
     });
     g.appendChild(w);box.appendChild(g);
   });
+  renderPlAcv();
   markAcv();
 }
-function markAcv(){var id=/^acervo:/.test(curUrl)?curUrl.slice(7):'';[].slice.call(document.querySelectorAll('.acvep')).forEach(function(b){b.classList.toggle('on',b.dataset.id===id)})}
+function markAcv(){var id=/^acervo:/.test(curUrl)?curUrl.slice(7):'';if($('plAcv')&&id&&$('plAcv').dataset.cur!==id){$('plAcv').dataset.cur=id;setTimeout(renderPlAcv,0)}[].slice.call(document.querySelectorAll('.acvep')).forEach(function(b){b.classList.toggle('on',b.dataset.id===id)})}
 function acvAudList(it){
   var L=[];if(!it)return L;
   if(it.audios&&it.audios.length)it.audios.forEach(function(a){if(a&&a.url)L.push({key:a.key||a.lang||a.url,nome:a.nome||a.lang||'Áudio',url:a.url,sep:1})});
@@ -3421,6 +3487,23 @@ DV.dicas=[
     };
   };
 })();
+
+
+/* aba Episódios: os episódios do acervo (a obra que está passando primeiro) */
+function renderPlAcv(){
+  var box=$('plAcv');if(!box)return;box.textContent='';if(!acv.length){return}
+  var id=/^acervo:/.test(curUrl)?curUrl.slice(7):'',atual=acv.filter(function(a){return String(a.id)===id})[0];
+  var k0=atual?normO(obraDe(atual).obra):'',grupos={},ord=[];
+  acv.forEach(function(a){var o=obraDe(a),k=normO(o.obra);if(!grupos[k]){grupos[k]={nome:o.obra,its:[]};ord.push(k)}grupos[k].its.push(a)});
+  if(k0)ord.sort(function(a,b){return (b===k0)-(a===k0)});
+  ord.forEach(function(k){
+    var G=grupos[k];box.appendChild(el('h5','pl-h',(k===k0?'▶ ':'')+G.nome));
+    G.its.slice().sort(function(x,y){return (parseFloat(obraDe(x).ep)||1e9)-(parseFloat(obraDe(y).ep)||1e9)}).forEach(function(a){
+      var b=epCard(obraDe(a),'',function(){if(!code){toast('Entre numa sala primeiro.');return}loadVideo('acervo:'+a.id,false)},'li');b.dataset.id=a.id;box.appendChild(b);
+    });
+  });
+  $('plEmpty').classList.add('hide');markAcv();
+}
 
 })();
 </script>
