@@ -2777,7 +2777,7 @@ function enter(c){
   var myCh=ch;
   ch.subscribe(function(status){
     if(ch!==myCh)return;
-    if(status==='SUBSCRIBED'){connOk=true;setConn(true,'conectado');portaria(function(){ch.track(meuTrack());send({t:'req'})});var ab=null;try{ab=sessionStorage.getItem('divino-abrir');sessionStorage.removeItem('divino-abrir')}catch(e){}if(ab)setTimeout(function(){$('url').value=ab;$('urlGo').click()},900)}
+    if(status==='SUBSCRIBED'){connOk=true;setConn(true,'conectado');portaria(function(){ch.track(meuTrack());send({t:'req'});setTimeout(vcVolta,900)});var ab=null;try{ab=sessionStorage.getItem('divino-abrir');sessionStorage.removeItem('divino-abrir')}catch(e){}if(ab)setTimeout(function(){$('url').value=ab;$('urlGo').click()},900)}
     else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){connOk=false;setConn(false,'reconectando…');scheduleRejoin()}
   });
 }
@@ -2934,11 +2934,23 @@ function vcMunge(sdp){
 function vcConstraints(){var fone=DV.cfg('vozProc')==='fone';return {audio:{echoCancellation:!fone,noiseSuppression:!fone,autoGainControl:false,channelCount:1,sampleRate:48000}}}
 /* O microfone só fica aberto enquanto você está DESmutado. Mutado, ele é fechado de verdade:
    assim o celular/PC sai do “modo ligação” (som abafado, baixo, outros apps travando) e o vídeo volta ao normal. */
+function ssSet(k,v){try{if(v)sessionStorage.setItem(k,v);else sessionStorage.removeItem(k)}catch(e){}}
+function ssGet(k){try{return sessionStorage.getItem(k)||''}catch(e){return ''}}
+/* atualizou a página no meio da chamada: volta sozinho (e reabre o microfone se estava falando) */
+function vcVolta(){
+  if(vc.on||!code||ssGet('vc-on-'+code)!=='1')return;
+  var mic=ssGet('vc-mic-'+code)==='1';vcJoin();if(!vc.on)return;
+  if(mic)setTimeout(function(){vcMute(false)},400);
+  if(vc.ctx&&vc.ctx.state!=='running'){
+    amzCard(DV.icon('headphones')+'<div><b>Você voltou pra chamada</b><small>Toque em qualquer lugar pra voltar a ouvir</small></div>',[['Ok','btn-gold',function(){}]],20000);
+    var f=function(){document.removeEventListener('pointerdown',f,true);try{vc.ctx.resume();vc.mctx&&vc.mctx.resume()}catch(e){}};document.addEventListener('pointerdown',f,true);
+  }
+}
 function vcSetSession(t){try{if(navigator.audioSession)navigator.audioSession.type=t}catch(e){}}
 function vcJoin(){
   if(vc.on)return;if(!ch){toast('Entre numa sala primeiro.');return}
   if(!window.RTCPeerConnection){toast('Seu navegador não suporta chamada.');return}
-  vcCtx();vc.on=true;vc.muted=true;vc.track=null;vcSetSession('playback');
+  vcCtx();vc.on=true;vc.muted=true;vc.track=null;vcSetSession('playback');ssSet('vc-on-'+code,'1');
   send({t:'vc',k:'join',mute:true,prof:myProfMini()});sys('Você entrou na chamada ouvindo 🎧 Toque no microfone pra falar.');renderVc();keepAlive();
 }
 function vcMicOn(){
@@ -2979,7 +2991,7 @@ function vcMicOff(){
 function vcLeave(silent){
   if(!vc.on)return;vc.on=false;
   Object.keys(vc.peers).forEach(vcDrop);
-  vcMicOff();vcSetSession('auto');
+  vcMicOff();vcSetSession('auto');ssSet('vc-on-'+code,'');ssSet('vc-mic-'+code,'');
   if(!silent)send({t:'vc',k:'leave'});vc.who={};renderVc();keepAlive();
 }
 function vcDrop(pid){var p=vc.peers[pid];if(!p)return;try{p.pc.close()}catch(e){}try{p.g&&p.g.disconnect()}catch(e){}if(p.a){p.a.srcObject=null;p.a.remove()}delete vc.peers[pid]}
@@ -3010,7 +3022,7 @@ function vcCall(pid){
 }
 function vcMsg(m){
   if(m.to&&m.to!==me.id)return;var pid=m.from;
-  if(m.k==='join'||m.k==='here'){vc.who[pid]={name:m.name,mute:!!m.mute,prof:m.prof};if(m.k==='join'){sys((m.name||'Alguém')+' entrou na chamada 🎙');vcConvite(pid,m);if(vc.on)send({t:'vc',k:'here',to:pid,mute:vc.muted,prof:myProfMini()})}if(vc.on&&me.id<pid&&!vc.peers[pid])vcCall(pid);renderVc();return}
+  if(m.k==='join'||m.k==='here'){if(m.k==='join')vcDrop(pid);vc.who[pid]={name:m.name,mute:!!m.mute,prof:m.prof};if(m.k==='join'){sys((m.name||'Alguém')+' entrou na chamada 🎙');vcConvite(pid,m);if(vc.on)send({t:'vc',k:'here',to:pid,mute:vc.muted,prof:myProfMini()})}if(vc.on&&me.id<pid&&!vc.peers[pid])vcCall(pid);renderVc();return}
   if(m.k==='leave'){delete vc.who[pid];vcDrop(pid);renderVc();return}
   if(m.k==='mute'){if(vc.who[pid])vc.who[pid].mute=!!m.v;renderVc();return}
   if(!vc.on)return;
@@ -3031,9 +3043,9 @@ function vcConvite(pid,m){
 }
 function vcMute(v){
   if(!vc.on||vc._busy)return;var want=v==null?!vc.muted:!!v;if(want===vc.muted)return;
-  if(want){vc._want=false;vc.muted=true;vcMicOff();send({t:'vc',k:'mute',v:true});renderVc();toast('Microfone desligado (som do vídeo volta ao normal)',1600);return}
+  if(want){vc._want=false;vc.muted=true;vcMicOff();ssSet('vc-mic-'+code,'');send({t:'vc',k:'mute',v:true});renderVc();toast('Microfone desligado (som do vídeo volta ao normal)',1600);return}
   vc._busy=true;vc._want=true;
-  vcMicOn().then(function(){vc._busy=false;if(!vc.on||!vc.track)return;vc.muted=false;send({t:'vc',k:'mute',v:false});renderVc();toast('Microfone ligado',1200)},function(){vc._busy=false;renderVc()});
+  vcMicOn().then(function(){vc._busy=false;if(!vc.on||!vc.track)return;vc.muted=false;ssSet('vc-mic-'+code,'1');send({t:'vc',k:'mute',v:false});renderVc();toast('Microfone ligado',1200)},function(){vc._busy=false;renderVc()});
 }
 function renderVc(){
   var d=$('vcDock'),b=$('vcBtn');
