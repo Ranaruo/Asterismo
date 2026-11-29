@@ -2197,7 +2197,7 @@ function chaveObra(obra,temp){return normO(obra)+(temp?'|t'+temp:'')}
 /* acha a obra e a temporada certa (capa, sinopse em português, nota) */
 function obraInfo(obra,temp){
   var base=normO(obra),k=chaveObra(obra,temp);if(!base)return Promise.resolve(null);
-  var c=capas[k];if(c&&c.v>=4&&(c.u||(c.v===5&&Date.now()-c.t<864e5)))return Promise.resolve(c.u?c:null);
+  var c=capas[k];if(c&&(c.v>=6||c.fixo)&&(c.u||(c.v===6&&Date.now()-c.t<864e5)))return Promise.resolve(c.u?c:null);
   if(!c&&temp&&capas[base]&&capas[base].fixo)return Promise.resolve(capas[base]);
   if(c&&c.fixo)return Promise.resolve(c);
   if(capaPend[k])return capaPend[k];
@@ -2227,9 +2227,10 @@ function obraInfo(obra,temp){
       if(!x){var ord=fr.slice().sort(function(a,b){return ano(a)-ano(b)});x=ord[temp-1]||null}
     }
     if(!x){fr.sort(function(a,b){return ano(b)-ano(a)});x=fr[0]}
-    return {u:x.coverImage.extraLarge||x.coverImage.large,nome:x.title.english||x.title.romaji,romaji:x.title.romaji,mal:x.idMal||null,al:x.id,desc:String(x.description||'').replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]+>/g,'').replace(/\(Source:[^)]*\)/i,'').trim().slice(0,1800),nota:x.averageScore||null,eps:x.episodes||null,gen:(x.genres||[]).slice(0,4),ano:x.startDate.year||null};
+    var frIds=fr.slice().sort(function(a,b){return ano(b)-ano(a)}).filter(function(m){return m.idMal}).slice(0,6).map(function(m){return m.idMal});
+    return {fr:frIds,u:x.coverImage.extraLarge||x.coverImage.large,nome:x.title.english||x.title.romaji,romaji:x.title.romaji,mal:x.idMal||null,al:x.id,desc:String(x.description||'').replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]+>/g,'').replace(/\(Source:[^)]*\)/i,'').trim().slice(0,1800),nota:x.averageScore||null,eps:x.episodes||null,gen:(x.genres||[]).slice(0,4),ano:x.startDate.year||null};
   }).then(function(inf){if(!inf||!inf.desc)return inf;return emPt(inf.desc).then(function(pt){inf.desc=pt;inf.pt=1;return inf})})
-  .then(function(inf){capas[k]=Object.assign({u:'',t:Date.now(),v:5},inf||{});capas[k].t=Date.now();capas[k].v=5;capaSalva();delete capaPend[k];return inf&&inf.u?capas[k]:null},function(){delete capaPend[k];/* deu erro (internet/limite): tenta de novo depois, sem gravar “sem capa” */setTimeout(function(){capaRetry(obra,temp)},30000);return null});
+  .then(function(inf){capas[k]=Object.assign({u:'',t:Date.now(),v:6},inf||{});capas[k].t=Date.now();capas[k].v=6;capaSalva();delete capaPend[k];return inf&&inf.u?capas[k]:null},function(){delete capaPend[k];/* deu erro (internet/limite): tenta de novo depois, sem gravar “sem capa” */setTimeout(function(){capaRetry(obra,temp)},30000);return null});
   return capaPend[k];
 }
 var capaRetryFeito={};
@@ -3765,7 +3766,7 @@ setInterval(function(){
 },5000);
 
 /* ---------- obra certa: correção manual (fica salva pra todos) + capas fixadas ---------- */
-function capaFixa(k,inf){capas[k]=Object.assign({},inf,{t:Date.now(),v:5,fixo:true});capaSalva()}
+function capaFixa(k,inf){capas[k]=Object.assign({},inf,{t:Date.now(),v:6,fixo:true});capaSalva()}
 function capasFixLoad(){if(!sb)return;sb.from('capas_fix').select('chave,info').then(function(r){(r.data||[]).forEach(function(x){if(x.info&&x.info.u)capaFixa(x.chave,x.info)});renderAcv();renderFila();renderPlAcv()})}
 capasFixLoad();
 function fixaObra(obra,inf){
@@ -3855,6 +3856,31 @@ function elencoDe(inf){
   }
   return elencoCache[k]=p.catch(function(){delete elencoCache[k];return null});
 }
+
+/* dubladores brasileiros: se a temporada não tem no AniList, procura no MyAnimeList (essa e as outras temporadas) */
+var brCache={};
+function nomeChave(n){return String(n||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ,]/g,' ').split(/[\s,]+/).filter(Boolean).sort().join(' ')}
+function malNome(n){var p=String(n||'').split(', ');return p.length===2?p[1]+' '+p[0]:n}
+function jikanBR(mal){
+  if(brCache[mal])return brCache[mal];
+  return brCache[mal]=fetch('https://api.jikan.moe/v4/anime/'+mal+'/characters').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){
+    var m={};(d&&d.data||[]).forEach(function(c){var v=(c.voice_actors||[]).filter(function(x){return /portuguese/i.test(x.language||'')})[0];if(v)m[nomeChave(c.character&&c.character.name)]={nome:malNome(v.person&&v.person.name),foto:v.person&&v.person.images&&v.person.images.jpg&&v.person.images.jpg.image_url}});return m;
+  }).catch(function(){delete brCache[mal];return {}});
+}
+function elencoBR(inf,E){
+  if(!E||!E.anime||E.brOk)return Promise.resolve(E);
+  var falta=E.lista.filter(function(c){return !c.pt});if(!falta.length){E.brOk=1;return Promise.resolve(E)}
+  var ids=[];if(inf.mal)ids.push(inf.mal);(inf.fr||[]).forEach(function(i){if(ids.indexOf(i)<0)ids.push(i)});ids=ids.slice(0,4);
+  var i=0;
+  function prox(){
+    if(i>=ids.length||!E.lista.some(function(c){return !c.pt}))return Promise.resolve();
+    var id=ids[i++],outra=id!==inf.mal;
+    return new Promise(function(ok){setTimeout(ok,i>1?450:0)}).then(function(){return jikanBR(id)}).then(function(m){
+      E.lista.forEach(function(c){if(c.pt)return;var v=m[nomeChave(c.perso)];if(v)c.pt=Object.assign({outra:outra},v)});
+    }).then(prox);
+  }
+  return prox().then(function(){E.brOk=1;return E});
+}
 function xrayObra(){
   if(!cur)return null;var t=nowName();if(!t)return null;
   if(/^acervo:/.test(curUrl)&&acvById(curUrl.slice(7)))return obraDe(acvById(curUrl.slice(7)));
@@ -3869,14 +3895,14 @@ function xrayUpd(){
   var dub=lang==='dub'&&altAvail,chave=chaveObra(o.obra,o.temp)+'|'+(dub?'pt':'og');
   if(chave===xrayUlt&&x.childNodes.length){x.classList.add('on');return}
   xrayUlt=chave;x.innerHTML='';
-  obraInfo(o.obra,o.temp).then(function(inf){return elencoDe(inf).then(function(el2){return [inf,el2]})}).then(function(r){
+  obraInfo(o.obra,o.temp).then(function(inf){return elencoDe(inf).then(function(el2){return dub?elencoBR(inf,el2):el2}).then(function(el2){return [inf,el2]})}).then(function(r){
     var inf=r[0],E=r[1];if(xrayUlt!==chave||!E||!E.lista.length){x.classList.remove('on');return}
     var tit=E.anime?(dub?'Personagens e dubladores (Brasil)':'Personagens e dubladores'):'Elenco';
     var h='<div class="xr-h"><b>'+DV.icon('users')+tit+'</b><span>'+DV.esc(inf&&inf.nome||o.obra)+'</span></div><div class="xr-l">';
     E.lista.forEach(function(c){
       var va=E.anime?(dub?(c.pt||c.jp):c.jp||c.en):c.ator;
       if(E.anime&&dub&&!c.pt&&!c.jp)return;
-      h+='<div class="xr-c'+(c.principal?' pr':'')+'"><div class="xr-f">'+(c.fotoP?'<img src="'+DV.esc(c.fotoP)+'" alt="" referrerpolicy="no-referrer" loading="lazy">':'')+(va&&va.foto?'<img class="xr-va" src="'+DV.esc(va.foto)+'" alt="" referrerpolicy="no-referrer" loading="lazy">':'')+'</div><div class="xr-t"><b>'+DV.esc(c.perso||'?')+'</b><small>'+DV.esc(va&&va.nome||'—')+(E.anime&&dub&&!c.pt&&c.jp?' (original)':'')+'</small></div></div>';
+      h+='<div class="xr-c'+(c.principal?' pr':'')+'"><div class="xr-f">'+(c.fotoP?'<img src="'+DV.esc(c.fotoP)+'" alt="" referrerpolicy="no-referrer" loading="lazy">':'')+(va&&va.foto?'<img class="xr-va" src="'+DV.esc(va.foto)+'" alt="" referrerpolicy="no-referrer" loading="lazy">':'')+'</div><div class="xr-t"><b>'+DV.esc(c.perso||'?')+'</b><small>'+DV.esc(va&&va.nome||'—')+(E.anime&&dub&&!c.pt&&c.jp?' (original)':E.anime&&dub&&c.pt&&c.pt.outra?' (dub. BR)':'')+'</small></div></div>';
     });
     x.innerHTML=h+'</div>';DV.paint(x);
     if(cur&&!want)x.classList.add('on');
