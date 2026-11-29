@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Chamado da Bruxa · Divino Reino do Tempo</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1a1248"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Divino Reino"><link rel="icon" type="image/png" sizes="32x32" href="estrela-32.png?v=2"><link rel="icon" type="image/png" sizes="192x192" href="estrela-192.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="divino.css?v=6">
-<script src="divino.js?v=4"></script>
+<script src="divino.js?v=5"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -2916,7 +2916,7 @@ DV.sections.push({id:'chamada',nome:'Chamada',icon:'phone',render:function(el2){
   var p=document.createElement('p');p.className='dv-hint';p.textContent='A chamada é opcional e você entra só ouvindo. O microfone só abre quando você se desmuta — mutado, ele fica fechado de verdade e o som do vídeo continua normal. Quando o microfone está aberto, o celular entra em “modo ligação” e o som do vídeo pode ficar um pouco mais baixo; com fone e a opção “Com fone” isso diminui.';el2.appendChild(p);
   var r=document.createElement('div');r.className='dv-row';r.innerHTML='<span class="dv-rt"><b>Volume das vozes <em>'+DV.cfg('vozVol')+'%</em></b><small>Padrão pra todo mundo. Dá pra ajustar cada pessoa tocando na foto dela na chamada.</small></span>';
   var i=document.createElement('input');i.type='range';i.min=0;i.max=200;i.value=DV.cfg('vozVol');i.className='dv-range';i.oninput=function(){r.querySelector('em').textContent=this.value+'%';DV.setCfg('vozVol',+this.value);Object.keys(vc.peers).forEach(function(k){if(vc.vol[k]==null)vcSetVol(k,null)})};r.appendChild(i);el2.appendChild(r);
-  var mr=document.createElement('div');mr.className='dv-row';mr.innerHTML='<span class="dv-rt"><b>Volume do meu microfone <em>'+(DV.cfg('micVol')||180)+'%</em></b><small>Se te ouvem baixo, aumente. Fica fixo: não sobe nem desce sozinho.</small></span>';
+  var mr=document.createElement('div');mr.className='dv-row';mr.innerHTML='<span class="dv-rt"><b>Volume do meu microfone <em>'+(DV.cfg('micVol')||150)+'%</em></b><small>Se te ouvem baixo, aumente; se ficar estourado, abaixe. Fica fixo: não sobe nem desce sozinho. (No celular o microfone vai direto, sem reforço, pra não pipocar — quem ouve pode aumentar sua voz tocando na sua foto.)</small></span>';
   var mi=document.createElement('input');mi.type='range';mi.min=50;mi.max=400;mi.step=10;mi.value=DV.cfg('micVol')||180;mi.className='dv-range';mi.oninput=function(){mr.querySelector('em').textContent=this.value+'%';DV.setCfg('micVol',+this.value);if(vc.micG)vc.micG.gain.setTargetAtTime(this.value/100,vc.mctx.currentTime,.05)};mr.appendChild(mi);el2.appendChild(mr);
   var s=document.createElement('div');s.className='dv-row';s.innerHTML='<span class="dv-rt"><b>Microfone</b><small>“Fone” tira todo processamento: som mais natural e estável, mas use fone de ouvido pra não dar eco.</small></span>';
   var sg=document.createElement('div');sg.className='dv-seg';[['padrao','Normal'],['fone','Com fone']].forEach(function(o){var b=document.createElement('button');b.type='button';b.textContent=o[1];if(DV.cfg('vozProc')===o[0])b.className='on';b.onclick=function(){DV.setCfg('vozProc',o[0]);[].forEach.call(sg.children,function(x){x.classList.remove('on')});b.classList.add('on');if(vc.on){toast('Vale na próxima vez que você entrar na chamada.')}};sg.appendChild(b)});s.appendChild(sg);el2.appendChild(s);
@@ -2961,14 +2961,16 @@ function vcMicOn(){
     var tr=ms.getAudioTracks()[0];try{tr.contentHint='speech'}catch(e){}
     vc.ms=ms;
     /* ganho FIXO no seu microfone (sem controle automático que sobe e desce) + limitador suave pra não estourar */
-    try{
+    if(!MOBILE)try{
       var mc=vc.mctx=vc.mctx||new (window.AudioContext||window.webkitAudioContext)({latencyHint:'interactive'});if(mc.state==='suspended')mc.resume();
       var src=mc.createMediaStreamSource(ms),g=mc.createGain(),lim=mc.createDynamicsCompressor(),dst=mc.createMediaStreamDestination(),an=mc.createAnalyser();
-      g.gain.value=(DV.cfg('micVol')||180)/100;
-      lim.threshold.value=-10;lim.knee.value=4;lim.ratio.value=12;lim.attack.value=.003;lim.release.value=.15;
+      g.gain.value=(DV.cfg('micVol')||150)/100;
+      /* compressor suave (ataque lento = sem estalo/“pipoco”) */
+      lim.threshold.value=-14;lim.knee.value=10;lim.ratio.value=4;lim.attack.value=.012;lim.release.value=.25;
       src.connect(g);g.connect(lim);lim.connect(dst);an.fftSize=512;lim.connect(an);
       vc.mySrc=src;vc.micG=g;vc.myAn=an;tr=dst.stream.getAudioTracks()[0];try{tr.contentHint='speech'}catch(e){}
     }catch(e){vc.micG=null}
+    else{vc.micG=null;vc.myAn=null;try{var mc2=vc.ctx,s2=mc2.createMediaStreamSource(ms),a2=mc2.createAnalyser();a2.fftSize=512;s2.connect(a2);vc.myAn=a2;vc.mySrc=s2}catch(e){}}
     vc.raw=ms.getAudioTracks()[0];vc.proc=tr;vc.track=document.hidden?vc.raw:tr;tr=vc.track;
     Object.keys(vc.peers).forEach(function(k){var sd=vcSender(vc.peers[k]);if(sd)sd.replaceTrack(tr).catch(function(){})});
   }).catch(function(e){vcSetSession('playback');toast(e&&e.name==='NotAllowedError'?'O microfone foi bloqueado. Libere nas permissões do site.':'Não consegui abrir o microfone.');throw e});
@@ -3005,16 +3007,24 @@ function vcPeer(pid,offerer){
   pc.ontrack=function(e){
     var st=e.streams[0]||new MediaStream([e.track]);
     /* o Chrome só entrega o áudio pro WebAudio se ele estiver num elemento de áudio (mudo) */
-    var a=new Audio();a.srcObject=st;a.muted=true;a.autoplay=true;a.playsInline=true;a.style.display='none';document.body.appendChild(a);var r=a.play();if(r&&r.catch)r.catch(function(){});
-    var c=vcCtx(),s=c.createMediaStreamSource(st),g=c.createGain(),an=c.createAnalyser();an.fftSize=512;
-    g.gain.value=vcVolOf(pid);s.connect(an);s.connect(g);g.connect(c.destination);
-    p.a=a;p.g=g;p.an=an;renderVc();
+    /* a voz toca num elemento de áudio normal (buffer grande: não “pipoca” quando o PC está ocupado com o vídeo);
+       o WebAudio só entra pra medir quem fala e quando você aumenta a voz acima de 100% */
+    var a=new Audio();a.srcObject=st;a.autoplay=true;a.playsInline=true;a.style.display='none';document.body.appendChild(a);
+    var c=vcCtx(),s=c.createMediaStreamSource(st),g=c.createGain(),an=c.createAnalyser(),lm=c.createDynamicsCompressor();an.fftSize=512;
+    lm.threshold.value=-3;lm.knee.value=3;lm.ratio.value=20;lm.attack.value=.003;lm.release.value=.1;
+    s.connect(an);s.connect(g);g.connect(lm);
+    p.a=a;p.g=g;p.lm=lm;p.an=an;vcRota(pid);var r=a.play();if(r&&r.catch)r.catch(function(){});renderVc();
   };
   return p;
 }
 function vcRd(p){p.rd=true;p.ice.splice(0).forEach(function(c){p.pc.addIceCandidate(c).catch(function(){})})}
 function vcVolOf(pid){if(vc.sil[pid])return 0;var v=vc.vol[pid];if(v==null)v=DV.cfg('vozVol');return Math.max(0,Math.min(2,v/100))}
-function vcSetVol(pid,v){if(v!=null)vc.vol[pid]=v;var p=vc.peers[pid];if(p&&p.g){var c=vcCtx();p.g.gain.setTargetAtTime(vcVolOf(pid),c.currentTime,.05)}}
+function vcRota(pid){
+  var p=vc.peers[pid];if(!p||!p.a)return;var v=vcVolOf(pid),c=vcCtx(),web=v>1||IOS;
+  if(web){p.a.muted=true;p.g.gain.setTargetAtTime(v,c.currentTime,.05);if(!p.web){try{p.lm.connect(c.destination)}catch(e){}p.web=true}}
+  else{if(p.web){try{p.lm.disconnect()}catch(e){}p.web=false}p.a.muted=false;p.a.volume=Math.max(0,Math.min(1,v))}
+}
+function vcSetVol(pid,v){if(v!=null)vc.vol[pid]=v;vcRota(pid)}
 function vcSil(pid,v){vc.sil[pid]=v==null?!vc.sil[pid]:!!v;vcSetVol(pid,vc.vol[pid]==null?null:vc.vol[pid]);renderVc();toast(vc.sil[pid]?'Você silenciou '+((vc.who[pid]||{}).name||'essa pessoa')+' (só pra você)':'Voz de '+((vc.who[pid]||{}).name||'essa pessoa')+' de volta',1800)}
 function vcCall(pid){
   var p=vcPeer(pid,true);
@@ -3055,9 +3065,9 @@ function renderVc(){
   if(!vc.on){d.classList.add('hide');return}
   d.classList.remove('hide');
   var h='<div class="vc-ppl">'+avHTMLp(myProf(),me.name,'vc-me',true)+others.map(function(k){var w=vc.who[k];return '<button type="button" class="vc-p" data-vp="'+k+'" title="'+DV.esc(w.name||'')+'">'+avHTMLp(w.prof,w.name,'vc-'+k)+(vc.sil[k]?'<i class="vc-mic sil">'+DV.icon('volume-x')+'</i>':w.mute?'<i class="vc-mic">'+DV.icon('mic-off')+'</i>':'')+'</button>'}).join('')+'</div>';
-  h+='<button type="button" class="vc-b" id="vcMicV" title="Volume do meu microfone">'+DV.icon('sliders-horizontal')+'</button><button type="button" class="vc-b'+(vc.muted?' off':'')+'" id="vcMuteB" title="Mutar/desmutar (M)">'+DV.icon(vc.muted?'mic-off':'mic')+'</button><button type="button" class="vc-b end" id="vcEndB" title="Sair da chamada">'+DV.icon('phone-off')+'</button>';
+  h+=(MOBILE?'':'<button type="button" class="vc-b" id="vcMicV" title="Volume do meu microfone">'+DV.icon('sliders-horizontal')+'</button>')+'<button type="button" class="vc-b'+(vc.muted?' off':'')+'" id="vcMuteB" title="Mutar/desmutar (M)">'+DV.icon(vc.muted?'mic-off':'mic')+'</button><button type="button" class="vc-b end" id="vcEndB" title="Sair da chamada">'+DV.icon('phone-off')+'</button>';
   d.innerHTML=h;
-  $('vcMuteB').onclick=function(){vcMute()};$('vcMicV').onclick=function(){vcMicPop(this)};$('vcEndB').onclick=function(){vcLeave()};
+  $('vcMuteB').onclick=function(){vcMute()};if($('vcMicV'))$('vcMicV').onclick=function(){vcMicPop(this)};$('vcEndB').onclick=function(){vcLeave()};
   [].forEach.call(d.querySelectorAll('[data-vp]'),function(x){x.onclick=function(e){vcVolPop(x.dataset.vp,x)}});
 }
 function vcMicPop(anchor){

@@ -25,7 +25,7 @@
   };
 
   /* ---------------- configurações ---------------- */
-  var DEF = { bg: true, espera: true, dub: true, subOn: true, ass: true, subSize: 100, som: true, sonsOn: true, sonsVol: 70, vib: true, leve: 'auto', dados: 'auto', ceu: true, vozVol: 100, micVol: 180, vozProc: 'padrao', barra: 'classica', botoes: 'lapidado', acordado: true, fundoOp: 55, mascote: true };
+  var DEF = { bg: true, espera: true, dub: true, subOn: true, ass: true, subSize: 100, som: true, sonsOn: true, sonsVol: 70, vib: true, leve: 'auto', dados: 'auto', ceu: true, vozVol: 100, micVol: 150, vozProc: 'padrao', barra: 'classica', botoes: 'lapidado', acordado: true, fundoOp: 55, mascote: true };
   var cfg = {}; try { cfg = JSON.parse(lsG('divino-cfg', '{}')) || {}; } catch (e) { cfg = {}; }
   if (!('ass' in cfg) && lsG('sala-assmode', '') === 'off') cfg.ass = false;
   DV.cfg = function (k) { return k in cfg ? cfg[k] : DEF[k]; };
