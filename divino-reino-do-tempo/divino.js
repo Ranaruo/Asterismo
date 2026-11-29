@@ -25,7 +25,7 @@
   };
 
   /* ---------------- configurações ---------------- */
-  var DEF = { bg: true, espera: true, dub: true, subOn: true, ass: true, subSize: 100, som: true, sonsOn: true, sonsVol: 70, vib: true, leve: 'auto', dados: 'auto', ceu: true, vozVol: 100, micVol: 180, vozProc: 'padrao', barra: 'classica', botoes: 'lapidado', acordado: true, fundoOp: 55 };
+  var DEF = { bg: true, espera: true, dub: true, subOn: true, ass: true, subSize: 100, som: true, sonsOn: true, sonsVol: 70, vib: true, leve: 'auto', dados: 'auto', ceu: true, vozVol: 100, micVol: 180, vozProc: 'padrao', barra: 'classica', botoes: 'lapidado', acordado: true, fundoOp: 55, mascote: true };
   var cfg = {}; try { cfg = JSON.parse(lsG('divino-cfg', '{}')) || {}; } catch (e) { cfg = {}; }
   if (!('ass' in cfg) && lsG('sala-assmode', '') === 'off') cfg.ass = false;
   DV.cfg = function (k) { return k in cfg ? cfg[k] : DEF[k]; };
@@ -284,6 +284,7 @@
         fi.onchange = function () { var f = fi.files[0]; if (!f) return; var u = URL.createObjectURL(f), im = new Image(); im.onload = function () { var k = Math.min(1, 1600 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); var d = c.toDataURL('image/jpeg', .8); try { localStorage.setItem('divino-fundo', d); } catch (e) { alert('Imagem grande demais. Tente outra.'); return; } DV.applyFundo(); }; im.src = u; };
         fs.appendChild(fb); fs.appendChild(fx); fr.appendChild(fs); fr.appendChild(fi); g.appendChild(fr);
         g.appendChild(rangeRow('fundoOp', 'Força da imagem de fundo', '', 10, 100, '%'));
+        g.appendChild(toggleRow('mascote', 'Mostrar a Capi', 'A capivara estelar do cantinho, com dicas.'));
         el.appendChild(g);
       } },
       { id: 'video', nome: 'Vídeo e som', icon: 'clapperboard', render: function (el) {
@@ -343,6 +344,26 @@
     var a = h('a', 'dv-sacra', DV.icon('wallet')); a.id = 'dvSacra'; a.href = '../sacra-torre-de-pleiades/'; a.title = 'Sacra Torre de Plêiades (finanças)'; a.setAttribute('aria-label', a.title);
     document.body.appendChild(a);
   }
-  function boot() { DV.applyTema(); applyLook(); DV.applyFundo(); sacraCorner(); DV.paint(); }
+  /* ---------------- Capi, a capivara estelar (mascote) ---------------- */
+  var CAPI = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 200"><defs><radialGradient id="cpB" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#8b7cf6"/><stop offset=".45" stop-color="#5b3fc4"/><stop offset=".8" stop-color="#2b1a6e"/><stop offset="1" stop-color="#170f45"/></radialGradient><radialGradient id="cpH" cx=".45" cy=".35" r=".75"><stop offset="0" stop-color="#a99bff"/><stop offset=".55" stop-color="#6d4fd6"/><stop offset="1" stop-color="#2e1d78"/></radialGradient><linearGradient id="cpG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#f472b6"/></linearGradient><radialGradient id="cpP" cx=".35" cy=".3"><stop offset="0" stop-color="#fff3d1"/><stop offset=".55" stop-color="#9c8cff"/><stop offset="1" stop-color="#2a1f7a"/></radialGradient><radialGradient id="cpAu" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#a78bfa" stop-opacity=".45"/><stop offset="1" stop-color="#a78bfa" stop-opacity="0"/></radialGradient></defs><ellipse cx="110" cy="118" rx="100" ry="78" fill="url(#cpAu)"/><path d="M38 150 C30 110 58 84 104 82 C150 80 186 98 190 138 C193 166 170 178 140 178 L74 178 C50 178 40 168 38 150 Z" fill="url(#cpB)"/><g stroke="#fff6d6" stroke-opacity=".55" stroke-width="1.2" fill="none"><path d="M120 100 L142 108 L160 102 L172 120 L156 132"/></g><g fill="#fff6d6"><circle cx="120" cy="100" r="2.4"/><circle cx="142" cy="108" r="2"/><circle cx="160" cy="102" r="2.6"/><circle cx="172" cy="120" r="2"/><circle cx="156" cy="132" r="2.2"/></g><rect x="58" y="166" width="22" height="16" rx="8" fill="#24166a"/><rect x="146" y="166" width="22" height="16" rx="8" fill="#24166a"/><path d="M30 96 C30 70 52 56 80 56 C104 56 116 66 116 88 L116 118 C116 136 102 144 82 144 L52 144 C36 144 26 132 28 116 Z" fill="url(#cpH)"/><ellipse cx="94" cy="58" rx="9" ry="7" fill="#24166a"/><ellipse cx="94" cy="59" rx="5" ry="3.6" fill="#c08e9e"/><ellipse cx="62" cy="57" rx="8" ry="6" fill="#24166a"/><path d="M28 112 C28 100 38 96 52 96 L66 96 C76 96 80 104 80 114 C80 128 70 136 56 136 L44 136 C34 136 28 126 28 112 Z" fill="#c4b5fd" opacity=".35"/><ellipse cx="36" cy="104" rx="3.2" ry="2.4" fill="#2a1a2a"/><ellipse cx="50" cy="103" rx="3.2" ry="2.4" fill="#2a1a2a"/><path d="M38 120 q6 5 12 0" stroke="#2a1a2a" stroke-width="2" fill="none" stroke-linecap="round"/><path class="cp-olho" d="M78 90 q7 -6 14 0" stroke="#2a1a2a" stroke-width="3" fill="none" stroke-linecap="round"/><ellipse cx="90" cy="108" rx="8" ry="5" fill="#f472b6" opacity=".35"/><g class="cp-pl"><g transform="translate(76 34)"><circle r="13" fill="url(#cpP)"/><ellipse rx="22" ry="6" fill="none" stroke="#f4d58d" stroke-width="2.4" transform="rotate(-18)"/><path d="M-13 3 A13 13 0 0 0 13 -3" fill="url(#cpP)" transform="rotate(-18)" opacity=".001"/></g></g><g class="cp-st" fill="#fff6d6"><path d="M178 50 l2.4 6 6 2.4 -6 2.4 -2.4 6 -2.4 -6 -6 -2.4 6 -2.4z"/><path d="M196 86 l1.6 4 4 1.6 -4 1.6 -1.6 4 -1.6 -4 -4 -1.6 4 -1.6z" opacity=".8"/><path d="M18 60 l1.6 4 4 1.6 -4 1.6 -1.6 4 -1.6 -4 -4 -1.6 4 -1.6z" opacity=".8"/></g><g opacity=".55"><ellipse cx="140" cy="150" rx="34" ry="14" fill="#f472b6" opacity=".35"/><ellipse cx="160" cy="118" rx="22" ry="12" fill="#38bdf8" opacity=".3"/><ellipse cx="96" cy="74" rx="14" ry="8" fill="#f472b6" opacity=".3"/></g><g fill="#fff"><circle cx="70" cy="70" r="1.1"/><circle cx="104" cy="96" r="1"/><circle cx="130" cy="140" r="1.2"/><circle cx="178" cy="150" r="1"/><circle cx="110" cy="160" r="1.1"/><circle cx="58" cy="82" r=".9"/><circle cx="182" cy="104" r="1"/><circle cx="148" cy="92" r=".9"/></g><path d="M34 138 C60 150 96 150 118 136 L120 146 C98 160 58 160 32 148 Z" fill="url(#cpG)"/><circle cx="70" cy="150" r="2" fill="#fff6d6"/><circle cx="96" cy="148" r="1.6" fill="#fff6d6"/></svg>';
+  DV.capi = function (cls) { return '<span class="capi' + (cls ? ' ' + cls : '') + '">' + CAPI + '</span>'; };
+  DV.dicas = [];
+  var capiEl = null, capiBal = null, capiT = null, dicaI = -1;
+  DV.capiFala = function (txt, ms) {
+    if (!capiEl) return; capiBal.innerHTML = txt; capiBal.classList.add('on'); capiEl.classList.add('fala');
+    clearTimeout(capiT); capiT = setTimeout(function () { capiBal.classList.remove('on'); capiEl.classList.remove('fala'); }, ms || 7000);
+  };
+  function proxDica() { if (!DV.dicas.length) return; dicaI = (dicaI + 1) % DV.dicas.length; var d = DV.dicas[dicaI]; DV.capiFala(typeof d === 'function' ? d() : d); }
+  function capiMascote() {
+    if (document.getElementById('capiM') || !DV.cfg('mascote')) return;
+    capiEl = h('div', 'capi-m'); capiEl.id = 'capiM';
+    capiEl.innerHTML = '<div class="capi-bal" role="status"></div><button type="button" class="capi-b" aria-label="Capi, a capivara estelar">' + CAPI + '</button>';
+    capiBal = capiEl.firstChild; document.body.appendChild(capiEl);
+    capiEl.querySelector('.capi-b').onclick = function () { if (capiBal.classList.contains('on')) { proxDica(); } else proxDica(); var b = this; b.classList.remove('pulo'); void b.offsetWidth; b.classList.add('pulo'); };
+    capiBal.onclick = function () { capiBal.classList.remove('on'); capiEl.classList.remove('fala'); };
+    setTimeout(function () { if (DV.dicas.length && !lsG('capi-oi-' + location.pathname, '')) { lsS('capi-oi-' + location.pathname, '1'); proxDica(); } }, 2200);
+  }
+  DV.on('cfg', function (k, v) { if (k !== 'mascote') return; if (v) capiMascote(); else { var e = document.getElementById('capiM'); if (e) e.remove(); capiEl = null; } });
+  function boot() { DV.applyTema(); applyLook(); DV.applyFundo(); sacraCorner(); capiMascote(); DV.paint(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

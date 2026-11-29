@@ -86,3 +86,24 @@ body[data-btn=redondo] .icbtn{border-radius:50%}
 .icbtn.on{color:#1b1440;background:linear-gradient(135deg,var(--gold),var(--lilac))!important;border-color:transparent}
 @media(max-width:700px){body .nav{width:100%;order:3}body .nav a{flex:1 1 0;min-width:0;font-size:12px;padding:8px 4px;gap:4px;white-space:normal;line-height:1.15;text-align:center}body .nav a .ic{width:14px;height:14px;flex:none}}
 @media(max-width:380px){body .nav a .ic{display:none}}
+
+/* Capi, a capivara estelar */
+.capi{display:inline-block;line-height:0}.capi svg{width:100%;height:auto;overflow:visible}
+.capi-m{position:fixed;right:12px;bottom:calc(12px + env(safe-area-inset-bottom));z-index:60;display:flex;flex-direction:column;align-items:flex-end;pointer-events:none}
+.capi-b{pointer-events:auto;width:104px;height:94px;padding:0!important;background:none!important;border:0!important;box-shadow:none!important;cursor:pointer;animation:capi-flu 4s ease-in-out infinite;filter:drop-shadow(0 6px 14px rgba(0,0,0,.45))}
+.capi-b svg{width:100%;height:100%}
+.capi-b.pulo{animation:capi-pulo .5s ease-out,capi-flu 4s ease-in-out .5s infinite}
+.capi-bal{pointer-events:auto;max-width:min(270px,calc(100vw - 30px));margin-bottom:6px;padding:11px 14px;border-radius:16px 16px 4px 16px;background:linear-gradient(180deg,rgba(var(--panel2rgb,40,30,90),.97),var(--menu,#1b1442));border:1px solid rgba(var(--goldrgb),.45);color:var(--text,#ece9ff);font-size:13.5px;line-height:1.45;box-shadow:0 12px 30px rgba(0,0,0,.5);opacity:0;transform:translateY(8px) scale(.96);transform-origin:bottom right;transition:opacity .25s,transform .25s;visibility:hidden;cursor:pointer}
+.capi-bal.on{opacity:1;transform:none;visibility:visible}
+.capi-bal b{color:var(--gold)}
+.capi .cp-olho{animation:capi-pis 5s infinite;transform-origin:85px 88px}
+.capi .cp-pl{animation:capi-pl 3.2s ease-in-out infinite;transform-origin:76px 34px}
+.capi .cp-st{animation:capi-st 2.6s ease-in-out infinite}
+@keyframes capi-flu{50%{transform:translateY(-5px)}}
+@keyframes capi-pulo{30%{transform:translateY(-18px) rotate(-6deg)}60%{transform:translateY(0) rotate(3deg)}}
+@keyframes capi-pis{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.2)}}
+@keyframes capi-pl{50%{transform:translateY(-4px) rotate(8deg)}}
+@keyframes capi-st{50%{opacity:.35}}
+html.leve .capi-b,html.leve .capi *{animation:none!important}
+body.na-sala .capi-m,body.cv-open .capi-m,html.embed .capi-m{display:none}
+@media(max-width:700px){.capi-b{width:72px;height:66px}}

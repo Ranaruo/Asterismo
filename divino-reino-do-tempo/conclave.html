@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Conclave · Divino Reino do Tempo</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1a1248"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Divino Reino"><link rel="icon" type="image/png" sizes="32x32" href="estrela-32.png?v=2"><link rel="icon" type="image/png" sizes="192x192" href="estrela-192.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 
-<link rel="stylesheet" href="divino.css?v=4">
-<script src="divino.js?v=3"></script>
+<link rel="stylesheet" href="divino.css?v=5">
+<script src="divino.js?v=4"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;500;600&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&display=swap" rel="stylesheet">
 <style>
@@ -155,7 +155,7 @@ h3{font-family:Cinzel,serif;font-size:13px;letter-spacing:.12em;color:var(--gold
 @keyframes pv-float{50%{transform:translateY(-3px)}}
 @keyframes pv-pulse{50%{transform:scale(.92)}}
 @keyframes pv-sway{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
-body.dv-leve .pav,body.dv-leve .pav>i{animation:none!important}
+html.leve .pav,html.leve .pav>i{animation:none!important}
 .pn{font-weight:700}.pn.grad{-webkit-background-clip:text;background-clip:text;color:transparent}
 .pcard{border-radius:18px;overflow:hidden;background:rgba(10,8,32,.6);border:1px solid var(--panel-b)}
 .pcapa{height:86px}
@@ -575,10 +575,11 @@ function showTyp(){var now=Date.now(),ns=Object.keys(typing).filter(function(u){
 setInterval(showTyp,1500);
 var actx=null;
 function plim(){if(!DV.cfg('som'))return;try{actx=actx||new (window.AudioContext||window.webkitAudioContext)();var t=actx.currentTime,o=actx.createOscillator(),g=actx.createGain();o.frequency.setValueAtTime(1320,t);o.frequency.exponentialRampToValueAtTime(880,t+.18);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.08,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.35);o.connect(g);g.connect(actx.destination);o.start(t);o.stop(t+.4)}catch(e){}}
-function renderVazio(){$('mTitle').textContent='';$('msgs').innerHTML='<div class="empty2">'+DV.icon('message-circle')+'<b>Nenhum grupo ainda</b><span>Toque no <b>+</b> pra criar um grupo, ou entre com o código que um amigo te mandou.</span><button type="button" id="eNew" data-i="plus">Criar ou entrar</button></div>';DV.paint($('msgs'));$('eNew').onclick=openNovo}
+function renderVazio(){$('mTitle').textContent='';$('msgs').innerHTML='<div class="empty2"><span style="width:120px">'+DV.capi()+'</span>'+'<b>Nenhum grupo ainda</b><span>Toque no <b>+</b> pra criar um grupo, ou entre com o código que um amigo te mandou.</span><button type="button" id="eNew" data-i="plus">Criar ou entrar</button></div>';DV.paint($('msgs'));$('eNew').onclick=openNovo}
 
 /* ---------- início ---------- */
 $('cfgBtn').onclick=function(){DV.openSettings()};
+DV.dicas=['Oi! Eu sou a <b>Capi</b> ✦ Crie um grupo no <b>+</b> e convide seus amigos.','Arraste ou cole (Ctrl+V) uma foto ou arquivo pra mandar no canal.','Link de vídeo no chat vira botão <b>Assistir junto no Chamado</b>.'];
 function start(){
   $('gate').classList.add('hide');$('app').classList.remove('hide');
   ensurePerfil().then(function(){

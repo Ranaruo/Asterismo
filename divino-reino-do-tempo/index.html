@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Chamado da Bruxa · Divino Reino do Tempo</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1a1248"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Divino Reino"><link rel="icon" type="image/png" sizes="32x32" href="estrela-32.png?v=2"><link rel="icon" type="image/png" sizes="192x192" href="estrela-192.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="divino.css?v=4">
-<script src="divino.js?v=3"></script>
+<link rel="stylesheet" href="divino.css?v=5">
+<script src="divino.js?v=4"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -303,7 +303,7 @@ button.icon-only{padding:7px;min-width:34px}
 @keyframes pv-float{50%{transform:translateY(-3px)}}
 @keyframes pv-pulse{50%{transform:scale(.92)}}
 @keyframes pv-sway{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
-body.dv-leve .pav,body.dv-leve .pav>i{animation:none!important}
+html.leve .pav,html.leve .pav>i{animation:none!important}
 .pn{font-weight:700}.pn.grad{-webkit-background-clip:text;background-clip:text;color:transparent}
 .pcard{border-radius:18px;overflow:hidden;background:rgba(10,8,32,.6);border:1px solid var(--panel-b)}
 .pcapa{height:86px}
@@ -364,6 +364,8 @@ body[data-barra=arco] #seek::-moz-range-progress{background:linear-gradient(90de
 .amz-aqui{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--ok);padding:4px 8px;border-radius:99px;background:rgba(139,224,194,.1);border:1px solid rgba(139,224,194,.35)}.amz-aqui .ic{width:13px;height:13px}
 .pq-l{font-size:12px;color:var(--muted);margin-bottom:-6px}.poll.fim{opacity:.85}.poll-o.win{border-color:var(--gold)!important}.poll-o:disabled{cursor:default}.poll-end{align-self:flex-start;font-size:12px!important;padding:5px 10px!important}
 .cv-panel{position:fixed;top:0;right:0;bottom:0;width:min(560px,100vw);z-index:120;display:flex;flex-direction:column;background:var(--bg2);border-left:1px solid var(--panel-b);box-shadow:-20px 0 50px rgba(0,0,0,.5)}.cv-bar{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--panel-b)}.cv-bar b{flex:1;display:flex;align-items:center;gap:8px;color:var(--star);font-family:Cinzel,serif}.cv-bar b .ic{color:var(--gold)}.cv-panel iframe{flex:1;border:0;width:100%;background:transparent}@media(min-width:1500px){body.cv-open #room{margin-right:560px}}
+#empty .capi-empty{width:120px;height:auto;margin:0 auto 6px;display:block;filter:drop-shadow(0 8px 20px rgba(var(--vrgb),.45))}#empty .capi-empty svg{width:100%}
+.join-capi{display:block;width:150px;margin:-6px auto 4px;padding:0!important;background:none!important;border:0!important;box-shadow:none!important;animation:capi-flu 4s ease-in-out infinite;filter:drop-shadow(0 10px 24px rgba(var(--vrgb),.5))}.join-capi svg{width:100%;height:auto}
 </style>
 </head>
 <body>
@@ -373,7 +375,7 @@ body[data-barra=arco] #seek::-moz-range-progress{background:linear-gradient(90de
   <!-- ENTRADA -->
   <div class="joinTop" id="joinTop"><nav class="nav" id="joinNav"><a href="./" class="on" data-i="bola-cristal">Chamado da Bruxa</a><a href="biblioteca.html" data-i="grimorio">Biblioteca Proibida</a><a href="conclave.html" data-i="message-circle">Conclave</a></nav><button class="icbtn" id="cfgBtn2" data-i="settings" title="Configurações" aria-label="Configurações"></button></div>
   <div id="join" class="card">
-    <div class="orb"><i></i></div>
+    <button type="button" class="join-capi" id="joinCapi" aria-label="Capi"></button>
     <h1>Chamado da Bruxa</h1>
     <p class="sub">Assistam juntos, no mesmo segundo — cada um com o próprio volume, legenda e áudio.</p>
     <div class="row">
@@ -409,7 +411,7 @@ body[data-barra=arco] #seek::-moz-range-progress{background:linear-gradient(90de
         <div id="stage">
           <div id="screen">
             <div id="host"></div>
-            <div id="shield"><div id="empty"><span class="ico" data-i="orbit"></span><b>Nada no ar ainda</b>Cole um link ou transmita algo do seu PC aí embaixo ✦</div></div>
+            <div id="shield"><div id="empty"><span class="ico capi-empty"></span><b>Nada no ar ainda</b>Cole um link ou transmita algo do seu PC aí embaixo ✦</div></div>
             <div id="subtop"></div><div id="subtxt"></div>
             <div class="ov" id="ov">
               <div class="ovtop"><div class="now"><small id="nowSrc">Chamado da Bruxa</small><span id="nowTitle">—</span></div><span class="livebadge">● AO VIVO</span></div>
@@ -2763,7 +2765,7 @@ function enter(c){
   c=(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   if(c.length!==6){$('jErr').textContent='O código tem 6 letras ou números.';return}
   me.name=name;lsSet('sala-nome',name);code=c;$('jErr').textContent='';
-  location.hash=code;setNav(code);try{conviteVisto(code)}catch(e){}
+  location.hash=code;setNav(code);document.body.classList.add('na-sala');try{conviteVisto(code)}catch(e){}
   $('join').classList.add('hide');$("joinTop").classList.add("hide");$("joinAmigos").classList.add("hide");$("room").classList.remove('hide');$('rCode').textContent=code;
   $('chat').textContent='';hist=[];renderHist();ui();setConn(false,'conectando…');setTimeout(keepAlive,0);setTimeout(renderAmigos,300);
   ch=sb.channel('sala-'+code,{config:{broadcast:{self:false},presence:{key:me.id}}});
@@ -2808,7 +2810,7 @@ function rejoin(){
 window.addEventListener('online',function(){if(code&&!connOk)scheduleRejoin()});
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&code&&ch){if(!connOk)scheduleRejoin();else send({t:'req'})}});
 function leave(){
-  setTimeout(amzPing,300);portaFim();vcLeave();polls={};
+  setTimeout(amzPing,300);document.body.classList.remove('na-sala');portaFim();vcLeave();polls={};
   if(cur){cur.destroy();cur=null;curUrl=''}want=false;stopHosting();closeRx();setAlt(false);pendingAlt=null;
   if(ch){try{sb.removeChannel(ch)}catch(e){}ch=null}
   code='';keepAlive();
@@ -3325,6 +3327,20 @@ window.addEventListener('message',function(e){
   if(cvP){cvP.classList.add('hide');document.body.classList.remove('cv-open')}
   if(!code)return;$('url').value=u;$('urlGo').click();toast('Abrindo o link do Conclave aqui na sala ✦');
 });
+
+
+/* Capi: dicas desta página */
+(function(){var e=document.querySelector('.capi-empty');if(e)e.innerHTML=DV.capi();var jc=$('joinCapi');if(jc){jc.innerHTML=DV.capi();jc.onclick=function(){var b=document.querySelector('.capi-b');if(b)b.click()}}
+DV.dicas=[
+ function(){var n=(me.name||'').split(' ')[0];return 'Oi'+(n?', <b>'+DV.esc(n)+'</b>':'')+'! Eu sou a <b>Capi</b>, a capivara estelar do reino ✦ Crie uma sala e mande o código pros amigos.'},
+ 'Na <b>chamada</b> você entra só ouvindo. Toque no microfone quando quiser falar.',
+ 'Em <b>⚙ → Perfil</b> você monta seu perfil animado: moldura, cor do nome, capa…',
+ 'Toque no <b>⏱</b> do chat: contagem 3-2-1 e todo mundo dá play junto.',
+ 'Na dúvida do próximo ep, faça uma <b>enquete</b> no chat 🗳',
+ 'Em <b>⚙ → Avisos</b>, seus amigos te chamam pela notificação, WhatsApp e Discord.',
+ 'O <b>Conclave</b> tem grupos com canais, fotos e links, tipo Discord.',
+ 'Celular fraco? Ligue o <b>Modo leve</b> em ⚙ → Desempenho.'
+];})();
 
 })();
 </script>
