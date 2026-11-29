@@ -2163,8 +2163,8 @@ function parseObra(t){
   else if((m=s.match(/\bE(\d{1,4})\b/))){ep=+m[1];obra=s.slice(0,m.index)}
   else if((m=s.match(/\s(\d{1,3})(?=\s|$)/))&&m.index>2){ep=+m[1];obra=s.slice(0,m.index)}
   obra=obra.replace(LIXO,' ').replace(/[\s·•|:–-]+$/,'').replace(/\s{2,}/g,' ').trim();
-  var sm=obra.match(/\s+(?:season|temporada|temp\.?|s)\s*(\d{1,2})$/i)||obra.match(/\s+(\d{1,2})(?:st|nd|rd|th|ª|a)\s+(?:season|temporada)$/i);
-  if(sm){temp=temp||+sm[1];obra=obra.slice(0,sm.index).trim()}
+  var sm=obra.match(/\s+(?:season|temporada|temp\.?|s|t)\s*(\d{1,2})$/i)||obra.match(/\s+(\d{1,2})(?:st|nd|rd|th|ª|a)\s+(?:season|temporada)$/i);
+  if(sm){temp=temp||+sm[1];obra=obra.slice(0,sm.index).replace(/[\s·•|:–-]+$/,'').trim()}
   var pd=obra.split(/\s[-–]\s/);if(pd.length>1&&pd[0].split(' ').length>=2)obra=pd[0].trim();
   if(!obra)obra=s.replace(LIXO,' ').trim()||s||'Vídeo';
   return {obra:obra,ep:ep,temp:temp};
@@ -2229,7 +2229,7 @@ function obraInfo(obra,temp){
     if(!x){fr.sort(function(a,b){return ano(b)-ano(a)});x=fr[0]}
     var frIds=fr.slice().sort(function(a,b){return ano(b)-ano(a)}).filter(function(m){return m.idMal}).slice(0,6).map(function(m){return m.idMal});
     return {fr:frIds,u:x.coverImage.extraLarge||x.coverImage.large,nome:x.title.english||x.title.romaji,romaji:x.title.romaji,mal:x.idMal||null,al:x.id,desc:String(x.description||'').replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]+>/g,'').replace(/\(Source:[^)]*\)/i,'').trim().slice(0,1800),nota:x.averageScore||null,eps:x.episodes||null,gen:(x.genres||[]).slice(0,4),ano:x.startDate.year||null};
-  }).then(function(inf){if(!inf||!inf.desc)return inf;return emPt(inf.desc).then(function(pt){inf.desc=pt;inf.pt=1;return inf})})
+  }).then(function(inf){if(!inf)return inf;if(!inf.desc){inf.desc=(inf.nome||obra)+(temp?' — Temporada '+temp:'');inf.semSin=1;return inf}return emPt(inf.desc).then(function(pt){inf.desc=pt;inf.pt=1;return inf})})
   .then(function(inf){capas[k]=Object.assign({u:'',t:Date.now(),v:6},inf||{});capas[k].t=Date.now();capas[k].v=6;capaSalva();delete capaPend[k];return inf&&inf.u?capas[k]:null},function(){delete capaPend[k];/* deu erro (internet/limite): tenta de novo depois, sem gravar “sem capa” */setTimeout(function(){capaRetry(obra,temp)},30000);return null});
   return capaPend[k];
 }
