@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Chamado da Bruxa · Divino Reino do Tempo</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1a1248"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Divino Reino"><link rel="icon" type="image/png" sizes="32x32" href="estrela-32.png?v=2"><link rel="icon" type="image/png" sizes="192x192" href="estrela-192.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="divino.css?v=6">
-<script src="divino.js?v=5"></script>
+<link rel="stylesheet" href="divino.css?v=7">
+<script src="divino.js?v=6"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -366,6 +366,13 @@ body[data-barra=arco] #seek::-moz-range-progress{background:linear-gradient(90de
 .cv-panel{position:fixed;top:0;right:0;bottom:0;width:min(560px,100vw);z-index:120;display:flex;flex-direction:column;background:var(--bg2);border-left:1px solid var(--panel-b);box-shadow:-20px 0 50px rgba(0,0,0,.5)}.cv-bar{display:flex;align-items:center;gap:8px;padding:8px 10px;border-bottom:1px solid var(--panel-b)}.cv-bar b{flex:1;display:flex;align-items:center;gap:8px;color:var(--star);font-family:Cinzel,serif}.cv-bar b .ic{color:var(--gold)}.cv-panel iframe{flex:1;border:0;width:100%;background:transparent}@media(min-width:1500px){body.cv-open #room{margin-right:560px}}
 #empty .capi-empty{width:120px;height:auto;margin:0 auto 6px;display:block;filter:drop-shadow(0 8px 20px rgba(var(--vrgb),.45))}#empty .capi-empty svg{width:100%}
 .join-capi{display:block;width:150px;margin:-6px auto 4px;padding:0!important;background:none!important;border:0!important;box-shadow:none!important;animation:capi-flu 4s ease-in-out infinite;filter:drop-shadow(0 10px 24px rgba(var(--vrgb),.5))}.join-capi svg{width:100%;height:auto}
+#join,#joinTop,#joinAmigos{display:none!important}
+.inv-go{margin-top:16px;padding-top:14px;border-top:1px solid var(--panel-b);display:flex;flex-direction:column;gap:8px;align-items:center}.inv-go span{font-size:13px;color:var(--muted)}.inv-go>div{display:flex;gap:8px}.inv-go input{width:130px;text-transform:uppercase;letter-spacing:.2em;text-align:center}
+.capi-hdr{width:52px;height:46px;padding:0!important;background:none!important;border:0!important;box-shadow:none!important;animation:capi-flu 4s ease-in-out infinite;filter:drop-shadow(0 4px 10px rgba(var(--vrgb),.5))}.capi-hdr svg{width:100%;height:100%}
+.capi-fb{width:min(420px,100%);text-align:center;display:flex;flex-direction:column;gap:10px;padding:18px 18px 20px;position:relative}.capi-fb .dv-x{position:absolute;right:12px;top:12px}
+.cfb-capi{width:120px;margin:0 auto;animation:capi-flu 4s ease-in-out infinite}.cfb-capi svg{width:100%;height:auto}.cfb-capi.pulo{animation:capi-pulo .6s ease-out}
+.capi-fb h3{margin:0;font-family:Cinzel,serif;color:var(--star);font-size:18px}.capi-fb .hint{margin:0}.cfb-t{width:100%}.cfb-t button{flex:1}.capi-fb textarea,.capi-fb input{width:100%}.cfb-msg{min-height:16px;font-size:13px;color:var(--muted)}
+.dv-box textarea,.capi-fb textarea{width:100%;background:rgba(var(--inrgb),.75);border:1px solid var(--panel-b);border-radius:12px;padding:11px 14px;color:var(--text);font:inherit;resize:vertical;outline:none}.dv-box textarea:focus{border-color:var(--lilac)}
 </style>
 </head>
 <body>
@@ -400,6 +407,7 @@ body[data-barra=arco] #seek::-moz-range-progress{background:linear-gradient(90de
         <div id="people"></div>
       </div>
       <div class="hdr-act">
+        <button type="button" class="capi-hdr" id="capiHdr" title="Fale com a Capi: elogio, reclamação ou sugestão" aria-label="Fale com a Capi"></button>
         <button class="btn-gold sm" id="rCopy" data-i="user-plus">Convidar</button>
         <button class="icbtn" id="vcBtn" data-i="phone" title="Entrar na chamada de voz" aria-label="Chamada de voz"><span id="vcCount" class="hide"></span></button>
         <button class="icbtn" id="cfgBtn" data-i="settings" title="Configurações" aria-label="Configurações"></button>
@@ -589,8 +597,10 @@ body[data-barra=arco] #seek::-moz-range-progress{background:linear-gradient(90de
     <button id="invShare" data-i="share-2">Enviar…</button>
     <button class="gold" id="invWa" data-i="message-circle">WhatsApp</button>
     <button class="ghost" id="invCopy" data-i="copy">Copiar link</button>
-    <button class="ghost" id="invFriends" data-i="users">Chamar amigos</button><button class="ghost" id="invClose">Fechar</button>
+    <button class="ghost" id="invFriends" data-i="users">Chamar amigos</button>
+    <button class="ghost" id="invClose">Fechar</button>
   </div>
+  <div class="inv-go"><span>Tem o código de outra sala?</span><div><input id="invCod" maxlength="6" placeholder="K7M2QX" autocapitalize="characters" autocomplete="off"><button type="button" id="invGo" data-i="door-open">Entrar</button></div></div>
 </div></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -2165,7 +2175,7 @@ function renderAmigos(){
   if(!sb){box.innerHTML='<div class="hint">O site ainda não está configurado.</div>';return}
   if(!acvUser){
     box.innerHTML='<div class="amz-login">'+DV.icon('users','big')+'<b>Assista com seus amigos</b><p class="hint">Entre (ou crie sua conta aqui mesmo) pra adicionar amigos, ver quem está assistindo e pedir pra entrar na sala deles.</p><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button type="button" id="amzLogin" data-i="door-open">Entrar</button><button type="button" class="ghost" id="amzNew" data-i="user-plus">Criar conta</button></div></div>';
-    DV.paint(box);$('amzLogin').onclick=function(){openLogin('entrar',function(){})};$('amzNew').onclick=function(){openLogin('criar',function(){})};
+    DV.paint(box);$('amzLogin').onclick=function(){DV.portalAbrir('entrar')};$('amzNew').onclick=function(){DV.portalAbrir('criar')};
     if(jb)jb.classList.add('hide');return;
   }
   if(!perfil){box.innerHTML='<div class="hint">Carregando seus amigos…</div>';return}
@@ -2766,7 +2776,7 @@ function enter(c){
   c=(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   if(c.length!==6){$('jErr').textContent='O código tem 6 letras ou números.';return}
   me.name=name;lsSet('sala-nome',name);code=c;$('jErr').textContent='';
-  location.hash=code;setNav(code);document.body.classList.add('na-sala');try{conviteVisto(code)}catch(e){}
+  location.hash=code;setNav(code);ssSet('ultima-sala',code);document.body.classList.add('na-sala');try{conviteVisto(code)}catch(e){}
   $('join').classList.add('hide');$("joinTop").classList.add("hide");$("joinAmigos").classList.add("hide");$("room").classList.remove('hide');$('rCode').textContent=code;
   $('chat').textContent='';hist=[];renderHist();ui();setConn(false,'conectando…');setTimeout(keepAlive,0);setTimeout(renderAmigos,300);
   ch=sb.channel('sala-'+code,{config:{broadcast:{self:false},presence:{key:me.id}}});
@@ -2811,7 +2821,7 @@ function rejoin(){
 window.addEventListener('online',function(){if(code&&!connOk)scheduleRejoin()});
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&code&&ch){if(!connOk)scheduleRejoin();else send({t:'req'})}});
 function leave(){
-  setTimeout(amzPing,300);document.body.classList.remove('na-sala');portaFim();vcLeave();polls={};
+  setTimeout(amzPing,300);setTimeout(function(){if(!code&&DV.conta){toast('Você está numa sala nova, só sua ✦',2500);enter(rid(6))}},80);document.body.classList.remove('na-sala');portaFim();vcLeave();polls={};
   if(cur){cur.destroy();cur=null;curUrl=''}want=false;stopHosting();closeRx();setAlt(false);pendingAlt=null;
   if(ch){try{sb.removeChannel(ch)}catch(e){}ch=null}
   code='';keepAlive();
@@ -2832,6 +2842,8 @@ $('rLeave').onclick=function(){
 function invLink(){return location.origin+location.pathname+'#'+code}
 $('rCopy').onclick=function(){$('invCode').textContent=code;$('invLink').textContent=invLink();$('invShare').classList.toggle('hide',!navigator.share);$('inv').classList.remove('hide')};
 $('invClose').onclick=function(){$('inv').classList.add('hide')};
+$('invGo').onclick=function(){var c2=$('invCod').value.toUpperCase().replace(/[^A-Z0-9]/g,'');if(c2.length!==6){toast('O código tem 6 letras ou números.');return}if(c2===code){toast('Você já está nessa sala.');return}$('inv').classList.add('hide');$('invCod').value='';leave();enter(c2)};
+$('invCod').addEventListener('keydown',function(e){if(e.key==='Enter')$('invGo').click()});
 $('invFriends').onclick=function(){$('inv').classList.add('hide');$('tabAmigos').click();if(!amzOn())toast('Entre na sua conta pra chamar amigos.')};
 $('inv').addEventListener('click',function(e){if(e.target===this)this.classList.add('hide')});
 function invText(){return '🔮 Vem assistir comigo no Chamado da Bruxa! Código '+code+': '+invLink()}
@@ -2839,8 +2851,13 @@ $('invShare').onclick=function(){navigator.share({title:'Chamado da Bruxa',text:
 $('invWa').onclick=function(){window.open('https://wa.me/?text='+encodeURIComponent(invText()),'_blank')};
 $('invCopy').onclick=function(){var l=invLink();try{navigator.clipboard.writeText(l).then(function(){toast('Link copiado ✦')},function(){toast(l)})}catch(e){toast(l)}};
 $('jName').value=me.name;
-var h=(location.hash||'').replace('#','').toUpperCase();
-if(/^[A-Z0-9]{6}$/.test(h)){$('jCode').value=h;if(me.name&&configured)setTimeout(function(){enter(h)},0)}
+/* entrada: primeiro o portal (conta, Google ou visitante); depois já cai direto numa sala */
+DV.portal(sb).then(function(c){
+  me.name=c.nome||me.name||'Visitante';$('jName').value=me.name;
+  var h=(location.hash||'').replace('#','').toUpperCase();
+  var alvo=/^[A-Z0-9]{6}$/.test(h)?h:(ssGet('ultima-sala')||rid(6));
+  if(configured)enter(alvo);
+});
 if(!configured)$('jErr').textContent='O site ainda não está configurado (config.js).';
 ui();renderHist();updLang();
 
@@ -2890,6 +2907,7 @@ DV.sections.unshift({id:'perfil',nome:'Perfil',icon:'user-round-pen',render:func
   var w=document.createElement('div');w.className='pedit';
   function draw(){
     w.innerHTML='<div class="pprev">'+profCard(prof,me.name||'Você')+'</div>'+
+    '<div class="dv-group"><h4>Seu nome</h4><div class="prow"><input id="pNome" maxlength="20" value="'+DV.esc(me.name||'')+'" placeholder="Como quer aparecer"></div></div>'+
     '<div class="dv-group"><h4>Foto ou emoji</h4><div class="prow"><button type="button" class="ghost sm" id="pImg" data-i="image-plus">Importar foto/GIF</button><button type="button" class="ghost sm" id="pImgX" data-i="x">Tirar foto</button><input id="pEmo" maxlength="4" placeholder="Emoji (ex.: 🦊)" value="'+DV.esc(prof.emoji||'')+'"></div></div>'+
     '<div class="dv-group"><h4>Moldura</h4><div class="dv-grid sm">'+MOLDURAS.map(function(k){return '<button type="button" class="dv-opt'+(prof.mold===k[0]?' on':'')+'" data-mold="'+k[0]+'"><span class="dv-prev">'+avHTMLp(Object.assign({},prof,{mold:k[0]}),me.name)+'</span><span class="dv-nm">'+k[1]+'</span></button>'}).join('')+'</div></div>'+
     '<div class="dv-group"><h4>Animação</h4><div class="dv-seg wrap">'+ANIMS.map(function(k){return '<button type="button" class="'+(prof.anim===k[0]?'on':'')+'" data-anim="'+k[0]+'">'+k[1]+'</button>'}).join('')+'</div></div>'+
@@ -2903,6 +2921,7 @@ DV.sections.unshift({id:'perfil',nome:'Perfil',icon:'user-round-pen',render:func
     w.querySelector('#pImgIn').onchange=function(){var f=this.files[0];if(!f)return;
       if(/gif$/i.test(f.type)&&f.size<=90000){var fr=new FileReader();fr.onload=function(){prof.img=fr.result;saveProf();draw()};fr.readAsDataURL(f);return}
       imgToData(f,160,function(d){prof.img=d;saveProf();draw()})};
+    w.querySelector('#pNome').onchange=function(){var v=this.value.trim().slice(0,20);if(!v){this.value=me.name;return}me.name=v;try{localStorage.setItem('sala-nome',v);if(DV.conta&&DV.conta.tipo==='visitante')localStorage.setItem('divino-visitante',v)}catch(e){}if(DV.conta)DV.conta.nome=v;$('jName').value=v;if(amzOn()&&perfil){perfil.nome=v;sb.from('perfis').update({nome:v}).eq('id',acvUser.id).then(function(){})}saveProf();draw();toast('Agora você aparece como '+v+' ✦',2000)};
     w.querySelector('#pEmo').onchange=function(){prof.emoji=this.value.trim().slice(0,4);saveProf();draw()};
     w.querySelector('#pBio').onchange=function(){prof.bio=this.value.trim().slice(0,140);saveProf();draw()};
     [].forEach.call(w.querySelectorAll('[data-mold]'),function(b){b.onclick=function(){prof.mold=b.dataset.mold;saveProf();draw()}});
@@ -3378,6 +3397,30 @@ DV.dicas=[
  'O <b>Conclave</b> tem grupos com canais, fotos e links, tipo Discord.',
  'Celular fraco? Ligue o <b>Modo leve</b> em ⚙ → Desempenho.'
 ];})();
+
+
+/* ---------- Fale com a Capi: elogio, reclamação ou sugestão (vai pro e-mail do criador) ---------- */
+(function(){
+  var b=$('capiHdr');if(!b||!DV.capi)return;b.innerHTML=DV.capi();
+  b.onclick=function(){
+    var tipo='sugestao',m=el('div','dv-modal');
+    m.innerHTML='<div class="dv-box capi-fb"><button type="button" class="dv-x" aria-label="Fechar">'+DV.icon('x')+'</button><div class="cfb-capi">'+DV.capi()+'</div><h3>Fala comigo!</h3><p class="hint">Eu levo sua mensagem direto pro criador do reino ✦</p>'+
+      '<div class="dv-seg cfb-t"><button type="button" data-t="elogio">💛 Elogio</button><button type="button" data-t="reclamacao">⚠️ Reclamação</button><button type="button" data-t="sugestao" class="on">💡 Sugestão</button></div>'+
+      '<textarea id="cfbTx" rows="5" maxlength="2000" placeholder="Conta pra Capi…"></textarea><input id="cfbCt" maxlength="120" placeholder="Seu contato pra resposta (opcional)" value="'+DV.esc((acvUser&&acvUser.email)||'')+'">'+
+      '<button type="button" id="cfbGo" data-i="send">Mandar pra Capi</button><div class="cfb-msg" id="cfbMsg"></div></div>';
+    document.body.appendChild(m);DV.paint(m);$('cfbTx').focus();
+    var close=function(){m.remove()};m.querySelector('.dv-x').onclick=close;m.onclick=function(e){if(e.target===m)close()};
+    [].forEach.call(m.querySelectorAll('[data-t]'),function(x){x.onclick=function(){tipo=x.dataset.t;[].forEach.call(x.parentNode.children,function(y){y.classList.toggle('on',y===x)});$('cfbTx').placeholder=tipo==='elogio'?'O que você curtiu?':tipo==='reclamacao'?'O que deu errado? (em que aparelho, o que você fez…)':'Que ideia você tem pro site?'}});
+    $('cfbGo').onclick=function(){
+      var tx=$('cfbTx').value.trim();if(tx.length<3){$('cfbMsg').textContent='Escreve um pouquinho mais 🙂';return}
+      var bt=this;bt.disabled=true;$('cfbMsg').textContent='Levando…';
+      sb.auth.getSession().then(function(r){var t=r.data.session&&r.data.session.access_token,h={'Content-Type':'application/json',apikey:cfg.SUPABASE_ANON_KEY};if(t)h.Authorization='Bearer '+t;
+        return fetch(cfg.SUPABASE_URL.replace(/\/$/,'')+'/functions/v1/opinar',{method:'POST',headers:h,body:JSON.stringify({tipo:tipo,texto:tx,nome:me.name,contato:$('cfbCt').value.trim(),pagina:'Chamado da Bruxa'})}).then(function(x){return x.json()})})
+      .then(function(d){if(d&&d.ok){m.querySelector('.capi-fb').innerHTML='<div class="cfb-capi pulo">'+DV.capi()+'</div><h3>Recebido! ✦</h3><p class="hint">Obrigado, '+DV.esc(me.name||'')+'! Já levei pro criador.</p><button type="button" id="cfbOk">Fechar</button>';$('cfbOk').onclick=close}else{bt.disabled=false;$('cfbMsg').textContent=d&&d.error==='muitas'?'Calma, você já mandou várias. Tenta daqui a pouco.':'Não consegui levar agora. Tenta de novo?'}})
+      .catch(function(){bt.disabled=false;$('cfbMsg').textContent='Sem internet? Tenta de novo.'});
+    };
+  };
+})();
 
 })();
 </script>

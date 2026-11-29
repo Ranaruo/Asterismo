@@ -314,7 +314,9 @@
         l.appendChild(i);
         var r = h('button', 'dv-link', DV.icon('rotate-ccw') + '<span><b>Restaurar padrões</b><small>Volta cores e configurações ao original</small></span>' + DV.icon('chevron-right'));
         r.type = 'button'; r.onclick = function () { if (!confirm('Voltar tudo ao padrão neste aparelho?')) return; lsS('divino-cfg', '{}'); lsS('divino-tema', '{}'); location.reload(); };
-        l.appendChild(r); el.appendChild(l);
+        l.appendChild(r);
+        if (DV.conta) { var so = h('button', 'dv-link', DV.icon('log-out') + '<span><b>' + (DV.conta.tipo === 'conta' ? 'Sair da conta' : 'Sair do modo visitante') + '</b><small>' + (DV.conta.tipo === 'conta' ? DV.esc((DV.conta.user && DV.conta.user.email) || '') : 'Volta pra tela de entrada (pra entrar com conta)') + '</small></span>' + DV.icon('chevron-right')); so.type = 'button'; so.onclick = function () { if (confirm('Sair agora?')) DV.sair(); }; l.appendChild(so); }
+        el.appendChild(l);
       } }
     ]);
     secs.forEach(function (s, idx) {
@@ -346,7 +348,10 @@
   }
   /* ---------------- Capi, a capivara estelar (mascote) ---------------- */
   var CAPI = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 220 200"><defs><radialGradient id="cpB" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="#8b7cf6"/><stop offset=".45" stop-color="#5b3fc4"/><stop offset=".8" stop-color="#2b1a6e"/><stop offset="1" stop-color="#170f45"/></radialGradient><radialGradient id="cpH" cx=".45" cy=".35" r=".75"><stop offset="0" stop-color="#a99bff"/><stop offset=".55" stop-color="#6d4fd6"/><stop offset="1" stop-color="#2e1d78"/></radialGradient><linearGradient id="cpG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a78bfa"/><stop offset="1" stop-color="#f472b6"/></linearGradient><radialGradient id="cpP" cx=".35" cy=".3"><stop offset="0" stop-color="#fff3d1"/><stop offset=".55" stop-color="#9c8cff"/><stop offset="1" stop-color="#2a1f7a"/></radialGradient><radialGradient id="cpAu" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#a78bfa" stop-opacity=".45"/><stop offset="1" stop-color="#a78bfa" stop-opacity="0"/></radialGradient></defs><ellipse cx="110" cy="118" rx="100" ry="78" fill="url(#cpAu)"/><path d="M38 150 C30 110 58 84 104 82 C150 80 186 98 190 138 C193 166 170 178 140 178 L74 178 C50 178 40 168 38 150 Z" fill="url(#cpB)"/><g stroke="#fff6d6" stroke-opacity=".55" stroke-width="1.2" fill="none"><path d="M120 100 L142 108 L160 102 L172 120 L156 132"/></g><g fill="#fff6d6"><circle cx="120" cy="100" r="2.4"/><circle cx="142" cy="108" r="2"/><circle cx="160" cy="102" r="2.6"/><circle cx="172" cy="120" r="2"/><circle cx="156" cy="132" r="2.2"/></g><rect x="58" y="166" width="22" height="16" rx="8" fill="#24166a"/><rect x="146" y="166" width="22" height="16" rx="8" fill="#24166a"/><path d="M30 96 C30 70 52 56 80 56 C104 56 116 66 116 88 L116 118 C116 136 102 144 82 144 L52 144 C36 144 26 132 28 116 Z" fill="url(#cpH)"/><ellipse cx="94" cy="58" rx="9" ry="7" fill="#24166a"/><ellipse cx="94" cy="59" rx="5" ry="3.6" fill="#c08e9e"/><ellipse cx="62" cy="57" rx="8" ry="6" fill="#24166a"/><path d="M28 112 C28 100 38 96 52 96 L66 96 C76 96 80 104 80 114 C80 128 70 136 56 136 L44 136 C34 136 28 126 28 112 Z" fill="#c4b5fd" opacity=".35"/><ellipse cx="36" cy="104" rx="3.2" ry="2.4" fill="#2a1a2a"/><ellipse cx="50" cy="103" rx="3.2" ry="2.4" fill="#2a1a2a"/><path d="M38 120 q6 5 12 0" stroke="#2a1a2a" stroke-width="2" fill="none" stroke-linecap="round"/><path class="cp-olho" d="M78 90 q7 -6 14 0" stroke="#2a1a2a" stroke-width="3" fill="none" stroke-linecap="round"/><ellipse cx="90" cy="108" rx="8" ry="5" fill="#f472b6" opacity=".35"/><g class="cp-pl"><g transform="translate(76 34)"><circle r="13" fill="url(#cpP)"/><ellipse rx="22" ry="6" fill="none" stroke="#f4d58d" stroke-width="2.4" transform="rotate(-18)"/><path d="M-13 3 A13 13 0 0 0 13 -3" fill="url(#cpP)" transform="rotate(-18)" opacity=".001"/></g></g><g class="cp-st" fill="#fff6d6"><path d="M178 50 l2.4 6 6 2.4 -6 2.4 -2.4 6 -2.4 -6 -6 -2.4 6 -2.4z"/><path d="M196 86 l1.6 4 4 1.6 -4 1.6 -1.6 4 -1.6 -4 -4 -1.6 4 -1.6z" opacity=".8"/><path d="M18 60 l1.6 4 4 1.6 -4 1.6 -1.6 4 -1.6 -4 -4 -1.6 4 -1.6z" opacity=".8"/></g><g opacity=".55"><ellipse cx="140" cy="150" rx="34" ry="14" fill="#f472b6" opacity=".35"/><ellipse cx="160" cy="118" rx="22" ry="12" fill="#38bdf8" opacity=".3"/><ellipse cx="96" cy="74" rx="14" ry="8" fill="#f472b6" opacity=".3"/></g><g fill="#fff"><circle cx="70" cy="70" r="1.1"/><circle cx="104" cy="96" r="1"/><circle cx="130" cy="140" r="1.2"/><circle cx="178" cy="150" r="1"/><circle cx="110" cy="160" r="1.1"/><circle cx="58" cy="82" r=".9"/><circle cx="182" cy="104" r="1"/><circle cx="148" cy="92" r=".9"/></g><path d="M34 138 C60 150 96 150 118 136 L120 146 C98 160 58 160 32 148 Z" fill="url(#cpG)"/><circle cx="70" cy="150" r="2" fill="#fff6d6"/><circle cx="96" cy="148" r="1.6" fill="#fff6d6"/></svg>';
-  DV.capi = function (cls) { return '<span class="capi' + (cls ? ' ' + cls : '') + '">' + CAPI + '</span>'; };
+  var capiN = 0;
+  /* cada desenho com ids próprios: se um ficar escondido (display:none), os outros não perdem as cores */
+  function capiSvg() { var n = 'c' + (++capiN); return CAPI.replace(/id="cp(\w+)"/g, 'id="cp$1' + n + '"').replace(/url\(#cp(\w+)\)/g, 'url(#cp$1' + n + ')'); }
+  DV.capi = function (cls) { return '<span class="capi' + (cls ? ' ' + cls : '') + '">' + capiSvg() + '</span>'; };
   DV.dicas = [];
   var capiEl = null, capiBal = null, capiT = null, dicaI = -1;
   DV.capiFala = function (txt, ms) {
@@ -357,13 +362,120 @@
   function capiMascote() {
     if (document.getElementById('capiM') || !DV.cfg('mascote')) return;
     capiEl = h('div', 'capi-m'); capiEl.id = 'capiM';
-    capiEl.innerHTML = '<div class="capi-bal" role="status"></div><button type="button" class="capi-b" aria-label="Capi, a capivara estelar">' + CAPI + '</button>';
+    capiEl.innerHTML = '<div class="capi-bal" role="status"></div><button type="button" class="capi-b" aria-label="Capi, a capivara estelar">' + capiSvg() + '</button>';
     capiBal = capiEl.firstChild; document.body.appendChild(capiEl);
     capiEl.querySelector('.capi-b').onclick = function () { if (capiBal.classList.contains('on')) { proxDica(); } else proxDica(); var b = this; b.classList.remove('pulo'); void b.offsetWidth; b.classList.add('pulo'); };
     capiBal.onclick = function () { capiBal.classList.remove('on'); capiEl.classList.remove('fala'); };
     setTimeout(function () { if (DV.dicas.length && !lsG('capi-oi-' + location.pathname, '')) { lsS('capi-oi-' + location.pathname, '1'); proxDica(); } }, 2200);
   }
   DV.on('cfg', function (k, v) { if (k !== 'mascote') return; if (v) capiMascote(); else { var e = document.getElementById('capiM'); if (e) e.remove(); capiEl = null; } });
+  /* ---------------- Portal de entrada (login, Google ou visitante) + transição ---------------- */
+  var temSessao = false;
+  try { for (var i0 = 0; i0 < localStorage.length; i0++) { if (/^sb-.*-auth-token$/.test(localStorage.key(i0))) temSessao = true; } } catch (e) {}
+  var voltandoGoogle = /access_token=|[?&]code=/.test(location.href);
+  if (!temSessao && !lsG('divino-visitante', '') && !voltandoGoogle) document.documentElement.classList.add('dv-portal');
+  DV.conta = null;
+  var portalSb = null, portalRes = [];
+  function transicao(nome, cb) {
+    var leve = DV.leve(), t = h('div', 'dv-trans' + (leve ? ' leve' : ''));
+    t.innerHTML = '<canvas></canvas><div class="dv-trans-c">' + DV.capi() + '<b>' + (nome ? 'Bem-vindo(a), ' + DV.esc(nome) : 'Bem-vindo(a)') + ' ✦</b><small>Abrindo o Divino Reino do Tempo…</small></div>';
+    document.body.appendChild(t); document.documentElement.classList.remove('dv-portal');
+    var cv = t.querySelector('canvas'), g = cv.getContext('2d'), W = cv.width = innerWidth * (devicePixelRatio > 1 ? 1.5 : 1), H = cv.height = innerHeight * (devicePixelRatio > 1 ? 1.5 : 1);
+    var st = [], N = leve ? 60 : 220, t0 = performance.now(), dur = leve ? 900 : 1900;
+    for (var i = 0; i < N; i++) st.push({ a: Math.random() * 6.283, r: Math.random() * 40, v: 0.6 + Math.random() * 2.4, c: Math.random() < .2 ? '#f4d58d' : Math.random() < .5 ? '#c4b5fd' : '#fff' });
+    (function fr(now) {
+      var k = Math.min(1, (now - t0) / dur), sp = 4 + k * 38;
+      g.fillStyle = 'rgba(8,6,24,' + (0.35 - k * 0.2) + ')'; g.fillRect(0, 0, W, H);
+      st.forEach(function (s) { var r0 = s.r; s.r += s.v * sp; var x0 = W / 2 + Math.cos(s.a) * r0, y0 = H / 2 + Math.sin(s.a) * r0, x1 = W / 2 + Math.cos(s.a) * s.r, y1 = H / 2 + Math.sin(s.a) * s.r; g.strokeStyle = s.c; g.globalAlpha = .9; g.lineWidth = 1 + k * 2; g.beginPath(); g.moveTo(x0, y0); g.lineTo(x1, y1); g.stroke(); if (s.r > Math.max(W, H)) { s.r = Math.random() * 20; } });
+      g.globalAlpha = 1;
+      if (k < 1) requestAnimationFrame(fr); else { t.classList.add('sai'); setTimeout(function () { t.remove(); }, 600); cb && cb(); }
+    })(t0);
+  }
+  function resolve(c, anim) {
+    DV.conta = c; if (c.nome) lsS('sala-nome', c.nome);
+    var p = document.getElementById('dvPortal');
+    var go = function () { var l = portalRes; portalRes = []; l.forEach(function (f) { try { f(c); } catch (e) { console.warn(e); } }); DV.fire('conta', c); };
+    if (anim) { if (p) p.classList.add('sai'); transicao(c.nome, null); setTimeout(function () { if (p) p.remove(); }, 400); setTimeout(go, DV.leve() ? 300 : 700); }
+    else { if (p) p.remove(); document.documentElement.classList.remove('dv-portal'); go(); }
+  }
+  function nomeDe(user) { return (lsG('sala-nome', '') || (user.user_metadata && (user.user_metadata.full_name || user.user_metadata.name)) || (user.email || '').split('@')[0] || 'Viajante').split(' ')[0].slice(0, 20); }
+  DV.portal = function (sb) {
+    portalSb = sb;
+    return new Promise(function (res) {
+      portalRes.push(res);
+      if (DV.conta) { resolve(DV.conta, false); return; }
+      var vis = lsG('divino-visitante', '');
+      var anim = false; try { anim = sessionStorage.getItem('dv-trans') === '1'; sessionStorage.removeItem('dv-trans'); } catch (e) {}
+      if (!sb) { if (vis) resolve({ tipo: 'visitante', nome: vis }, false); else abrir(); return; }
+      sb.auth.getSession().then(function (r) {
+        var s = r.data && r.data.session;
+        if (s) { lsS('divino-visitante', ''); resolve({ tipo: 'conta', user: s.user, nome: nomeDe(s.user) }, anim); }
+        else if (vis) resolve({ tipo: 'visitante', nome: vis }, false);
+        else abrir();
+      });
+    });
+  };
+  DV.portalAbrir = function (modo) { abrir(modo || 'entrar'); };
+  DV.sair = function () {
+    lsS('divino-visitante', ''); DV.conta = null;
+    var f = function () { location.href = location.pathname; };
+    if (portalSb) portalSb.auth.signOut().then(f, f); else f();
+  };
+  function abrir(modo) {
+    document.documentElement.classList.add('dv-portal');
+    var old = document.getElementById('dvPortal'); if (old) old.remove();
+    var p = h('div', 'dv-portal-w'); p.id = 'dvPortal';
+    var est = '<div class="dvp-stars">'; for (var si = 0; si < 40; si++) est += '<i style="left:' + (Math.random() * 100).toFixed(1) + '%;top:' + (Math.random() * 100).toFixed(1) + '%;animation-delay:' + (Math.random() * 4).toFixed(2) + 's;' + (Math.random() < .3 ? 'width:3px;height:3px' : '') + '"></i>'; for (var sj = 0; sj < 3; sj++) est += '<b style="top:' + (5 + Math.random() * 40).toFixed(0) + '%;left:' + (30 + Math.random() * 70).toFixed(0) + '%;animation-delay:' + (sj * 3.3 + Math.random() * 2).toFixed(1) + 's"></b>'; est += '</div>';
+    p.innerHTML = est + '<div class="dvp-box">' +
+      '<div class="dvp-capi">' + DV.capi() + '</div>' +
+      '<h1>Divino Reino do Tempo</h1><p class="dvp-sub">Assistir, ler e conversar juntos ✦</p>' +
+      '<button type="button" class="dvp-google" id="dvpG"><svg viewBox="0 0 48 48" width="20" height="20"><path fill="#FFC107" d="M43.6 20.5H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.4-.4-3.5z"/><path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.2 7.9 3.1l5.7-5.7C34 6.1 29.3 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/><path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.1 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-7.9l-6.5 5C9.5 39.6 16.2 44 24 44z"/><path fill="#1976D2" d="M43.6 20.5H42V20H24v8h11.3c-.8 2.2-2.2 4.2-4.1 5.6l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.4-.4-3.5z"/></svg>Continuar com Google</button>' +
+      '<div class="dvp-or"><span>ou com e-mail</span></div>' +
+      '<form class="dvp-form" id="dvpF"><input id="dvpMail" type="email" autocomplete="username" placeholder="E-mail" required><input id="dvpPw" type="password" autocomplete="current-password" placeholder="Senha" required minlength="6"><button type="submit" id="dvpGo">Entrar</button></form>' +
+      '<div class="dvp-links"><button type="button" class="dvp-l" id="dvpSwap">Criar conta</button><button type="button" class="dvp-l" id="dvpEsq">Esqueci a senha</button></div>' +
+      '<div class="dvp-msg" id="dvpMsg"></div>' +
+      '<div class="dvp-or"><span>ou</span></div>' +
+      '<div id="dvpVis"><button type="button" class="dvp-vis" id="dvpVisB">' + DV.icon('user-round') + 'Entrar como visitante</button></div>' +
+      '<p class="dvp-nota">A conta é a mesma da Sacra Torre de Plêiades. Visitante assiste e lê, mas não tem amigos, grupos nem perfil salvo.</p>' +
+      '</div>';
+    document.body.appendChild(p); DV.paint(p);
+    var criar = modo === 'criar', $p = function (id) { return document.getElementById(id); };
+    var msg = function (t, ok) { var e = $p('dvpMsg'); e.textContent = t; e.className = 'dvp-msg' + (ok ? ' ok' : ''); };
+    var setModo = function (c) { criar = c; $p('dvpGo').textContent = c ? 'Criar conta' : 'Entrar'; $p('dvpSwap').textContent = c ? 'Já tenho conta' : 'Criar conta'; $p('dvpPw').autocomplete = c ? 'new-password' : 'current-password'; msg(''); };
+    setModo(criar);
+    $p('dvpSwap').onclick = function () { setModo(!criar); };
+    $p('dvpG').onclick = function () {
+      if (!portalSb) return msg('O site ainda não está configurado.');
+      try { sessionStorage.setItem('dv-trans', '1'); } catch (e) {}
+      msg('Abrindo o Google…', true);
+      portalSb.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + location.pathname + location.hash } }).then(function (r) {
+        if (r.error) msg(/not enabled|provider/i.test(r.error.message) ? 'O login com Google ainda não foi ligado pelo dono do site. Use o e-mail por enquanto.' : r.error.message);
+      });
+    };
+    $p('dvpEsq').onclick = function () {
+      var m = $p('dvpMail').value.trim(); if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)) return msg('Digite seu e-mail aí em cima e toque de novo.');
+      portalSb.auth.resetPasswordForEmail(m, { redirectTo: location.origin + location.pathname.replace(/[^/]*$/, '') + '../sacra-torre-de-pleiades/' }).then(function (r) { msg(r.error ? r.error.message : 'Mandamos um link pra trocar a senha em ' + m + '.', !r.error); });
+    };
+    $p('dvpF').onsubmit = function (e) {
+      e.preventDefault(); if (!portalSb) return msg('O site ainda não está configurado.');
+      var m = $p('dvpMail').value.trim(), pw = $p('dvpPw').value, b = $p('dvpGo'); b.disabled = true; msg('');
+      var q = criar ? portalSb.auth.signUp({ email: m, password: pw, options: { emailRedirectTo: location.origin + location.pathname } }) : portalSb.auth.signInWithPassword({ email: m, password: pw });
+      q.then(function (r) {
+        b.disabled = false;
+        if (r.error) return msg(/invalid/i.test(r.error.message) ? 'E-mail ou senha errados.' : /confirm/i.test(r.error.message) ? 'Confirme seu e-mail primeiro (veja sua caixa de entrada).' : /already|registered/i.test(r.error.message) ? 'Esse e-mail já tem conta: toque em “Já tenho conta”.' : /least|6/.test(r.error.message) ? 'A senha precisa de pelo menos 6 caracteres.' : r.error.message);
+        if (r.data && r.data.session) { lsS('divino-visitante', ''); resolve({ tipo: 'conta', user: r.data.session.user, nome: nomeDe(r.data.session.user) }, true); }
+        else msg('Quase lá: abra o e-mail que mandamos pra ' + m + ' e toque no link pra confirmar.', true);
+      });
+    };
+    $p('dvpVisB').onclick = function () {
+      var w = $p('dvpVis'); w.innerHTML = '<form class="dvp-form" id="dvpVF"><input id="dvpNome" maxlength="20" placeholder="Como quer ser chamado(a)?" autocomplete="nickname" required><button type="submit">Entrar como visitante</button></form>';
+      var n = $p('dvpNome'); n.value = lsG('sala-nome', ''); n.focus();
+      $p('dvpVF').onsubmit = function (e) { e.preventDefault(); var v = n.value.trim().slice(0, 20); if (!v) return; lsS('divino-visitante', v); resolve({ tipo: 'visitante', nome: v }, true); };
+    };
+  }
+  /* depois de voltar do Google a sessão chega um pouco depois do carregamento */
+  if (voltandoGoogle) { try { sessionStorage.setItem('dv-trans', '1'); } catch (e) {} }
+
   function boot() { DV.applyTema(); applyLook(); DV.applyFundo(); sacraCorner(); capiMascote(); DV.paint(); }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot); else boot();
 })();

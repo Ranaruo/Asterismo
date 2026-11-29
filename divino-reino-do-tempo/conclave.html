@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Conclave · Divino Reino do Tempo</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1a1248"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Divino Reino"><link rel="icon" type="image/png" sizes="32x32" href="estrela-32.png?v=2"><link rel="icon" type="image/png" sizes="192x192" href="estrela-192.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 
-<link rel="stylesheet" href="divino.css?v=6">
-<script src="divino.js?v=5"></script>
+<link rel="stylesheet" href="divino.css?v=7">
+<script src="divino.js?v=6"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;500;600&family=Literata:ital,opsz,wght@0,7..72,400;0,7..72,600;1,7..72,400&display=swap" rel="stylesheet">
 <style>
@@ -258,7 +258,7 @@ html.embed .cvwrap{padding:0;height:100dvh}html.embed .cvwrap>.hdr{display:none}
   <div id="gate" class="card gate hide">
     <span class="sig" data-i="message-circle"></span>
     <h2>Conclave</h2>
-    <p class="hint">Grupos com os seus amigos, com canais de texto, links, fotos, vídeos e arquivos — tipo Discord, dentro do Divino Reino.</p>
+    <p class="hint">Grupos com os seus amigos, com canais de texto, links, fotos, vídeos e arquivos — tipo Discord, dentro do Divino Reino. Pra usar os grupos, entre com uma conta (visitante não tem grupos).</p>
     <div class="gbtns"><button id="gLogin" data-i="door-open">Entrar</button><button class="ghost" id="gNew" data-i="user-plus">Criar conta</button></div>
   </div>
 
@@ -335,7 +335,7 @@ function nomeHTML(pid){var p=perfisMap[pid]||{},f=p.perfil||{},c=CORES[f.cor]||C
 var lgMode='entrar';
 function lgSet(m){lgMode=m;var up=m==='criar';$('lgTitle').textContent=up?'✦ CRIAR SUA CONTA':'🔑 ENTRAR NA SUA CONTA';$('lgGo').textContent=up?'Criar conta':'Entrar';$('lgPw').autocomplete=up?'new-password':'current-password';$('lgSwap').innerHTML=up?'Já tem conta? <b>Entrar</b>':'Ainda não tem conta? <b>Criar agora</b>';$('lgErr').textContent='';$('lgErr').style.color=''}
 function openLogin(m){lgSet(m);$('logM').classList.remove('hide');setTimeout(function(){$('lgMail').focus()},50)}
-$('gLogin').onclick=function(){openLogin('entrar')};$('gNew').onclick=function(){openLogin('criar')};
+$('gLogin').onclick=function(){DV.portalAbrir('entrar')};$('gNew').onclick=function(){DV.portalAbrir('criar')};
 $('lgSwap').onclick=function(){lgSet(lgMode==='criar'?'entrar':'criar')};$('lgCancel').onclick=function(){$('logM').classList.add('hide')};
 $('lgGo').onclick=function(){
   var m=$('lgMail').value.trim(),pw=$('lgPw').value;
@@ -592,6 +592,7 @@ function start(){
   rtStart();
 }
 function stop(){startedFor=null;document.body.classList.remove('cv-app');$('app').classList.add('hide');$('gate').classList.remove('hide');if(rt){sb.removeChannel(rt);rt=null}grupos=[];gAtual=null}
+DV.portal(sb);
 if(!sb){$('gate').classList.remove('hide');$('gate').querySelector('.hint').textContent='O site ainda não está configurado.';return}
 sb.auth.getSession().then(function(r){user=r.data.session?r.data.session.user:null;if(user)start();else stop()});
 sb.auth.onAuthStateChange(function(ev,s){var was=user&&user.id;user=s?s.user:null;if((user&&user.id)!==was){if(user)start();else stop()}});
