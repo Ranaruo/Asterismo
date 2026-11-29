@@ -3007,15 +3007,12 @@ function keepAlive(){
   /* tela acesa enquanto está na sala */
   if(want&&!document.hidden&&!kaWl&&navigator.wakeLock){navigator.wakeLock.request('screen').then(function(l){kaWl=l;l.addEventListener('release',function(){kaWl=null})}).catch(function(){})}
   if(!want&&kaWl){try{kaWl.release()}catch(e){}kaWl=null}
-  /* em segundo plano o navegador congela abas mudas: um chiado inaudível (-67 dB) mantém a sala conectada */
-  if(want&&!kaCtx){try{kaCtx=new (window.AudioContext||window.webkitAudioContext)();var b=kaCtx.createBuffer(1,kaCtx.sampleRate,kaCtx.sampleRate),d=b.getChannelData(0);for(var i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*.0008;kaNode=kaCtx.createBufferSource();kaNode.buffer=b;kaNode.loop=true;kaNode.connect(kaCtx.destination);kaNode.start();kaCtx.suspend()}catch(e){kaCtx=null}}
-  if(kaCtx){var vidOn=false;try{vidOn=!!(cur&&cur.el&&cur.el.tagName==='VIDEO'&&!cur.el.paused)}catch(e){}if(want&&document.hidden&&!vidOn)kaCtx.resume().catch(function(){});else kaCtx.suspend().catch(function(){})}
-  if(!want&&kaCtx){try{kaNode.stop();kaCtx.close()}catch(e){}kaCtx=null;kaNode=null}
+  /* nada de som escondido: em alguns aparelhos/fones até um sinal mínimo vira chiado */
 }
 document.addEventListener('visibilitychange',keepAlive);
 DV.on('cfg',function(k){if(k==='acordado')keepAlive()});
 DV.sections.push({id:'sala',nome:'Sala',icon:'radio',render:function(el2){
-  var r=document.createElement('label');r.className='dv-row';r.innerHTML='<span class="dv-rt"><b>Manter a sala viva</b><small>Deixa a tela acesa e evita que o navegador feche a conexão quando você troca de app. Gasta um pouquinho mais de bateria.</small></span><input type="checkbox" class="dv-sw"'+(DV.cfg('acordado')?' checked':'')+'>';
+  var r=document.createElement('label');r.className='dv-row';r.innerHTML='<span class="dv-rt"><b>Manter a sala viva</b><small>Deixa a tela acesa enquanto você está na sala. Se o navegador pausar o site em segundo plano, a sala reconecta sozinha quando você volta.</small></span><input type="checkbox" class="dv-sw"'+(DV.cfg('acordado')?' checked':'')+'>';
   r.querySelector('input').onchange=function(){DV.setCfg('acordado',this.checked)};el2.appendChild(r);
   var p=document.createElement('p');p.className='dv-hint';p.style.marginTop='10px';p.textContent='No iPhone, o Safari ainda pausa o site depois de um tempo bloqueado; ao voltar, a sala reconecta sozinha no mesmo ponto.';el2.appendChild(p);
 }});
