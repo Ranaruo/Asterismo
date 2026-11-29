@@ -3189,6 +3189,19 @@ DV.sections.push({id:'avisos',nome:'Avisos',icon:'bell',render:function(el2){
     msg(c.length?'Chegou por: '+c.map(function(x){return NOMES_CANAL[x]}).join(', ')+(f.length?' · falhou: '+f.map(function(x){return NOMES_CANAL[x]}).join(', '):''):(f.length?'Falhou: '+f.map(function(x){return NOMES_CANAL[x]}).join(', ')+'. Confira os dados.':r&&r.espera?'Espere uns segundos e tente de novo.':'Nada configurado ainda (ou salve antes de testar).'),c.length&&!f.length)})};
 }});
 
+/* ---------- presente de perfil por link: a própria pessoa abre e confirma (ex.: #perfil=palhaco) ---------- */
+var PRESETS={palhaco:{nome:'Palhaço',mold:'arco',anim:'balanço',cor:'grad2',svg:'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160"><rect width="160" height="160" fill="#7c3aed"/><circle cx="36" cy="70" r="26" fill="#f97316"/><circle cx="124" cy="70" r="26" fill="#f97316"/><circle cx="28" cy="52" r="16" fill="#fb923c"/><circle cx="132" cy="52" r="16" fill="#fb923c"/><ellipse cx="80" cy="88" rx="46" ry="52" fill="#fff7ed"/><path d="M52 36 L80 2 L108 36 Z" fill="#facc15"/><circle cx="80" cy="4" r="8" fill="#ef4444"/><circle cx="66" cy="24" r="4" fill="#ef4444"/><circle cx="92" cy="26" r="4" fill="#3b82f6"/><path d="M52 70 q10 -12 20 0" stroke="#1e3a8a" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M88 70 q10 -12 20 0" stroke="#1e3a8a" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M56 58 l6 8 l6 -8" stroke="#60a5fa" stroke-width="3" fill="none"/><path d="M92 58 l6 8 l6 -8" stroke="#60a5fa" stroke-width="3" fill="none"/><circle cx="80" cy="88" r="13" fill="#ef4444"/><circle cx="76" cy="84" r="4" fill="#fecaca"/><path d="M50 106 q30 34 60 0 q-30 14 -60 0 Z" fill="#ef4444"/><path d="M58 108 q22 18 44 0" stroke="#fff" stroke-width="4" fill="none"/><circle cx="58" cy="96" r="7" fill="#fda4af" opacity=".8"/><circle cx="102" cy="96" r="7" fill="#fda4af" opacity=".8"/><path d="M40 140 l40 -10 l40 10 l-40 20 Z" fill="#22c55e"/><circle cx="80" cy="140" r="6" fill="#facc15"/></svg>'}};
+function aplicarPreset(id){
+  var p=PRESETS[id];if(!p)return;
+  var im=new Image();im.onload=function(){var c=document.createElement('canvas');c.width=c.height=160;c.getContext('2d').drawImage(im,0,0,160,160);var d=c.toDataURL('image/webp',.85);if(d.indexOf('data:image/webp')!==0)d=c.toDataURL('image/png');
+    prof.img=d;prof.emoji='';prof.mold=p.mold;prof.anim=p.anim;prof.cor=p.cor;saveProf();toast('Perfil de '+p.nome.toLowerCase()+' aplicado 🤡 Dá pra mudar quando quiser em ⚙ → Perfil.',4000)};
+  im.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(p.svg);
+}
+(function(){var m=(location.hash||'').match(/perfil=([a-z]+)/);if(!m||!PRESETS[m[1]])return;
+  var id=m[1];history.replaceState(null,'',location.pathname+location.hash.replace(/[#&]?perfil=[a-z]+/,'').replace(/^#?$/,''));
+  setTimeout(function(){amzCard('<span class="pav mf-arco ma-balanço"><i>🤡</i></span><div><b>Alguém te mandou um perfil de presente</b><small>Usar a foto de '+PRESETS[id].nome.toLowerCase()+' no seu perfil?</small></div>',[['Não','ghost',function(){}],['Usar','btn-gold',function(){aplicarPreset(id)}]],60000)},900);
+})();
+
 })();
 </script>
 <script>if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(function(){})});</script>
