@@ -2974,13 +2974,24 @@ function vcCall(pid){
 }
 function vcMsg(m){
   if(m.to&&m.to!==me.id)return;var pid=m.from;
-  if(m.k==='join'||m.k==='here'){vc.who[pid]={name:m.name,mute:!!m.mute,prof:m.prof};if(m.k==='join'){sys((m.name||'Alguém')+' entrou na chamada 🎙');if(vc.on)send({t:'vc',k:'here',to:pid,mute:vc.muted,prof:myProfMini()})}if(vc.on&&me.id<pid&&!vc.peers[pid])vcCall(pid);renderVc();return}
+  if(m.k==='join'||m.k==='here'){vc.who[pid]={name:m.name,mute:!!m.mute,prof:m.prof};if(m.k==='join'){sys((m.name||'Alguém')+' entrou na chamada 🎙');vcConvite(pid,m);if(vc.on)send({t:'vc',k:'here',to:pid,mute:vc.muted,prof:myProfMini()})}if(vc.on&&me.id<pid&&!vc.peers[pid])vcCall(pid);renderVc();return}
   if(m.k==='leave'){delete vc.who[pid];vcDrop(pid);renderVc();return}
   if(m.k==='mute'){if(vc.who[pid])vc.who[pid].mute=!!m.v;renderVc();return}
   if(!vc.on)return;
   if(m.k==='offer'){var p=vcPeer(pid,false);p.pc.setRemoteDescription(m.d).then(function(){vcRd(p);var t=p.pc.getTransceivers()[0];if(t){try{t.direction='sendrecv'}catch(e){}if(vc.track)t.sender.replaceTrack(vc.track).catch(function(){})}return p.pc.createAnswer()}).then(function(a){a.sdp=vcMunge(a.sdp);return p.pc.setLocalDescription(a).then(function(){send({t:'vc',k:'answer',to:pid,d:{type:a.type,sdp:a.sdp}})})}).catch(function(e){console.warn('vc ans',e)});return}
   if(m.k==='answer'){var q=vc.peers[pid];if(q)q.pc.setRemoteDescription(m.d).then(function(){vcRd(q)}).catch(function(){});return}
   if(m.k==='ice'){var r=vc.peers[pid]||vcPeer(pid,false);if(r.rd)r.pc.addIceCandidate(m.d).catch(function(){});else r.ice.push(m.d);return}
+}
+/* alguém ligou: pergunta pra quem ainda não está na chamada se quer entrar */
+var vcCvT={};
+function vcConvite(pid,m){
+  if(vc.on||Date.now()-(vcCvT[pid]||0)<60000)return;vcCvT[pid]=Date.now();
+  var n=Object.keys(vc.who).length;
+  amzCard(avHTMLp(m.prof,m.name,'')+'<div><b>'+DV.esc(m.name||'Alguém')+' entrou na chamada 🎙</b><small>'+(n>1?n+' pessoas na chamada':'Quer se juntar?')+' · você entra só ouvindo</small></div>',[
+    ['Agora não','ghost',function(){}],
+    ['Entrar na chamada','btn-gold',function(){vcJoin()}]
+  ],25000);
+  plim();
 }
 function vcMute(v){
   if(!vc.on||vc._busy)return;var want=v==null?!vc.muted:!!v;if(want===vc.muted)return;
