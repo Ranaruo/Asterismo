@@ -365,9 +365,17 @@ button.icon-only{padding:7px;min-width:34px}
             <div id="acvList" class="acvlist"><div class="hint">Abrindo o acervo…</div></div>
           </div>
           <div class="pane hide" id="pLink">
-            <div class="urlbar"><input id="url" type="url" placeholder="Cole aqui: YouTube, YouTube Music, Spotify ou .mp4"><button id="urlGo">▶ Pôr na sala</button></div>
-            <div class="srcs"><span>▶ YouTube</span><span>♫ YouTube Music</span><span>♫ Spotify (música, álbum, playlist, podcast)</span><span>🎞 .mp4 / .webm</span></div>
+            <div class="urlbar"><input id="url" type="text" placeholder="Cole aqui: YouTube, Spotify, .mp4 ou magnet:?"><button id="urlGo">▶ Pôr na sala</button></div>
+            <div class="srcs"><span>▶ YouTube</span><span>♫ YouTube Music</span><span>♫ Spotify (música, álbum, playlist, podcast)</span><span>🎞 .mp4 / .webm</span><span>🧲 magnet:?</span></div>
             <div class="hint" id="linkHint">Play, pausa e avanço valem para todos. Volume e mudo são só seus.</div>
+            <div id="magnetBox" class="card hide" style="background:rgba(255,255,255,.04);padding:12px;margin-top:4px">
+              <div style="font-weight:600;color:var(--gold);margin-bottom:4px" id="mgTitle">🧲 Link magnético</div>
+              <div class="hint" id="mgInfo" style="word-break:break-all"></div>
+              <div class="acts" style="margin-top:10px">
+                <a id="mgOpen" href="#" class="btn-gold sm" style="text-decoration:none;padding:7px 12px;border-radius:10px;font-weight:600">Abrir no cliente externo</a>
+                <button type="button" class="ghost sm" id="mgCopy">Copiar link</button>
+              </div>
+            </div>
           </div>
           <div class="pane hide" id="pPc">
             <div class="bigopt">
@@ -707,8 +715,81 @@ function makeFile(url,host){
   o.el=v;
   return o;
 }
+var wtClient=null,wtLoadP=null;
+function loadWebTorrent(){
+  if(window.WebTorrent)return Promise.resolve(window.WebTorrent);
+  if(wtLoadP)return wtLoadP;
+  wtLoadP=new Promise(function(res,rej){
+    var s=document.createElement('script');
+    s.src='https://cdn.jsdelivr.net/npm/webtorrent@latest/webtorrent.min.js';
+    s.onload=function(){window.WebTorrent?res(window.WebTorrent):rej(new Error('Motor P2P indisponível'))};
+    s.onerror=function(){rej(new Error('Falha ao carregar motor P2P'))};
+    document.head.appendChild(s);
+  });
+  return wtLoadP;
+}
+function parseMagnetInfo(u){
+  var qs=u.slice(8),params=new URLSearchParams(qs);
+  var xt=params.getAll('xt').find(function(x){return /^urn:btih:/i.test(x)})||'';
+  return {
+    raw:u,
+    name:params.get('dn')||'Mídia via link magnético',
+    hash:xt.replace(/^urn:btih:/i,'').trim(),
+    trackers:params.getAll('tr').filter(Boolean)
+  };
+}
+function showMagnetBox(info){
+  var box=$('magnetBox');if(!box)return;
+  $('mgTitle').textContent='🧲 '+info.name;
+  $('mgInfo').textContent=(info.hash?'Hash: '+info.hash+' · ':'')+'Trackers: '+info.trackers.length+' (se não houver peers WebRTC no navegador, use o botão abaixo)';
+  $('mgOpen').href=info.raw;
+  box.classList.remove('hide');
+}
+if($('mgCopy')){$('mgCopy').onclick=function(){var h=$('mgOpen')&&$('mgOpen').href;if(!h||h==='#')return;navigator.clipboard.writeText(h).then(function(){toast('Link copiado ✦')}).catch(function(){toast(h)})}}
+
+function makeMagnet(magnetUri,host){
+  var info=parseMagnetInfo(magnetUri);
+  showMagnetBox(info);
+  var o={kind:'torrent',ready:false,q:[],torrent:null,el:null};
+  var st=el('div','hint','Buscando peers WebRTC…');
+  st.style.cssText='position:absolute;top:12px;left:12px;z-index:7;background:rgba(0,0,0,.72);padding:6px 10px;border-radius:8px;max-width:calc(100% - 24px)';
+  host.appendChild(st);
+  function run(f){o.ready?f():o.q.push(f)}
+  o.whenReady=run;
+  loadWebTorrent().then(function(WT){
+    if(!wtClient)wtClient=new WT();
+    wtClient.add(magnetUri,function(torrent){
+      o.torrent=torrent;
+      var file=torrent.files.filter(function(f){return /\.(mp4|webm|mkv|m4v|mov)$/i.test(f.name)}).sort(function(a,b){return b.length-a.length})[0];
+      if(!file){st.textContent='Nenhum arquivo de vídeo encontrado neste link.';return}
+      nowLabel=file.name.replace(/\.[^.]+$/,'');ui();
+      file.renderTo(host,{autoplay:false},function(err,elem){
+        if(err){st.textContent='Não foi possível reproduzir este vídeo no navegador.';return}
+        o.el=elem;elem.playsInline=true;elem.addEventListener('ended',ended);
+        o.ready=true;applyVol();o.q.splice(0).forEach(function(fn){fn()});
+      });
+      var iv=setInterval(function(){
+        if(!o.torrent){clearInterval(iv);return}
+        var pct=Math.round((torrent.progress||0)*100),spd=Math.round((torrent.downloadSpeed||0)/1024);
+        st.textContent='Peers: '+torrent.numPeers+' · '+pct+'% · '+spd+' KB/s';
+        if(pct>=100&&torrent.numPeers===0)st.remove();
+      },1000);
+      o._iv=iv;
+    });
+  }).catch(function(e){st.textContent='Erro ao iniciar reprodução P2P: '+(e&&e.message?e.message:e)});
+  o.play=function(){run(function(){if(o.el){var r=o.el.play();if(r&&r.catch)r.catch(function(){})}})};
+  o.pause=function(){run(function(){if(o.el)o.el.pause()})};
+  o.seek=function(t){run(function(){if(o.el)try{o.el.currentTime=Math.max(0,t)}catch(e){}})};
+  o.time=function(){return o.el?(o.el.currentTime||0):0};
+  o.dur=function(){return(o.el&&isFinite(o.el.duration))?o.el.duration:0};
+  o.setVol=function(vv,m){run(function(){if(o.el){o.el.volume=Math.max(0,Math.min(1,vv/100));o.el.muted=!!m}})};
+  o.destroy=function(){if(o._iv)clearInterval(o._iv);if(o.torrent){try{o.torrent.destroy()}catch(e){}o.torrent=null}host.textContent=''};
+  return o;
+}
+
 function parseVideo(u){
   u=(u||'').trim();if(!u)return null;
+  if(/^magnet:\?/i.test(u))return{kind:'magnet',uri:u};
   var m=u.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|embed\/|shorts\/|live\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
   if(m)return{kind:'yt',id:m[1]};
   if(/^acervo:[0-9a-f-]{36}$/i.test(u))return{kind:'acv',id:u.slice(7)};
@@ -728,6 +809,7 @@ function loadVideo(url,silent){
   if(cur){cur.destroy();cur=null}
   if(hosting)stopHosting();
   clearSubs();setAlt(false);$('audRow').classList.add('hide');
+  if($('magnetBox')&&pv.kind!=='magnet')$('magnetBox').classList.add('hide');
   $('tap').classList.add('hide');$('unm').classList.add('hide');
   var host=$('host');host.textContent='';
   $('shield').classList.remove('pass');
@@ -740,8 +822,8 @@ function loadVideo(url,silent){
     if(!silent){send({t:'load',url:url});sys('Você colocou “'+nowLabel+'” do acervo.')}
     addHist(url);ui();return true;
   }
-  nowLabel=pv.kind==='sp'?({track:'Música',album:'Álbum',playlist:'Playlist',episode:'Episódio de podcast',show:'Podcast',artist:'Artista'}[pv.type]+' do Spotify'):pv.kind==='yt'?'Vídeo do YouTube':decodeURIComponent((pv.url.split('?')[0].split('/').pop())||'Vídeo');
-  cur=pv.kind==='yt'?makeYT(pv.id,host):pv.kind==='sp'?makeSP(pv.uri,host):makeFile(pv.url,host);
+  nowLabel=pv.kind==='magnet'?parseMagnetInfo(pv.uri).name:pv.kind==='sp'?({track:'Música',album:'Álbum',playlist:'Playlist',episode:'Episódio de podcast',show:'Podcast',artist:'Artista'}[pv.type]+' do Spotify'):pv.kind==='yt'?'Vídeo do YouTube':decodeURIComponent((pv.url.split('?')[0].split('/').pop())||'Vídeo');
+  cur=pv.kind==='magnet'?makeMagnet(pv.uri,host):pv.kind==='yt'?makeYT(pv.id,host):pv.kind==='sp'?makeSP(pv.uri,host):makeFile(pv.url,host);
   curUrl=url;want=false;applyVol();
   if(pv.kind==='sp'&&!silent)sys('Spotify: cada um precisa estar logado no Spotify neste navegador pra ouvir a música inteira (sem login toca só 30 s). O volume do Spotify é o do aparelho.');
   if(!silent){send({t:'load',url:url});sys('Você carregou um vídeo.');}
@@ -1574,7 +1656,7 @@ full:'<svg viewBox="0 0 24 24" width="1.1em" height="1.1em" fill="none" stroke="
 ['bBack','cBack'].forEach(function(i){document.getElementById(i).innerHTML=IC.back});['bFwd','cFwd'].forEach(function(i){document.getElementById(i).innerHTML=IC.fwd});document.getElementById('bFull').innerHTML=DV.icon('maximize');
 var nowLabel='';
 function nowName(){if(!cur)return '';return nowLabel||''}
-function nowKind(){if(!cur)return 'Chamado da Bruxa';var k=cur.kind;return k==='yt'?'YouTube':k==='sp'?'Spotify':k==='rx'?(isLive()?'Transmissão ao vivo':'Transmissão do PC'):cur.tab?'Sua aba':k==='host'?'Transmitindo do seu PC':'Vídeo'}
+function nowKind(){if(!cur)return 'Chamado da Bruxa';var k=cur.kind;return k==='torrent'?'Magnet P2P':k==='yt'?'YouTube':k==='sp'?'Spotify':k==='rx'?(isLive()?'Transmissão ao vivo':'Transmissão do PC'):cur.tab?'Sua aba':k==='host'?'Transmitindo do seu PC':'Vídeo'}
 setInterval(function(){
   if(!cur||dragging)return;
   var d=cur.dur(),t=cur.time();
