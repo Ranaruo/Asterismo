@@ -2822,7 +2822,12 @@ function setNav(c){[].slice.call(document.querySelectorAll('.nav a[href^="biblio
 $('jNew').onclick=function(){enter(rid(6))};
 $('jGo').onclick=function(){enter($('jCode').value)};
 $('jCode').addEventListener('keydown',function(e){if(e.key==='Enter')$('jGo').click()});
-$('rLeave').onclick=leave;
+$('rLeave').onclick=function(){
+  var m=el('div','dv-modal');m.innerHTML='<div class="dv-box" style="width:min(360px,100%);text-align:center;padding:22px"><div class="porta-ic">'+DV.icon('log-out')+'</div><h3 style="margin:6px 0 8px">SAIR DA SALA?</h3><p class="hint" style="margin:0 0 16px">'+(cur?'O vídeo para pra você':'Você sai da sala '+code)+(vc.on?' e você sai da chamada':'')+'. Dá pra voltar pelo código <b>'+code+'</b>.</p><div style="display:flex;gap:10px;justify-content:center"><button type="button" class="ghost" id="lvNo">Ficar</button><button type="button" id="lvYes" style="background:linear-gradient(135deg,#ef4444,#b91c1c)">Sair da sala</button></div></div>';
+  document.body.appendChild(m);DV.paint(m);$('lvNo').focus();
+  $('lvNo').onclick=function(){m.remove()};m.onclick=function(e){if(e.target===m)m.remove()};
+  $('lvYes').onclick=function(){m.remove();leave()};
+};
 function invLink(){return location.origin+location.pathname+'#'+code}
 $('rCopy').onclick=function(){$('invCode').textContent=code;$('invLink').textContent=invLink();$('invShare').classList.toggle('hide',!navigator.share);$('inv').classList.remove('hide')};
 $('invClose').onclick=function(){$('inv').classList.add('hide')};
