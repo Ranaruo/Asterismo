@@ -1,7 +1,7 @@
 /* Divino Reino do Tempo — service worker: deixa instalar como app e carrega rápido em internet lenta.
    Páginas (HTML) sempre vêm da internet (nada de versão velha presa).
    Arquivos fixos (scripts, estilos, ícones, motor de legenda) ficam guardados e são atualizados em segundo plano. */
-const CACHE = 'divino-v4';
+const CACHE = 'divino-v5';
 const ICONS = ['estrela-32.png', 'estrela-192.png', 'estrela-512.png', 'app-192-maskable.png', 'app-512-maskable.png', 'apple-touch-icon.png'];
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ICONS)).catch(() => {})); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
@@ -23,4 +23,18 @@ self.addEventListener('fetch', (e) => {
       return hit || net;
     })));
   }
+});
+
+/* avisos de party (amigo te chamou) */
+self.addEventListener('push', (e) => {
+  let d = {}; try { d = e.data ? e.data.json() : {}; } catch (x) { d = { title: 'Divino Reino do Tempo', body: e.data && e.data.text() }; }
+  e.waitUntil(self.registration.showNotification(d.title || 'Divino Reino do Tempo', { body: d.body || '', icon: 'estrela-192.png', badge: 'estrela-192.png', tag: d.tag || 'divino', renotify: true, data: { url: d.url || './' }, vibrate: [120, 60, 120] }));
+});
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = (e.notification.data && e.notification.data.url) || './';
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((cs) => {
+    for (const c of cs) { if (c.url.indexOf('/divino-reino-do-tempo/') >= 0 && 'navigate' in c) { return c.navigate(url).then((w) => (w || c).focus()); } }
+    return self.clients.openWindow(url);
+  }));
 });

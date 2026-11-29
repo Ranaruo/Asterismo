@@ -359,6 +359,7 @@ body[data-barra=arco] #seek::-webkit-slider-runnable-track{background:linear-gra
 body[data-barra=fina] #seek::-moz-range-track,body[data-barra=fina] #seek::-moz-range-progress{height:3px}
 body[data-barra=neon] #seek::-moz-range-progress{background:linear-gradient(90deg,#22d3ee,#a78bfa)}
 body[data-barra=arco] #seek::-moz-range-progress{background:linear-gradient(90deg,#f87171,#fbbf24,#34d399,#60a5fa,#a78bfa)}
+.av-f{display:grid;gap:10px;grid-template-columns:1fr 1fr}.av-f label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:5px}.av-f input{width:100%}@media(max-width:560px){.av-f{grid-template-columns:1fr}}.av-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 </style>
 </head>
 <body>
@@ -582,7 +583,7 @@ body[data-barra=arco] #seek::-moz-range-progress{background:linear-gradient(90de
     <button id="invShare" data-i="share-2">Enviar…</button>
     <button class="gold" id="invWa" data-i="message-circle">WhatsApp</button>
     <button class="ghost" id="invCopy" data-i="copy">Copiar link</button>
-    <button class="ghost" id="invClose">Fechar</button>
+    <button class="ghost" id="invFriends" data-i="users">Chamar amigos</button><button class="ghost" id="invClose">Fechar</button>
   </div>
 </div></div>
 
@@ -2165,7 +2166,7 @@ function renderAmigos(){
   if(!amigos.length)h+='<div class="hint">Nenhum amigo ainda. Mande o seu código pra eles ou adicione o código deles aí em cima.</div>';
   amigos.forEach(function(a){
     var st=a.pend?'pedido enviado':assistindoAmz(a)?'<span class="amz-live"></span>assistindo: '+DV.esc(a.assistindo):onlineAmz(a)?'online':tempoAmz(a);
-    h+='<div class="amz-it'+(assistindoAmz(a)?' live':'')+'">'+avHTML(a)+'<div class="amz-nm"><b>'+DV.esc(a.nome)+'</b><small>'+st+'</small></div>'+(assistindoAmz(a)&&!a.pend?'<button type="button" class="sm btn-gold" data-join="'+a.id+'" data-i="door-open">Entrar</button>':'')+'<button type="button" class="ghost sm icon-only" data-rm="'+a.rel+'" title="Desfazer amizade" data-i="user-x"></button></div>';
+    h+='<div class="amz-it'+(assistindoAmz(a)?' live':'')+'">'+avHTML(a)+'<div class="amz-nm"><b>'+DV.esc(a.nome)+'</b><small>'+st+'</small></div>'+(code&&!a.pend&&!(assistindoAmz(a)&&String(a.assistindo).indexOf(code)>=0)?'<button type="button" class="sm" data-conv="'+a.id+'" data-i="send">Chamar</button>':'')+(assistindoAmz(a)&&!a.pend?'<button type="button" class="sm btn-gold" data-join="'+a.id+'" data-i="door-open">Entrar</button>':'')+'<button type="button" class="ghost sm icon-only" data-rm="'+a.rel+'" title="Desfazer amizade" data-i="user-x"></button></div>';
   });
   box.innerHTML=h;DV.paint(box);
   $('amzCopy').onclick=function(){try{navigator.clipboard.writeText(perfil.codigo);toast('Código copiado ✦ Mande pro seu amigo adicionar.')}catch(e){toast(perfil.codigo)}};
@@ -2173,6 +2174,7 @@ function renderAmigos(){
   $('amzAdd').onsubmit=function(e){e.preventDefault();amzAdd($('amzCod').value)};
   [].forEach.call(box.querySelectorAll('[data-ac]'),function(b){b.onclick=function(){sb.from('amizades').update({status:'aceita'}).eq('id',b.dataset.ac).then(function(r){if(r.error)toast('Não consegui: '+r.error.message);else{toast('Agora vocês são amigos ✦');amzNotify(pedidosAmz.filter(function(x){return x.rel===b.dataset.ac})[0],{t:'amizade'});amzLoad()}})}});
   [].forEach.call(box.querySelectorAll('[data-rm]'),function(b){b.onclick=function(){if(!confirm('Remover?'))return;sb.from('amizades').delete().eq('id',b.dataset.rm).then(function(){amzLoad()})}});
+  [].forEach.call(box.querySelectorAll('[data-conv]'),function(b){b.onclick=function(){amzConvidar(amigos.filter(function(x){return x.id===b.dataset.conv})[0]);b.disabled=true;b.textContent='Chamado ✓';setTimeout(function(){b.disabled=false;b.innerHTML=DV.icon('send')+'Chamar'},20000)}});
   [].forEach.call(box.querySelectorAll('[data-join]'),function(b){b.onclick=function(){amzPedirEntrar(amigos.filter(function(x){return x.id===b.dataset.join})[0])}});
   /* na tela de entrada: amigos assistindo agora */
   if(jb&&code)jb.classList.add('hide');else if(jb){var live=amigos.filter(function(a){return assistindoAmz(a)&&!a.pend});
@@ -2213,6 +2215,7 @@ function amzPedirEntrar(a){
   setTimeout(function(){if(amzWait&&amzWait.id===a.id&&Date.now()-amzWait.t>=29000){amzWait=null;toast(a.nome+' não respondeu. Tente de novo daqui a pouco.')}},30000);
 }
 function amzMsg(m){
+  if(m.t==='convite'){if(/^[A-Z0-9]{6}$/.test(m.sala||'')&&amigos.some(function(a){return a.id===m.de&&!a.pend}))conviteCard({de:m.de,nome:m.nome,avatar:m.avatar,sala:m.sala,oque:String(m.oque||'').slice(0,160)});return}
   if(m.t==='amizade'){amzLoad();if(m.nome)toast(m.nome+' mexeu na amizade de vocês ✦ Veja em “Amigos”.');return}
   if(m.t==='pedido'){
     var fr=amigos.filter(function(a){return a.id===m.de&&!a.pend})[0];if(!fr)return;
@@ -2240,7 +2243,7 @@ function amzCard(html,btns,ms){
 }
 function amzStart(){
   if(!amzOn()){perfil=null;amigos=[];pedidosAmz=[];if(amzCh){try{sb.removeChannel(amzCh)}catch(e){}amzCh=null}clearInterval(amzT);amzT=null;renderAmigos();return}
-  amzEnsure().then(function(){amzListen();amzPing();mergeFromPerfil();return amzLoad()});
+  amzEnsure().then(function(){amzListen();amzPing();mergeFromPerfil();return amzLoad()}).then(function(){setTimeout(convitesPendentes,800)});
   clearInterval(amzT);amzT=setInterval(function(){if(document.hidden)return;amzPing();amzLoad()},60000);
 }
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&amzOn()){amzPing();amzLoad()}});
@@ -2752,9 +2755,9 @@ function enter(c){
   c=(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   if(c.length!==6){$('jErr').textContent='O código tem 6 letras ou números.';return}
   me.name=name;lsSet('sala-nome',name);code=c;$('jErr').textContent='';
-  location.hash=code;setNav(code);
+  location.hash=code;setNav(code);try{conviteVisto(code)}catch(e){}
   $('join').classList.add('hide');$("joinTop").classList.add("hide");$("joinAmigos").classList.add("hide");$("room").classList.remove('hide');$('rCode').textContent=code;
-  $('chat').textContent='';hist=[];renderHist();ui();setConn(false,'conectando…');setTimeout(keepAlive,0);
+  $('chat').textContent='';hist=[];renderHist();ui();setConn(false,'conectando…');setTimeout(keepAlive,0);setTimeout(renderAmigos,300);
   ch=sb.channel('sala-'+code,{config:{broadcast:{self:false},presence:{key:me.id}}});
   ch.on('broadcast',{event:'m'},function(p){onMsg(p.payload)});
   ch.on('presence',{event:'sync'},renderPeople);
@@ -2813,6 +2816,7 @@ $('rLeave').onclick=leave;
 function invLink(){return location.origin+location.pathname+'#'+code}
 $('rCopy').onclick=function(){$('invCode').textContent=code;$('invLink').textContent=invLink();$('invShare').classList.toggle('hide',!navigator.share);$('inv').classList.remove('hide')};
 $('invClose').onclick=function(){$('inv').classList.add('hide')};
+$('invFriends').onclick=function(){$('inv').classList.add('hide');$('tabAmigos').click();if(!amzOn())toast('Entre na sua conta pra chamar amigos.')};
 $('inv').addEventListener('click',function(e){if(e.target===this)this.classList.add('hide')});
 function invText(){return '🔮 Vem assistir comigo no Chamado da Bruxa! Código '+code+': '+invLink()}
 $('invShare').onclick=function(){navigator.share({title:'Chamado da Bruxa',text:'🔮 Vem assistir comigo no Chamado da Bruxa! Código '+code,url:invLink()}).catch(function(){})};
@@ -3114,6 +3118,76 @@ $('lgGo').onclick=function(){
 };
 function openLogin(mode,after){acvAfter=after||null;lgSet(mode||'entrar');$('logM').classList.remove('hide');setTimeout(function(){$('lgMail').focus()},50)}
 
+
+/* ---------- chamar amigos pra party (no site, notificação, WhatsApp e Discord) ---------- */
+var AVISAR=(cfg.SUPABASE_URL||'').replace(/\/$/,'')+'/functions/v1/avisar';
+function avisarFora(para,sala,oque){
+  return sb.auth.getSession().then(function(s){var t=s.data.session&&s.data.session.access_token;if(!t)return {};
+    return fetch(AVISAR,{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+t,apikey:cfg.SUPABASE_ANON_KEY},body:JSON.stringify({para:para,sala:sala,oque:oque||''})}).then(function(r){return r.json()})}).catch(function(){return {}});
+}
+var NOMES_CANAL={push:'notificação',whats:'WhatsApp',discord:'Discord'};
+function amzConvidar(a){
+  if(!code||!a||!amzOn())return;
+  var oque=(nowName()||'').slice(0,160);
+  amzNotify(a,{t:'convite',sala:code,oque:oque});
+  sb.from('convites').insert({de:acvUser.id,para:a.id,sala:code,oque:oque||null}).then(function(){});
+  toast('Convite enviado pra '+a.nome+' ✦',2000);sys('Você chamou '+a.nome+' pra sala.');
+  avisarFora(a.id,code,oque).then(function(r){var c=(r&&r.canais)||[];if(c.length)toast(a.nome+' também foi avisado(a) por '+c.map(function(x){return NOMES_CANAL[x]||x}).join(', ')+' ✦',3500)});
+}
+function conviteCard(c){
+  var fr=amigos.filter(function(a){return a.id===c.de})[0]||{id:c.de,nome:c.nome||'Um amigo',avatar:c.avatar};
+  if(code===c.sala)return;
+  if(DV.cfg('vib')&&navigator.vibrate)try{navigator.vibrate([120,60,120])}catch(e){}
+  plim();
+  amzCard(avHTML(fr)+'<div><b>'+DV.esc(fr.nome)+' te chamou pra party 🔮</b><small>'+(c.oque?'assistindo: '+DV.esc(c.oque):'sala '+c.sala)+'</small></div>',[
+    ['Agora não','ghost',function(){conviteVisto(c.sala)}],
+    ['Entrar','btn-gold',function(){conviteVisto(c.sala);if(code&&!confirm('Sair desta sala e entrar na de '+fr.nome+'?'))return;if(code)leave();if(!$('jName').value.trim())$('jName').value=(perfil&&perfil.nome)||me.name||'Amigo';enter(c.sala)}]
+  ],90000);
+}
+function conviteVisto(sala){if(amzOn())sb.from('convites').update({visto:true}).eq('para',acvUser.id).eq('sala',sala).then(function(){})}
+function convitesPendentes(){
+  if(!amzOn())return;
+  sb.from('convites').select('*').eq('para',acvUser.id).eq('visto',false).gte('criado',new Date(Date.now()-3*3600e3).toISOString()).order('criado',{ascending:false}).limit(1).then(function(r){var c=(r.data||[])[0];if(c){if(code===c.sala)conviteVisto(c.sala);else conviteCard(c)}});
+}
+
+/* aba “Avisos” nas configurações */
+DV.sections.push({id:'avisos',nome:'Avisos',icon:'bell',render:function(el2){
+  if(!amzOn()){el2.innerHTML='<p class="dv-hint">Entre na sua conta (aba Amigos) pra receber os chamados dos seus amigos no celular, no WhatsApp e no Discord.</p>';return}
+  el2.innerHTML='<p class="dv-hint">Quando um amigo te chamar pra party e você não estiver no site, o reino te avisa onde você escolher. Tudo opcional, e ninguém vê seu número ou seu Discord.</p>'+
+  '<div class="dv-group"><h4>Notificação neste aparelho</h4><div class="dv-row"><span class="dv-rt"><b id="avPushSt">…</b><small>No iPhone só funciona com o site instalado como app (Compartilhar → Adicionar à Tela de Início).</small></span><button type="button" class="sm" id="avPush" data-i="bell">Ativar</button></div></div>'+
+  '<div class="dv-group"><h4>WhatsApp</h4><div class="av-f"><label>Seu número com DDD<input id="avWa" inputmode="tel" placeholder="(11) 91234-5678"></label><label>Sua chave do CallMeBot<input id="avWaK" autocomplete="off" placeholder="ex.: 123456"></label></div><p class="dv-hint">Pra o reino poder te mandar mensagem, libere seu número uma vez: siga o passo 1 do <a href="https://www.callmebot.com/blog/free-api-whatsapp-messages/" target="_blank" rel="noopener" style="color:var(--gold)">CallMeBot</a> (você manda uma mensagem pro número deles e recebe a chave). É grátis.</p></div>'+
+  '<div class="dv-group"><h4>Discord</h4><div class="av-f"><label>Seu ID do Discord<input id="avDc" inputmode="numeric" placeholder="ex.: 381234567890123456"></label></div><p class="dv-hint">No Discord: Configurações → Avançado → ligue o <b>Modo desenvolvedor</b>. Depois clique no seu nome → <b>Copiar ID do usuário</b>. Você precisa estar num servidor onde o bot do Divino Reino está.<span id="avDcOff"></span></p></div>'+
+  '<div class="av-acts"><button type="button" id="avSave" data-i="check">Salvar</button><button type="button" class="ghost" id="avTest" data-i="send">Mandar um teste pra mim</button></div><p class="dv-hint" id="avMsg"></p>';
+  DV.paint(el2);
+  var msg=function(t,ok){var e=$('avMsg');e.textContent=t;e.style.color=ok?'var(--ok)':''};
+  sb.from('contatos').select('*').eq('id',acvUser.id).maybeSingle().then(function(r){var c=r.data||{};if(c.whats)$('avWa').value=c.whats.replace(/^55/,'');if(c.whats_key)$('avWaK').value=c.whats_key;if(c.discord_id)$('avDc').value=c.discord_id});
+  fetch(AVISAR).then(function(r){return r.json()}).then(function(d){if(d&&d.discord===false)$('avDcOff').innerHTML=' <b style="color:var(--bad)">O bot do Discord ainda não foi ligado pelo dono do site.</b>'}).catch(function(){});
+  function pushSt(){var ok=('Notification' in window)&&('PushManager' in window)&&navigator.serviceWorker;
+    if(!ok){$('avPushSt').textContent='Este navegador não aceita notificação'+(/iP(hone|ad)/.test(navigator.userAgent)?' (instale o site como app primeiro)':'');$('avPush').classList.add('hide');return}
+    navigator.serviceWorker.ready.then(function(reg){return reg.pushManager.getSubscription()}).then(function(s){$('avPushSt').textContent=s&&Notification.permission==='granted'?'Ativada neste aparelho ✓':Notification.permission==='denied'?'Bloqueada — libere nas permissões do site':'Desligada';$('avPush').textContent=s?'Desativar':'Ativar';$('avPush').dataset.on=s?'1':''})}
+  pushSt();
+  $('avPush').onclick=function(){
+    var b=this;b.disabled=true;
+    navigator.serviceWorker.ready.then(function(reg){
+      if(b.dataset.on)return reg.pushManager.getSubscription().then(function(s){if(!s)return;return sb.from('push_subs').delete().eq('endpoint',s.endpoint).then(function(){return s.unsubscribe()})});
+      return Notification.requestPermission().then(function(p){if(p!=='granted')throw new Error('negado');return fetch(AVISAR).then(function(r){return r.json()})}).then(function(d){
+        var k=d.pub.replace(/-/g,'+').replace(/_/g,'/');var raw=atob(k+'==='.slice((k.length+3)%4)),arr=new Uint8Array(raw.length);for(var i=0;i<raw.length;i++)arr[i]=raw.charCodeAt(i);
+        return reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:arr});
+      }).then(function(s){var j=s.toJSON();return sb.from('push_subs').upsert({endpoint:j.endpoint,usuario:acvUser.id,p256dh:j.keys.p256dh,auth:j.keys.auth})});
+    }).then(function(){b.disabled=false;pushSt()},function(e){b.disabled=false;msg(e&&e.message==='negado'?'Você não deixou as notificações. Libere nas permissões do site.':'Não consegui ativar aqui.');pushSt()});
+  };
+  $('avSave').onclick=function(){
+    var wa=$('avWa').value.replace(/\D/g,''),k=$('avWaK').value.trim(),dc=$('avDc').value.replace(/\D/g,'');
+    if(wa&&wa.length<=11)wa='55'+wa;
+    if(wa&&!/^[0-9]{12,15}$/.test(wa))return msg('Confira o número: DDD + número.');
+    if(k&&!/^[A-Za-z0-9]{3,40}$/.test(k))return msg('A chave do CallMeBot parece errada.');
+    if(wa&&!k)return msg('Falta a chave do CallMeBot pra o WhatsApp funcionar.');
+    if(dc&&!/^[0-9]{15,21}$/.test(dc))return msg('O ID do Discord é um número comprido (17 a 20 dígitos).');
+    sb.from('contatos').upsert({id:acvUser.id,whats:wa||null,whats_key:k||null,discord_id:dc||null,permite:false,atualizado:new Date().toISOString()}).then(function(r){msg(r.error?'Não salvou: '+r.error.message:'Salvo ✦ Toque em “Mandar um teste pra mim” pra conferir.',!r.error)});
+  };
+  $('avTest').onclick=function(){var b=this;b.disabled=true;msg('Mandando…');avisarFora(acvUser.id,code||'TESTE1','').then(function(r){b.disabled=false;var c=(r&&r.canais)||[],f=(r&&r.falhas)||[];
+    msg(c.length?'Chegou por: '+c.map(function(x){return NOMES_CANAL[x]}).join(', ')+(f.length?' · falhou: '+f.map(function(x){return NOMES_CANAL[x]}).join(', '):''):(f.length?'Falhou: '+f.map(function(x){return NOMES_CANAL[x]}).join(', ')+'. Confira os dados.':r&&r.espera?'Espere uns segundos e tente de novo.':'Nada configurado ainda (ou salve antes de testar).'),c.length&&!f.length)})};
+}});
 
 })();
 </script>
