@@ -105,5 +105,5 @@ body[data-btn=redondo] .icbtn{border-radius:50%}
 @keyframes capi-pl{50%{transform:translateY(-4px) rotate(8deg)}}
 @keyframes capi-st{50%{opacity:.35}}
 html.leve .capi-b,html.leve .capi *{animation:none!important}
-body.na-sala .capi-m,body.cv-open .capi-m,html.embed .capi-m{display:none}
+body.na-sala .capi-m,body.cv-open .capi-m,body.cv-app .capi-m,html.embed .capi-m{display:none}
 @media(max-width:700px){.capi-b{width:72px;height:66px}}
