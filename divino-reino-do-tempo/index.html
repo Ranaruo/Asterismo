@@ -533,6 +533,14 @@ function peers(){try{return Object.keys(ch.presenceState()).sort()}catch(e){retu
 function isLeader(){var p=peers();return !p.length||p[0]===me.id}
 
 /* ---------- players ---------- */
+var loadGen=0;
+function stopReceiving(){
+  if(typeof rxHostId!=='undefined'&&rxHostId){
+    Object.keys(peersRtc).forEach(function(k){try{peersRtc[k].close()}catch(e){}});
+    peersRtc={};rxHostId='';rxSid='';rxAud=[];
+  }
+}
+
 var ytP=null;
 function loadYTApi(){
   if(ytP)return ytP;
@@ -545,31 +553,36 @@ function loadYTApi(){
   return ytP;
 }
 function makeYT(id,host){
-  var o={kind:'yt',ready:false,q:[],p:null};
+  var gen=++loadGen;
+  var o={kind:'yt',ready:false,q:[],p:null,destroyed:false};
   var div=document.createElement('div');host.appendChild(div);
-  function run(f){o.ready?f():o.q.push(f)}
+  function run(f){if(!o.destroyed)(o.ready?f():o.q.push(f))}
   o.whenReady=run;
   loadYTApi().then(function(){
+    if(o.destroyed||gen!==loadGen)return;
     o.p=new YT.Player(div,{videoId:id,width:'100%',height:'100%',
       host:'https://www.youtube.com',
       playerVars:{controls:0,disablekb:1,rel:0,modestbranding:1,playsinline:1,fs:0,iv_load_policy:3,enablejsapi:1,cc_load_policy:0,showinfo:0,origin:location.origin,widget_referrer:location.href},
       events:{onReady:function(){
+          if(o.destroyed||gen!==loadGen){try{o.p.destroy()}catch(e){}return}
           o.ready=true;
           try{var f=o.p.getIframe();f.classList.add('ytf');f.setAttribute('allow','autoplay; encrypted-media; fullscreen; picture-in-picture');f.setAttribute('referrerpolicy','strict-origin-when-cross-origin')}catch(e){}
-          o.ccOff();setTimeout(function(){ytQuality(o)},0);
+          o.ccOff();setTimeout(function(){if(!o.destroyed)ytQuality(o)},0);
           try{var d=o.p.getVideoData();if(d&&d.title){nowLabel=d.title;ui()}}catch(e){}
-          applyVol();o.q.splice(0).forEach(function(f){f()});
+          applyVol();o.q.splice(0).forEach(function(fn){fn()});
+          if(want)o.play();
         },
         onStateChange:function(e){
+          if(o.destroyed)return;
           if(e.data===0)ended();
-          if(e.data===1){if(!o.ccInit){o.ccInit=1;if(o.cc===-1){o.ccOff();setTimeout(function(){if(o.cc===-1)o.ccOff()},1500)}}o.started=true;$('shield').classList.remove('pass');try{var d=o.p.getVideoData();if(d&&d.title&&d.title!==nowLabel){nowLabel=d.title;ui()}}catch(x){}}
+          if(e.data===1){if(!o.ccInit){o.ccInit=1;if(o.cc===-1){o.ccOff();setTimeout(function(){if(!o.destroyed&&o.cc===-1)o.ccOff()},1500)}}o.started=true;$('shield').classList.remove('pass');try{var d=o.p.getVideoData();if(d&&d.title&&d.title!==nowLabel){nowLabel=d.title;ui()}}catch(x){}}
         },
         onError:function(e){
+          if(o.destroyed)return;
           var c=e&&e.data,msg=(c===101||c===150||c===153)?'O dono deste vídeo não deixa ele tocar fora do YouTube (comum em clipes oficiais de música). Tente outro link, por exemplo a versão “áudio”, “lyrics” ou de outro canal, ou use o Spotify.':c===100?'Esse vídeo foi removido ou é privado.':c===2?'Link do YouTube inválido.':'O YouTube não conseguiu tocar esse vídeo.';
           sys('⚠ '+msg);toast(msg);
         }}});
   });
-  /* legenda do próprio YouTube: começa desligada; o 💬 liga e troca o idioma (só pra você) */
   o.cc=-1;
   o.ccOff=function(){try{o.p.unloadModule('captions');o.p.unloadModule('cc')}catch(e){}o.cc=-1};
   o.ccNext=function(){
@@ -582,17 +595,17 @@ function makeYT(id,host){
   };
   o.play=function(){run(function(){
     o.p.playVideo();
-    /* celular às vezes bloqueia o play vindo de fora do player: libera o toque direto no vídeo */
-    setTimeout(function(){try{if(want&&o.p.getPlayerState()!==1&&o.p.getPlayerState()!==3&&!o.started){$('shield').classList.add('pass');$('stage').classList.add('idle');toast('Toque no vídeo para começar ▶')}}catch(e){}},1800);
+    setTimeout(function(){try{if(!o.destroyed&&want&&o.p.getPlayerState()!==1&&o.p.getPlayerState()!==3&&!o.started){$('shield').classList.add('pass');$('stage').classList.add('idle');toast('Toque no vídeo para começar ▶')}}catch(e){}},1800);
   })};
   o.pause=function(){run(function(){o.p.pauseVideo()})};
   o.seek=function(t){run(function(){o.p.seekTo(t,true)})};
-  o.time=function(){return o.ready?o.p.getCurrentTime():0};
-  o.dur=function(){return o.ready?(o.p.getDuration()||0):0};
+  o.time=function(){return o.ready&&o.p&&o.p.getCurrentTime?o.p.getCurrentTime():0};
+  o.dur=function(){return o.ready&&o.p&&o.p.getDuration?(o.p.getDuration()||0):0};
   o.setVol=function(v,m){run(function(){o.p.setVolume(v);if(m)o.p.mute();else o.p.unMute()})};
-  o.destroy=function(){try{o.p.destroy()}catch(e){}host.textContent=''};
+  o.destroy=function(){o.destroyed=true;o.q=[];try{if(o.p)o.p.destroy()}catch(e){}host.textContent=''};
   return o;
 }
+
 var spP=null;
 function loadSPApi(){
   if(spP)return spP;
@@ -603,16 +616,19 @@ function loadSPApi(){
   return spP;
 }
 function makeSP(uri,host){
-  var o={kind:'sp',ready:false,q:[],c:null,t:0,d:0,paused:true,at:Date.now(),started:false};
+  var gen=++loadGen;
+  var o={kind:'sp',ready:false,q:[],c:null,t:0,d:0,paused:true,at:Date.now(),started:false,destroyed:false};
   var w=el('div','spw'),div=el('div');w.appendChild(div);host.appendChild(w);
-  function run(f){o.ready?f():o.q.push(f)}
+  function run(f){if(!o.destroyed)(o.ready?f():o.q.push(f))}
   o.whenReady=run;
   loadSPApi().then(function(api){
+    if(o.destroyed||gen!==loadGen)return;
     api.createController(div,{uri:uri,width:'100%',height:352},function(c){
+      if(o.destroyed||gen!==loadGen){try{c.destroy()}catch(e){}return}
       o.c=c;
-      c.addListener('ready',function(){o.ready=true;o.q.splice(0).forEach(function(f){f()})});
-      c.addListener('playback_update',function(e){var d=e.data||{};o.t=(d.position||0)/1000;o.d=(d.duration||0)/1000;o.paused=!!d.isPaused;o.at=Date.now();if(o.d&&o.t>=o.d-0.5&&o.paused&&o.started)ended()});
-      setTimeout(function(){if(!o.ready){o.ready=true;o.q.splice(0).forEach(function(f){f()})}},4000);
+      c.addListener('ready',function(){if(o.destroyed)return;o.ready=true;o.q.splice(0).forEach(function(fn){fn()});if(want)o.play()});
+      c.addListener('playback_update',function(e){if(o.destroyed)return;var d=e.data||{};o.t=(d.position||0)/1000;o.d=(d.duration||0)/1000;o.paused=!!d.isPaused;o.at=Date.now();if(o.d&&o.t>=o.d-0.5&&o.paused&&o.started)ended()});
+      setTimeout(function(){if(!o.destroyed&&!o.ready){o.ready=true;o.q.splice(0).forEach(function(fn){fn()})}},4000);
     });
   });
   o.play=function(){run(function(){if(!o.started){o.started=true;o.c.play()}else o.c.resume()})};
@@ -621,26 +637,26 @@ function makeSP(uri,host){
   o.time=function(){return o.paused?o.t:o.t+(Date.now()-o.at)/1000};
   o.dur=function(){return o.d};
   o.setVol=function(){};
-  o.destroy=function(){try{o.c.destroy()}catch(e){}host.textContent=''};
+  o.destroy=function(){o.destroyed=true;o.q=[];try{if(o.c)o.c.destroy()}catch(e){}host.textContent=''};
   return o;
 }
+
 var IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 var MOBILE=IOS||/Android|Mobi/i.test(navigator.userAgent),ANDROID=/Android/i.test(navigator.userAgent);
+
 function makeFile(url,host){
-  var o={kind:'file'};
+  ++loadGen;
+  var o={kind:'file',destroyed:false};
   var v=document.createElement('video');v.src=url;v.playsInline=true;v.preload=DV.economia()?'metadata':'auto';
   host.appendChild(v);
   v.addEventListener('ended',ended);
-  v.addEventListener('waiting',function(){if(cur&&cur.el===v&&!v.seeking)onStall()});
+  v.addEventListener('waiting',function(){if(!o.destroyed&&cur&&cur.el===v&&!v.seeking)onStall()});
   var retries=0;
   v.addEventListener('playing',function(){retries=0});
-  /* play/pause pelos botões da janela flutuante valem pra sala toda */
   var inPip=function(){return document.pictureInPictureElement===v||v.webkitPresentationMode==='picture-in-picture'};
-  v.addEventListener('pause',function(){if(inPip()&&cur&&cur.el===v&&want&&!hold.on&&!v.seeking&&!v.ended)lPause()});
-  v.addEventListener('play',function(){if(inPip()&&cur&&cur.el===v&&!want)lPlay()});
+  v.addEventListener('pause',function(){if(!o.destroyed&&inPip()&&cur&&cur.el===v&&want&&!hold.on&&!v.seeking&&!v.ended)lPause()});
+  v.addEventListener('play',function(){if(!o.destroyed&&inPip()&&cur&&cur.el===v&&!want)lPlay()});
   v.autoPictureInPicture=true;
-  /* alguns PCs (H.265 com aceleração de hardware) ficam com a tela preta depois de pular na barra:
-     se nenhuma imagem nova aparecer, reinicia o decodificador no mesmo ponto (sem perder a sincronia) */
   var lastReset=0;
   o.resetDecoder=function(){
     var now=Date.now();if(now-lastReset<8000)return;lastReset=now;
@@ -651,30 +667,29 @@ function makeFile(url,host){
   o.checkFrames=function(){
     if(MOBILE||!v.requestVideoFrameCallback||v.paused||document.hidden)return;
     var got=false,t0=v.currentTime;v.requestVideoFrameCallback(function(){got=true});
-    setTimeout(function(){if(cur&&cur.el===v&&!got&&!v.paused&&!document.hidden&&v.currentTime>t0+0.5)o.resetDecoder()},1600);
+    setTimeout(function(){if(!o.destroyed&&cur&&cur.el===v&&!got&&!v.paused&&!document.hidden&&v.currentTime>t0+0.5)o.resetDecoder()},1600);
   };
-  v.addEventListener('seeked',function(){setTimeout(function(){if(cur&&cur.el===v)o.checkFrames()},300)});
+  v.addEventListener('seeked',function(){setTimeout(function(){if(!o.destroyed&&cur&&cur.el===v)o.checkFrames()},300)});
   v.addEventListener('error',function(){
+    if(o.destroyed)return;
     var c=v.error&&v.error.code,msg;
-    /* queda de internet no meio do vídeo: tenta de novo do mesmo ponto, sem precisar recarregar a página */
-    if(c===2&&retries<20){retries++;var t=v.currentTime,pl=want;setTimeout(function(){if(cur&&cur.el===v){v.src=url;v.addEventListener('loadedmetadata',function f(){v.removeEventListener('loadedmetadata',f);try{v.currentTime=t}catch(e){}if(pl&&want)o.play()})}},Math.min(10000,1500*retries));if(retries===1)sys('⚠ A internet caiu no meio do vídeo. Tentando de novo…');return}
+    if(c===2&&retries<20){retries++;var t=v.currentTime,pl=want;setTimeout(function(){if(!o.destroyed&&cur&&cur.el===v){v.src=url;v.addEventListener('loadedmetadata',function f(){v.removeEventListener('loadedmetadata',f);try{v.currentTime=t}catch(e){}if(pl&&want)o.play()})}},Math.min(10000,1500*retries));if(retries===1)sys('⚠ A internet caiu no meio do vídeo. Tentando de novo…');return}
     if(c===4&&/\.mkv(\?|$)/i.test(v.currentSrc||url))msg='Esse .mkv não toca no navegador (provavelmente H.265/10 bits ou áudio incompatível). Converta para MP4 H.264 (HandBrake) e suba de novo.';
     else if(c===4)msg='O link não abriu como vídeo. Confira se o link público (r2.dev) está ativado no balde e se o arquivo é MP4 H.264.';
     else msg='Não consegui baixar o vídeo (erro '+c+'). Abra o link numa aba nova pra ver se ele abre.';
     toast(msg,7000);sys('⚠ '+msg);
   });
-  /* tela preta com som: o navegador não consegue mostrar a imagem (quase sempre H.265/x265 10 bits) */
   var blackChk=false;v.addEventListener('timeupdate',function(){
-    if(blackChk||v.currentTime<3)return;blackChk=true;
+    if(o.destroyed||blackChk||v.currentTime<3)return;blackChk=true;
     var q=v.getVideoPlaybackQuality?v.getVideoPlaybackQuality():null;
     if(v.videoWidth===0||(!MOBILE&&q&&q.totalVideoFrames===0)){
       var m='Tela preta: este navegador/PC não consegue mostrar a imagem desse vídeo (ele é H.265/x265, provavelmente 10 bits). O som funciona porque é outro formato. Tente no Chrome ou Edge com aceleração de hardware ligada, ou no iPhone; se não der, converta para H.264 (HandBrake) e suba de novo.';
       toast(m,12000);sys('⚠ '+m);
     }
   });
-  o.whenReady=function(f){f()};
-  o.play=function(){var r=v.play();if(r&&r.catch)r.catch(function(e){
-    /* celular bloqueia play com som sem um toque: começa mudo e mostra o botão de ligar o som */
+  o.whenReady=function(f){if(!o.destroyed)f()};
+  o.play=function(){if(o.destroyed)return;var r=v.play();if(r&&r.catch)r.catch(function(e){
+    if(o.destroyed)return;
     if(e&&e.name==='NotAllowedError'&&!v.muted){v.muted=true;am=true;var r2=v.play();if(r2&&r2.then)r2.then(function(){$('unm').classList.remove('hide')},function(){v.muted=false;$('tap').classList.remove('hide')});return}
     if(e&&e.name==='AbortError')return;
     $('tap').classList.remove('hide')})};
@@ -685,43 +700,53 @@ function makeFile(url,host){
   o.dur=function(){return isFinite(v.duration)?v.duration:0};
   var am=false;
   o.setVol=function(vv,m){v.volume=Math.max(0,Math.min(1,vv/100));v.muted=!!m||am};
-  o.destroy=function(){v.pause();v.removeAttribute('src');v.load();host.textContent=''};
-  /* áudio separado (dublado/original tirado do .mkv): o vídeo fica mudo e o áudio anda junto */
   var au=null,auT=null,vv=80,vm=false;
   o.setAud=function(u){
     if(au){au.pause();au.removeAttribute('src');au.load();au=null}clearInterval(auT);
-    if(!u){v.muted=vm;return}
-    au=new Audio();au.preload='auto';au.addEventListener('loadedmetadata',function(){try{au.currentTime=v.currentTime}catch(e){}if(!v.paused){var r=au.play();if(r&&r.catch)r.catch(function(){})}});au.src=u;v.muted=true;au.volume=Math.max(0,Math.min(1,vv/100));au.muted=vm;
+    if(!u||o.destroyed){v.muted=vm;return}
+    au=new Audio();au.preload='auto';au.addEventListener('loadedmetadata',function(){if(o.destroyed)return;try{au.currentTime=v.currentTime}catch(e){}if(!v.paused){var r=au.play();if(r&&r.catch)r.catch(function(){})}});au.src=u;v.muted=true;au.volume=Math.max(0,Math.min(1,vv/100));au.muted=vm;
     try{au.currentTime=v.currentTime}catch(e){}
     if(!v.paused){var r=au.play();if(r&&r.catch)r.catch(function(){})}
-    /* iPhone engasga se mexer no áudio toda hora: lá só corrige quando a diferença fica grande, e no máximo a cada 4 s */
     var lastFix=0;
-    auT=setInterval(function(){if(!au||v.paused||au.readyState<2||v.seeking)return;var d=au.currentTime-v.currentTime,now=Date.now();
+    auT=setInterval(function(){if(o.destroyed||!au||v.paused||au.readyState<2||v.seeking)return;var d=au.currentTime-v.currentTime,now=Date.now();
       if(IOS){if(Math.abs(d)>0.5&&now-lastFix>4000){lastFix=now;au.currentTime=v.currentTime+0.05}return}
       if(Math.abs(d)>0.35)au.currentTime=v.currentTime;else au.playbackRate=(v.playbackRate||1)*(Math.abs(d)>0.04?1-Math.max(-0.05,Math.min(0.05,d*0.5)):1)},IOS?1000:500);
   };
-  v.addEventListener('play',function(){if(au){try{au.currentTime=v.currentTime}catch(e){}var r=au.play();if(r&&r.catch)r.catch(function(){})}});
-  v.addEventListener('playing',function(){if(au&&au.paused){var r=au.play();if(r&&r.catch)r.catch(function(){})}});
+  v.addEventListener('play',function(){if(!o.destroyed&&au){try{au.currentTime=v.currentTime}catch(e){}var r=au.play();if(r&&r.catch)r.catch(function(){})}});
+  v.addEventListener('playing',function(){if(!o.destroyed&&au&&au.paused){var r=au.play();if(r&&r.catch)r.catch(function(){})}});
   ['pause','waiting'].forEach(function(ev){v.addEventListener(ev,function(){if(au&&!(document.hidden&&want&&DV.cfg('bg')))au.pause()})});
-  /* ao voltar pro site: se o navegador pausou a imagem enquanto você estava fora, retoma no ponto do áudio */
-  document.addEventListener('visibilitychange',function(){
-    if(document.hidden||!cur||cur.el!==v||!want)return;
+  function onVis(){
+    if(o.destroyed||document.hidden||!cur||cur.el!==v||!want)return;
     if(v.paused){if(au&&!au.paused){try{v.currentTime=au.currentTime}catch(e){}}var r=v.play();if(r&&r.catch)r.catch(function(){})}
-  });
-  v.addEventListener('seeked',function(){if(au)try{au.currentTime=v.currentTime}catch(e){}});
-  var baseVol=o.setVol;o.setVol=function(x,m){vv=x;vm=!!m;if(au){au.volume=Math.max(0,Math.min(1,x/100));au.muted=!!m||am;v.muted=true}else baseVol(x,m)};
-  var baseDes=o.destroy;o.destroy=function(){o.setAud(null);baseDes()};
+  }
+  document.addEventListener('visibilitychange',onVis);
+  v.addEventListener('seeked',function(){if(!o.destroyed&&au)try{au.currentTime=v.currentTime}catch(e){}});
+  o.setVol=function(x,m){vv=x;vm=!!m;if(au){au.volume=Math.max(0,Math.min(1,x/100));au.muted=!!m||am;v.muted=true}else{v.volume=Math.max(0,Math.min(1,x/100));v.muted=!!m||am}};
+  o.destroy=function(){
+    o.destroyed=true;
+    document.removeEventListener('visibilitychange',onVis);
+    o.setAud(null);
+    v.pause();v.removeAttribute('src');v.load();
+    host.textContent='';
+  };
   o.swap=function(u){var t=v.currentTime,p=!v.paused;v.src=u;v.addEventListener('loadedmetadata',function f(){v.removeEventListener('loadedmetadata',f);try{v.currentTime=t}catch(e){}if(p)o.play()})};
   o.el=v;
   return o;
 }
+
 var wtClient=null,wtLoadP=null;
+var WT_TRACKERS=[
+  'wss://tracker.openwebtorrent.com',
+  'wss://tracker.btorrent.xyz',
+  'wss://tracker.fastcast.nz',
+  'wss://tracker.webtorrent.dev'
+];
 function loadWebTorrent(){
   if(window.WebTorrent)return Promise.resolve(window.WebTorrent);
   if(wtLoadP)return wtLoadP;
   wtLoadP=new Promise(function(res,rej){
     var s=document.createElement('script');
-    s.src='https://cdn.jsdelivr.net/npm/webtorrent@latest/webtorrent.min.js';
+    s.src='https://cdn.jsdelivr.net/npm/webtorrent@1.9.7/webtorrent.min.js';
     s.onload=function(){window.WebTorrent?res(window.WebTorrent):rej(new Error('Motor P2P indisponível'))};
     s.onerror=function(){rej(new Error('Falha ao carregar motor P2P'))};
     document.head.appendChild(s);
@@ -734,56 +759,168 @@ function parseMagnetInfo(u){
   return {
     raw:u,
     name:params.get('dn')||'Mídia via link magnético',
-    hash:xt.replace(/^urn:btih:/i,'').trim(),
+    hash:xt.replace(/^urn:btih:/i,'').trim().toLowerCase(),
     trackers:params.getAll('tr').filter(Boolean)
   };
 }
 function showMagnetBox(info){
   var box=$('magnetBox');if(!box)return;
   $('mgTitle').textContent='🧲 '+info.name;
-  $('mgInfo').textContent=(info.hash?'Hash: '+info.hash+' · ':'')+'Trackers: '+info.trackers.length+' (se não houver peers WebRTC no navegador, use o botão abaixo)';
+  $('mgInfo').textContent=(info.hash?'Hash: '+info.hash+' · ':'')+'Trackers WebRTC ativos para reprodução direta na sala.';
   $('mgOpen').href=info.raw;
   box.classList.remove('hide');
 }
 if($('mgCopy')){$('mgCopy').onclick=function(){var h=$('mgOpen')&&$('mgOpen').href;if(!h||h==='#')return;navigator.clipboard.writeText(h).then(function(){toast('Link copiado ✦')}).catch(function(){toast(h)})}}
 
 function makeMagnet(magnetUri,host){
+  var gen=++loadGen;
   var info=parseMagnetInfo(magnetUri);
   showMagnetBox(info);
-  var o={kind:'torrent',ready:false,q:[],torrent:null,el:null};
-  var st=el('div','hint','Buscando peers WebRTC…');
-  st.style.cssText='position:absolute;top:12px;left:12px;z-index:7;background:rgba(0,0,0,.72);padding:6px 10px;border-radius:8px;max-width:calc(100% - 24px)';
+  var o={kind:'file',isMagnet:true,ready:false,q:[],torrent:null,el:null,started:false,destroyed:false,pendingSeek:null};
+  var am=false;
+  var st=el('div','hint','⏳ Iniciando motor P2P e buscando peers WebRTC…');
+  st.style.cssText='position:absolute;top:12px;left:12px;z-index:7;background:rgba(8,7,30,.88);border:1px solid rgba(244,213,141,.35);padding:10px 14px;border-radius:12px;max-width:calc(100% - 24px);line-height:1.45;font-size:13px';
   host.appendChild(st);
-  function run(f){o.ready?f():o.q.push(f)}
+  function run(f){if(!o.destroyed)(o.ready?f():o.q.push(f))}
   o.whenReady=run;
+
+  var v=document.createElement('video');
+  v.playsInline=true;v.preload='auto';
+  host.insertBefore(v,st);
+  o.el=v;
+  v.addEventListener('ended',ended);
+  v.addEventListener('waiting',function(){if(!o.destroyed&&cur&&cur.el===v&&!v.seeking)onStall()});
+
   loadWebTorrent().then(function(WT){
+    if(o.destroyed||gen!==loadGen)return;
     if(!wtClient)wtClient=new WT();
-    wtClient.add(magnetUri,function(torrent){
-      o.torrent=torrent;
-      var file=torrent.files.filter(function(f){return /\.(mp4|webm|mkv|m4v|mov)$/i.test(f.name)}).sort(function(a,b){return b.length-a.length})[0];
-      if(!file){st.textContent='Nenhum arquivo de vídeo encontrado neste link.';return}
-      nowLabel=file.name.replace(/\.[^.]+$/,'');ui();
-      file.renderTo(host,{autoplay:false},function(err,elem){
-        if(err){st.textContent='Não foi possível reproduzir este vídeo no navegador.';return}
-        o.el=elem;elem.playsInline=true;elem.addEventListener('ended',ended);
-        o.ready=true;applyVol();o.q.splice(0).forEach(function(fn){fn()});
-      });
-      var iv=setInterval(function(){
-        if(!o.torrent){clearInterval(iv);return}
-        var pct=Math.round((torrent.progress||0)*100),spd=Math.round((torrent.downloadSpeed||0)/1024);
-        st.textContent='Peers: '+torrent.numPeers+' · '+pct+'% · '+spd+' KB/s';
-        if(pct>=100&&torrent.numPeers===0)st.remove();
-      },1000);
-      o._iv=iv;
+    var existing=info.hash?wtClient.get(info.hash):null;
+    if(existing){try{existing.destroy()}catch(e){}}
+    var allTrackers=WT_TRACKERS.concat(info.trackers.filter(function(t){return /^wss?:\/\//i.test(t)&&WT_TRACKERS.indexOf(t)<0}));
+    var torrent=wtClient.add(magnetUri,{announce:allTrackers});
+    o.torrent=torrent;
+    var t0=Date.now();
+
+    torrent.on('error',function(err){
+      if(o.destroyed)return;
+      st.textContent='⚠ Erro P2P: '+(err&&err.message?err.message:err);
     });
-  }).catch(function(e){st.textContent='Erro ao iniciar reprodução P2P: '+(e&&e.message?e.message:e)});
-  o.play=function(){run(function(){if(o.el){var r=o.el.play();if(r&&r.catch)r.catch(function(){})}})};
-  o.pause=function(){run(function(){if(o.el)o.el.pause()})};
-  o.seek=function(t){run(function(){if(o.el)try{o.el.currentTime=Math.max(0,t)}catch(e){}})};
-  o.time=function(){return o.el?(o.el.currentTime||0):0};
-  o.dur=function(){return(o.el&&isFinite(o.el.duration))?o.el.duration:0};
-  o.setVol=function(vv,m){run(function(){if(o.el){o.el.volume=Math.max(0,Math.min(1,vv/100));o.el.muted=!!m}})};
-  o.destroy=function(){if(o._iv)clearInterval(o._iv);if(o.torrent){try{o.torrent.destroy()}catch(e){}o.torrent=null}host.textContent=''};
+
+    function onMeta(){
+      if(o.destroyed||gen!==loadGen||o.started)return;
+      o.started=true;
+      var files=torrent.files||[];
+      var nativeFiles=files.filter(function(f){return /\.(mp4|webm|m4v|mov)$/i.test(f.name)}).sort(function(a,b){return b.length-a.length});
+      var mkvFiles=files.filter(function(f){return /\.mkv$/i.test(f.name)}).sort(function(a,b){return b.length-a.length});
+      var file=nativeFiles[0]||mkvFiles[0];
+      if(!file){
+        st.textContent='⚠ Nenhum arquivo de vídeo compatível encontrado neste magnet.';
+        return;
+      }
+      files.forEach(function(f){if(f!==file&&typeof f.deselect==='function')try{f.deselect()}catch(e){}});
+      if(typeof file.select==='function')try{file.select()}catch(e){}
+
+      nowLabel=file.name.replace(/\.[^.]+$/,'');ui();
+      st.textContent='⏳ Metadados prontos! Carregando buffer inicial de “'+file.name+'”…';
+
+      var unlocked=false;
+      function unlockPlayback(){
+        if(unlocked||o.destroyed||gen!==loadGen)return;
+        unlocked=true;
+        o.ready=true;
+        applyVol();
+        if(o.pendingSeek!=null){try{v.currentTime=o.pendingSeek}catch(e){}o.pendingSeek=null}
+        o.q.splice(0).forEach(function(fn){fn()});
+        if(want)o.play();
+      }
+
+      v.addEventListener('loadedmetadata',unlockPlayback,{once:true});
+      v.addEventListener('canplay',unlockPlayback,{once:true});
+
+      file.renderTo(v,{autoplay:false},function(err){
+        if(o.destroyed||gen!==loadGen)return;
+        if(err){
+          st.textContent='⚠ O formato ('+file.name.split('.').pop()+') não pôde ser reproduzido direto no navegador. Use .mp4/.webm ou abra no cliente externo.';
+          return;
+        }
+        unlockPlayback();
+      });
+    }
+
+    if(torrent.ready)onMeta();
+    else torrent.on('metadata',onMeta);
+
+    var iv=setInterval(function(){
+      if(o.destroyed||!o.torrent){clearInterval(iv);return}
+      var pct=Math.min(100,Math.round((torrent.progress||0)*100));
+      var spd=torrent.downloadSpeed||0;
+      var spdKb=Math.round(spd/1024);
+      var sec=Math.round((Date.now()-t0)/1000);
+
+      if(!o.started){
+        if(torrent.numPeers===0&&sec>=18){
+          st.textContent='⏳ Aguardando peers WebRTC ('+sec+'s)… Se o torrent só tiver seeds de PC comum (uTorrent/qBittorrent), não há peers de navegador disponíveis no momento.';
+        }else{
+          st.textContent='⏳ Buscando metadados do torrent… Peers conectados: '+torrent.numPeers+' · Tempo decorrido: '+sec+'s';
+        }
+      }else if(!o.ready||v.readyState<2){
+        var totalBytes=torrent.length||0;
+        var targetBytes=Math.max(2*1024*1024,totalBytes*0.04);
+        var downloaded=torrent.downloaded||0;
+        var remBytes=Math.max(0,targetBytes-downloaded);
+        var etaStr=spd>1024?('~'+fmt(Math.ceil(remBytes/spd))+' restantes'):'calculando velocidade…';
+        st.textContent='⏳ Preparando reprodução ('+pct+'%) · Tempo estimado até iniciar: '+etaStr+' · '+spdKb+' KB/s · Peers: '+torrent.numPeers;
+      }else{
+        var remTotal=Math.max(0,(torrent.length||0)-(torrent.downloaded||0));
+        var etaFull=spd>1024&&pct<100?(' · Conclui em ~'+fmt(Math.ceil(remTotal/spd))):'';
+        st.textContent='🧲 Reproduzindo P2P · '+pct+'% baixado ('+spdKb+' KB/s) · Peers: '+torrent.numPeers+etaFull;
+        if(pct>=100){
+          setTimeout(function(){if(st&&st.parentNode)st.remove()},3000);
+          clearInterval(iv);
+        }
+      }
+    },1000);
+    o._iv=iv;
+  }).catch(function(e){
+    if(!o.destroyed)st.textContent='⚠ Erro ao iniciar motor P2P: '+(e&&e.message?e.message:e);
+  });
+
+  o.play=function(){
+    if(o.destroyed)return;
+    if(!o.ready){
+      st.textContent='▶ Play agendado! A reprodução começará automaticamente assim que o buffer inicial carregar…';
+      run(function(){o.play()});
+      return;
+    }
+    var r=v.play();
+    if(r&&r.catch)r.catch(function(e){
+      if(o.destroyed)return;
+      if(e&&e.name==='NotAllowedError'&&!v.muted){
+        v.muted=true;am=true;
+        var r2=v.play();
+        if(r2&&r2.then)r2.then(function(){$('unm').classList.remove('hide')},function(){v.muted=false;am=false;$('tap').classList.remove('hide')});
+        return;
+      }
+      if(e&&e.name!=='AbortError')$('tap').classList.remove('hide');
+    });
+  };
+  o.unmute=function(){am=false;$('unm').classList.add('hide');applyVol()};
+  o.pause=function(){if(o.ready)v.pause();else o.q=o.q.filter(function(fn){return fn!==o.play})};
+  o.seek=function(t){
+    t=Math.max(0,t);
+    if(!o.ready){o.pendingSeek=t;return}
+    try{v.currentTime=t}catch(e){}
+  };
+  o.time=function(){return(o.ready&&v)?(v.currentTime||0):0};
+  o.dur=function(){return(o.ready&&v&&isFinite(v.duration))?v.duration:0};
+  o.setVol=function(vv,m){v.volume=Math.max(0,Math.min(1,vv/100));v.muted=!!m||am};
+  o.destroy=function(){
+    o.destroyed=true;o.q=[];
+    if(o._iv)clearInterval(o._iv);
+    if(o.torrent){try{o.torrent.destroy()}catch(e){}o.torrent=null}
+    try{v.pause();v.removeAttribute('src');v.load()}catch(e){}
+    host.textContent='';
+  };
   return o;
 }
 
@@ -798,7 +935,6 @@ function parseVideo(u){
   if(sp)return{kind:'sp',uri:'spotify:'+sp[1]+':'+sp[2],type:sp[1]};
   if(/^https?:\/\/.+\.(mp4|webm|ogv|ogg|m4v|mov|mkv)(\?.*)?(#.*)?$/i.test(u))return{kind:'file',url:u};
   if(/^https:\/\/pub-[a-z0-9]+\.r2\.dev\/./i.test(u))return{kind:'file',url:u};
-  /* qualquer outro link http(s) (Drive, Dropbox, servidores sem extensão): tenta tocar como arquivo de vídeo */
   if(/^https?:\/\/[^\s]+$/i.test(u)&&!/(^|\.)(youtube\.com|youtu\.be|spotify\.com)\//i.test(u.replace(/^https?:\/\//i,'')))return{kind:'file',url:typeof normLink==='function'?normLink(u):u};
   return null;
 }
@@ -808,14 +944,21 @@ function loadVideo(url,silent){
   if(/^local:/.test(url))return false;
   var pv=parseVideo(url);
   if(!pv&&/r2\.cloudflarestorage\.com/i.test(url)){toast('Esse é o link interno da Cloudflare (precisa de senha). Use o link público: ative o “Domínio de desenvolvimento público (r2.dev)” no balde e copie o link que começa com https://pub-…r2.dev/',9000);return false}
-  if(!pv){toast(/spotify\.link|spotify\.app\.link/.test(url)?'Abra esse link curto do Spotify no navegador e copie o link completo (open.spotify.com/...).':'Link não suportado. Use YouTube, YouTube Music, Spotify ou um arquivo .mp4 / .webm.');return false}
-  if(cur){cur.destroy();cur=null}
+  if(!pv){toast(/spotify\.link|spotify\.app\.link/.test(url)?'Abra esse link curto do Spotify no navegador e copie o link completo (open.spotify.com/...).':'Link não suportado. Use YouTube, YouTube Music, Spotify, magnet:? ou um arquivo .mp4 / .webm.');return false}
+
+  loadGen++;
+  lPause2();
+  if(cur){try{cur.destroy()}catch(e){}cur=null}
   if(hosting)stopHosting();
+  stopReceiving();
   clearSubs();setAlt(false);$('audRow').classList.add('hide');
   if($('magnetBox')&&pv.kind!=='magnet')$('magnetBox').classList.add('hide');
   $('tap').classList.add('hide');$('unm').classList.add('hide');
-  var host=$('host');host.textContent='';
+  var host=$('host');
+  host.querySelectorAll('video,audio,iframe').forEach(function(el){try{if(el.pause)el.pause();el.src='';el.remove()}catch(e){}});
+  host.textContent='';
   $('shield').classList.remove('pass');
+
   if(pv.kind==='acv'){
     var it=acvById(pv.id);
     if(!it){acvFetch().then(function(){if(acvById(pv.id))loadVideo(url,silent);else toast('Esse vídeo não está mais no acervo.')});return true}
@@ -829,7 +972,7 @@ function loadVideo(url,silent){
   cur=pv.kind==='magnet'?makeMagnet(pv.uri,host):pv.kind==='yt'?makeYT(pv.id,host):pv.kind==='sp'?makeSP(pv.uri,host):makeFile(pv.url,host);
   curUrl=url;want=false;applyVol();
   if(pv.kind==='sp'&&!silent)sys('Spotify: cada um precisa estar logado no Spotify neste navegador pra ouvir a música inteira (sem login toca só 30 s). O volume do Spotify é o do aparelho.');
-  if(!silent){send({t:'load',url:url});sys('Você carregou um vídeo.');}
+  if(!silent){send({t:'load',url:url});sys('Você carregou: '+nowLabel);}
   addHist(url);ui();
   return true;
 }
@@ -843,24 +986,21 @@ function ended(){want=false;ui();if(hosting&&pl&&pl.i<pl.files.length-1)setTimeo
 function applyVol(){if(cur)cur.setVol(vol,muted)}
 
 /* ações locais: sempre vão para o outro lado */
-function lPlay(){if(!cur)return;want=true;cur.play();send({t:'ctl',a:'play',time:cur.time()});ui()}
+function lPlay(){if(!cur)return;want=true;cur.play();send({t:'ctl',a:'play',time:cur.time()});if(cur.isMagnet&&!cur.ready)holdStart(true);ui()}
 function lPause(){if(!cur)return;want=false;lPause2();cur.pause();send({t:'ctl',a:'pause',time:cur.time()});ui()}
 function lSeek(t){if(!cur)return;t=Math.max(0,t);cur.seek(t);send({t:'ctl',a:'seek',time:t});holdStart(true);ui()}
 function lPause2(){hold.on=false;hold.peers={}}
-/* ---------- esperar todo mundo carregar ----------
-   ao voltar/avançar (ou quando o vídeo de alguém trava pra carregar), todos pausam no mesmo ponto
-   e só dão play juntos quando o mais lento estiver pronto (máx. 12 s) */
+
 var hold={on:false,peers:{},self:true,t0:0,told:false};
 function holdStart(all){
   if(!DV.cfg('espera'))return;
   if(!cur||cur.kind!=='file'||!want||!ch)return;
   hold.on=true;hold.t0=Date.now();hold.self=false;hold.told=false;
   if(all)peers().forEach(function(id){if(id!==me.id)hold.peers[id]=1});
-  cur.pause();
+  if(!cur.isMagnet||cur.ready)cur.pause();
 }
 var holdGrace=0;
 function holdEnd(){hold.on=false;hold.peers={};holdGrace=Date.now()+4000;if(want&&cur){cur.play()}ui()}
-/* só avisa os outros se travar de verdade (mais de 1,5 s carregando), pra não virar pingue-pongue */
 var stallT=null;
 function onStall(){if(!DV.cfg('espera')||!want||hold.on||!ch||!cur||cur.kind!=='file'||Date.now()<holdGrace)return;var v=cur.el;clearTimeout(stallT);stallT=setTimeout(function(){if(!cur||cur.el!==v||!want||hold.on||v.paused||v.readyState>=3)return;stallGo()},1500)}
 function stallGo(){hold.on=true;hold.t0=Date.now();hold.self=false;hold.told=false;send({t:'buf',on:1,time:cur.time()})}
@@ -868,23 +1008,31 @@ setInterval(function(){
   if(!hold.on)return;
   var v=cur&&cur.el;if(!v||!want){hold.on=false;hold.peers={};return}
   var pr=peers();Object.keys(hold.peers).forEach(function(id){if(pr.indexOf(id)<0)delete hold.peers[id]});
-  if(!hold.self&&v.readyState>=3&&!v.seeking){hold.self=true;send({t:'buf',on:0,time:cur.time()})}
+  var readyNow=(!cur.isMagnet||cur.ready)&&v.readyState>=3&&!v.seeking;
+  if(!hold.self&&readyNow){hold.self=true;send({t:'buf',on:0,time:cur.time()})}
   var waitN=Object.keys(hold.peers).length;
   if(!hold.told&&Date.now()-hold.t0>800&&(waitN||!hold.self)){hold.told=true;toast(hold.self?'⏳ Esperando o vídeo dos outros carregar…':'⏳ Carregando… os outros esperam você.',2500)}
-  if(Date.now()-hold.t0>12000){hold.peers={};hold.self=true}
+  var maxWait=cur.isMagnet?45000:12000;
+  if(Date.now()-hold.t0>maxWait){hold.peers={};hold.self=true}
   if(hold.self&&!Object.keys(hold.peers).length)holdEnd();
 },200);
 function toggle(){want?lPause():lPlay()}
+
 /* ações remotas */
 function remote(m){
   if(!cur)return;
   var who=m.name||'Alguém';
-  if(m.a==='play'){want=true;if(Math.abs(cur.time()-m.time)>0.8)cur.seek(m.time);cur.play();sys(who+' deu play.')}
+  if(m.a==='play'){
+    want=true;
+    if(m.time>0.8&&Math.abs(cur.time()-m.time)>0.8)cur.seek(m.time);
+    cur.play();
+    if(cur.isMagnet&&!cur.ready)holdStart(true);
+    sys(who+' deu play.');
+  }
   else if(m.a==='pause'){want=false;lPause2();cur.pause();if(Math.abs(cur.time()-m.time)>0.5)cur.seek(m.time);sys(who+' pausou.')}
   else if(m.a==='seek'){cur.seek(m.time);holdStart(true);sys(who+' foi para '+fmt(m.time)+'.')}
   ui();
 }
-
 
 /* ---------- transmitir arquivo do PC (P2P, WebRTC) ---------- */
 var lastAud={},lang=DV.cfg('dub')?'dub':'leg',altAvail=false,hostAlt=false,hostSid='',rxSid='',rxAud=[],lastMain=null,pendingAlt=null;
@@ -1149,8 +1297,11 @@ $('tabBtn').onclick=function(){
   navigator.mediaDevices.getDisplayMedia(opt).then(function(ms){
     /* continua aqui na Sala em vez de pular pra aba escolhida */
     try{if(ccx&&ms.getVideoTracks()[0].getSettings().displaySurface!=='monitor')ccx.setFocusBehavior('no-focus-change')}catch(e){}
-    if(cur){cur.destroy();cur=null;curUrl=''}
-    closeRx();clearSubs();$('tap').classList.add('hide');var host=$('host');host.textContent='';
+    loadGen++;lPause2();
+    if(cur){try{cur.destroy()}catch(e){}cur=null;curUrl=''}
+    stopReceiving();clearSubs();$('tap').classList.add('hide');var host=$('host');
+    host.querySelectorAll('video,audio,iframe').forEach(function(el){try{if(el.pause)el.pause();el.src='';el.remove()}catch(e){}});
+    host.textContent='';
     cur=makeHostTab(ms,host);hosting=true;want=!extOn;nowLabel='Aba do navegador';hostSid=rid(6);setAlt(false);lastMain=null;
     curUrl='local:'+me.id;
     send({t:'stream',fname:'aba do navegador',sid:hostSid,alt:false});
@@ -1163,9 +1314,12 @@ if(!(navigator.mediaDevices&&navigator.mediaDevices.getDisplayMedia))$('tabBtn')
 function startHosting(file,aud,resumeAt){
   if(!file)return;window.__warnedCodec=0;
   if(!window.RTCPeerConnection){toast('Seu navegador não suporta transmissão.');return}
-  if(cur){cur.destroy();cur=null;curUrl=''}
-  closeRx();clearSubs();
-  $('tap').classList.add('hide');var host=$('host');host.textContent='';
+  loadGen++;lPause2();
+  if(cur){try{cur.destroy()}catch(e){}cur=null;curUrl=''}
+  stopReceiving();clearSubs();
+  $('tap').classList.add('hide');var host=$('host');
+  host.querySelectorAll('video,audio,iframe').forEach(function(el){try{if(el.pause)el.pause();el.src='';el.remove()}catch(e){}});
+  host.textContent='';
   try{cur=makeHostFile(file,host,aud,resumeAt)}catch(e){toast('Não consegui preparar a transmissão neste navegador. Use o Chrome ou Edge no PC.');cur=null;return}
   hosting=true;lastMain=file;lastAud=aud||{};pendingAlt=null;hostAlt=!!(aud&&aud.dub);hostSid=rid(6);setAlt(hostAlt);
   curUrl='local:'+me.id;want=false;applyVol();
