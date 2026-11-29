@@ -675,7 +675,11 @@ function makeFile(url,host){
     var c=v.error&&v.error.code,msg;
     if(c===2&&retries<20){retries++;var t=v.currentTime,pl=want;setTimeout(function(){if(!o.destroyed&&cur&&cur.el===v){v.src=url;v.addEventListener('loadedmetadata',function f(){v.removeEventListener('loadedmetadata',f);try{v.currentTime=t}catch(e){}if(pl&&want)o.play()})}},Math.min(10000,1500*retries));if(retries===1)sys('⚠ A internet caiu no meio do vídeo. Tentando de novo…');return}
     if(c===4&&/\.mkv(\?|$)/i.test(v.currentSrc||url))msg='Esse .mkv não toca no navegador (provavelmente H.265/10 bits ou áudio incompatível). Converta para MP4 H.264 (HandBrake) e suba de novo.';
-    else if(c===4)msg='O link não abriu como vídeo. Confira se o link público (r2.dev) está ativado no balde e se o arquivo é MP4 H.264.';
+    else if(/google\.com|googleusercontent|dropbox/i.test(url)){
+      msg='O '+(/dropbox/i.test(url)?'Dropbox':'Google Drive')+' não deixa tocar esse vídeo direto no site (arquivo grande, aviso de vírus ou vídeo .mkv). Guarde no acervo: o site copia, converte e toca com tudo sincronizado.';
+      if(acvUser&&typeof ACV_DONO!=='undefined'&&acvUser.id===ACV_DONO){setTimeout(function(){$('acvAdd').click();setTimeout(function(){$('aFromUrl').value=url;$('aFromUrl').focus()},150)},400)}
+    }
+    else if(c===4)msg='O link não abriu como vídeo: ele não leva direto a um arquivo de vídeo, ou o formato não toca no navegador. Use o link do próprio arquivo (.mp4) ou guarde no acervo pelo “Guardar do link”.';
     else msg='Não consegui baixar o vídeo (erro '+c+'). Abra o link numa aba nova pra ver se ele abre.';
     toast(msg,7000);sys('⚠ '+msg);
   });
