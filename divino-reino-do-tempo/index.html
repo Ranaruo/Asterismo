@@ -362,6 +362,7 @@ body[data-barra=arco] #seek::-moz-range-progress{background:linear-gradient(90de
 .av-f{display:grid;gap:10px;grid-template-columns:1fr 1fr}.av-f label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:5px}.av-f input{width:100%}@media(max-width:560px){.av-f{grid-template-columns:1fr}}.av-acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 .porta-ic .ic{width:44px;height:44px;color:var(--gold);margin-bottom:6px}
 .amz-aqui{display:inline-flex;align-items:center;gap:4px;font-size:12px;color:var(--ok);padding:4px 8px;border-radius:99px;background:rgba(139,224,194,.1);border:1px solid rgba(139,224,194,.35)}.amz-aqui .ic{width:13px;height:13px}
+.pq-l{font-size:12px;color:var(--muted);margin-bottom:-6px}.poll.fim{opacity:.85}.poll-o.win{border-color:var(--gold)!important}.poll-o:disabled{cursor:default}.poll-end{align-self:flex-start;font-size:12px!important;padding:5px 10px!important}
 </style>
 </head>
 <body>
@@ -1828,8 +1829,9 @@ function onMsg(m){
     if(m.src&&okSrc(m.src,'sons')&&!meusSons.some(function(x){return x.src===m.src})){var last=$('chat').lastChild,sv=el('button','ghost sm',DV.icon('plus')+' Salvar na minha mesa');sv.type='button';sv.style.cssText='margin-left:8px;padding:2px 8px;font-size:11px;font-style:normal';sv.onclick=function(){if(meusSons.some(function(x){return x.src===m.src}))return;meusSons.push({nome:nm,src:m.src});lsJs('divino-sons',meusSons);syncPerfil();renderSons();sv.remove();toast('“'+nm+'” está na sua mesa ✦')};last.appendChild(sv)}}
   else if(m.t==='vc')vcMsg(m);
   else if(m.t==='cd')runCd(m.name||'Alguém',false);
-  else if(m.t==='poll'){if(!polls[m.id]&&Array.isArray(m.o)){polls[m.id]={q:String(m.q||'').slice(0,90),o:m.o.slice(0,5).map(function(x){return String(x).slice(0,40)}),v:{}};pollCard(m.id,m.name);plim()}}
-  else if(m.t==='vote'){if(polls[m.id]&&m.i>=0&&m.i<polls[m.id].o.length){polls[m.id].v[m.from]=m.i;pollDraw(m.id)}}
+  else if(m.t==='poll'){if(!polls[m.id]&&Array.isArray(m.o)){var du=Math.max(0,Math.min(3600,+m.dur||0));polls[m.id]={q:String(m.q||'').slice(0,90),o:m.o.slice(0,5).map(function(x){return String(x).slice(0,40)}),v:{},dur:du,fim:du?Date.now()+du*1000:0,troca:m.troca!==false,dono:m.from};pollCard(m.id,m.name);plim()}}
+  else if(m.t==='vote'){var pp=polls[m.id];if(pp&&m.i>=0&&m.i<pp.o.length&&!(pp.fim&&Date.now()>pp.fim+3000)&&!pp.fechada&&(pp.troca||pp.v[m.from]==null)){pp.v[m.from]=m.i;pollDraw(m.id)}}
+  else if(m.t==='pollfim'){var pq=polls[m.id];if(pq&&pq.dono===m.from){pq.fechada=true;pollDraw(m.id)}}
   else if(m.t==='chat'){chatLine(m.name||'?',m.text,false,m.from);plim();if(/^\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}]*$/u.test(m.text||''))floatEmo(m.text)}
   else if(m.t==='sub'){
     if(m.to&&m.to!==me.id)return;
@@ -3092,19 +3094,33 @@ $('bCd').onclick=function(){if(!ch)return;if(cdOn)return;send({t:'cd'});sys('Voc
 /* ---------- enquete rápida ---------- */
 var polls={};
 function pollNew(){
-  var m=el('div','dv-modal');m.innerHTML='<div class="dv-box" style="width:min(400px,100%)"><div class="dv-head"><b>'+DV.icon('vote')+' Enquete rápida</b><button type="button" class="dv-x">'+DV.icon('x')+'</button></div><div class="dv-body" style="display:grid;gap:10px"><input id="pqQ" maxlength="90" placeholder="Pergunta (ex.: Qual ep agora?)"><textarea id="pqO" rows="4" maxlength="200" placeholder="Uma opção por linha (2 a 5)">Sim\nNão</textarea><button type="button" id="pqGo" data-i="send">Mandar pra sala</button></div></div>';
+  var m=el('div','dv-modal');m.innerHTML='<div class="dv-box" style="width:min(420px,100%)"><div class="dv-head"><b>'+DV.icon('vote')+' Enquete rápida</b><button type="button" class="dv-x">'+DV.icon('x')+'</button></div><div class="dv-body" style="display:grid;gap:12px"><input id="pqQ" maxlength="90" placeholder="Pergunta (ex.: Qual ep agora?)"><textarea id="pqO" rows="4" maxlength="200" placeholder="Uma opção por linha (2 a 5)">Sim\nNão</textarea>'+
+    '<div class="pq-l">Duração</div><div class="dv-seg wrap" id="pqDur">'+[[30,'30 s'],[60,'1 min'],[120,'2 min'],[300,'5 min'],[900,'15 min'],[0,'Sem limite']].map(function(d){return '<button type="button" data-d="'+d[0]+'"'+(d[0]===60?' class="on"':'')+'>'+d[1]+'</button>'}).join('')+'</div>'+
+    '<div class="pq-l">Votos</div><div class="dv-seg wrap" id="pqTr"><button type="button" data-t="1" class="on">Pode trocar o voto</button><button type="button" data-t="0">Só um voto</button></div>'+
+    '<button type="button" id="pqGo" data-i="send">Mandar pra sala</button></div></div>';
   document.body.appendChild(m);DV.paint(m);$('pqQ').focus();
+  var dur=60,troca=true;
+  [].forEach.call(m.querySelectorAll('[data-d]'),function(b){b.onclick=function(){dur=+b.dataset.d;[].forEach.call(b.parentNode.children,function(x){x.classList.toggle('on',x===b)})}});
+  [].forEach.call(m.querySelectorAll('[data-t]'),function(b){b.onclick=function(){troca=b.dataset.t==='1';[].forEach.call(b.parentNode.children,function(x){x.classList.toggle('on',x===b)})}});
   var close=function(){m.remove()};m.querySelector('.dv-x').onclick=close;m.onclick=function(e){if(e.target===m)close()};
-  $('pqGo').onclick=function(){var q=$('pqQ').value.trim(),os=$('pqO').value.split('\n').map(function(x){return x.trim().slice(0,40)}).filter(Boolean).slice(0,5);if(!q||os.length<2){toast('Escreva a pergunta e pelo menos 2 opções.');return}var id=rid(6);polls[id]={q:q,o:os,v:{}};send({t:'poll',id:id,q:q,o:os});pollCard(id,me.name);close()};
+  $('pqGo').onclick=function(){var q=$('pqQ').value.trim(),os=$('pqO').value.split('\n').map(function(x){return x.trim().slice(0,40)}).filter(Boolean).slice(0,5);if(!q||os.length<2){toast('Escreva a pergunta e pelo menos 2 opções.');return}
+    var id=rid(6);polls[id]={q:q,o:os,v:{},dur:dur,fim:dur?Date.now()+dur*1000:0,troca:troca,dono:me.id};send({t:'poll',id:id,q:q,o:os,dur:dur,troca:troca});pollCard(id,me.name);close()};
 }
 function pollCard(id,who){
   var p=polls[id];if(!p)return;var box=$('chat'),d=el('div','poll');d.id='poll-'+id;box.appendChild(d);pollDraw(id);box.scrollTop=box.scrollHeight;
+  if(p.fim)p.tm=setInterval(function(){pollDraw(id);if(Date.now()>=p.fim){clearInterval(p.tm);pollDraw(id)}},1000);
 }
+function pollFechada(p){return p.fechada||(p.fim&&Date.now()>=p.fim)}
 function pollDraw(id){
   var p=polls[id],d=$('poll-'+id);if(!p||!d)return;
-  var tot=Object.keys(p.v).length,mine=p.v[me.id];
-  d.innerHTML='<b>'+DV.icon('vote')+DV.esc(p.q)+'</b>'+p.o.map(function(o,i){var c=Object.keys(p.v).filter(function(k){return p.v[k]===i}).length,pc=tot?Math.round(c*100/tot):0;return '<button type="button" class="poll-o'+(mine===i?' on':'')+'" data-i2="'+i+'"><i style="width:'+pc+'%"></i><span>'+DV.esc(o)+'</span><em>'+c+'</em></button>'}).join('')+'<small>'+tot+(tot===1?' voto':' votos')+'</small>';
-  [].forEach.call(d.querySelectorAll('[data-i2]'),function(b){b.onclick=function(){var i=+b.dataset.i2;p.v[me.id]=i;send({t:'vote',id:id,i:i});pollDraw(id)}});
+  var tot=Object.keys(p.v).length,mine=p.v[me.id],fe=pollFechada(p),cnt=p.o.map(function(o,i){return Object.keys(p.v).filter(function(k){return p.v[k]===i}).length}),max=Math.max.apply(null,cnt);
+  var resto=p.fim?Math.max(0,Math.ceil((p.fim-Date.now())/1000)):0;
+  var st=fe?'Encerrada':p.fim?(resto>=60?Math.floor(resto/60)+'min '+(resto%60?resto%60+'s':''):resto+'s')+' restantes':'Sem limite de tempo';
+  d.classList.toggle('fim',!!fe);
+  d.innerHTML='<b>'+DV.icon('vote')+DV.esc(p.q)+'</b>'+p.o.map(function(o,i){var c=cnt[i],pc=tot?Math.round(c*100/tot):0,lock=fe||(!p.troca&&mine!=null);return '<button type="button" class="poll-o'+(mine===i?' on':'')+(fe&&c===max&&c>0?' win':'')+'" data-i2="'+i+'"'+(lock?' disabled':'')+'><i style="width:'+pc+'%"></i><span>'+(fe&&c===max&&c>0?'👑 ':'')+DV.esc(o)+'</span><em>'+c+'</em></button>'}).join('')+
+    '<small>'+tot+(tot===1?' voto':' votos')+' · '+st+(p.troca?'':' · só um voto')+'</small>'+(!fe&&p.dono===me.id?'<button type="button" class="ghost sm poll-end">Encerrar agora</button>':'');
+  [].forEach.call(d.querySelectorAll('[data-i2]'),function(b){b.onclick=function(){if(pollFechada(p))return;if(!p.troca&&p.v[me.id]!=null)return;var i=+b.dataset.i2;if(p.v[me.id]===i)return;p.v[me.id]=i;send({t:'vote',id:id,i:i});pollDraw(id)}});
+  var e=d.querySelector('.poll-end');if(e)e.onclick=function(){p.fechada=true;send({t:'pollfim',id:id});pollDraw(id)};
 }
 $('bPoll').onclick=function(){if(ch)pollNew()};
 
