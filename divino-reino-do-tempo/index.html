@@ -420,6 +420,10 @@ body[data-barra=arco] #seek::-moz-range-progress{background:linear-gradient(90de
 .cor-it{display:flex!important;flex-direction:column;align-items:stretch!important;gap:4px!important;padding:6px!important;background:rgba(255,255,255,.04)!important;border:1px solid var(--panel-b)!important;border-radius:12px 4px 12px 4px!important;text-align:left;white-space:normal!important;box-shadow:none!important}
 .cor-it:hover{border-color:var(--gold)!important}.cor-it img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px}.cor-it b{font-size:12.5px;line-height:1.25}.cor-it small{font-size:11px;color:var(--muted);font-weight:400}
 .cor-n{align-self:flex-start;margin-top:6px;font-size:12px!important}
+#hist{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:6px;max-height:min(52vh,520px);overflow:auto}
+#hist li.acvep{padding:7px 9px}
+.nowbar h2{display:flex;align-items:center;gap:12px}.nowbar h2 .capa{width:46px;height:64px}
+#plAgora{margin-bottom:10px}#plAgora .pl-h{margin-top:0}
 </style>
 </head>
 <body>
@@ -581,7 +585,7 @@ body[data-barra=arco] #seek::-moz-range-progress{background:linear-gradient(90de
             <form class="chatin" id="chatForm"><input id="chatIn" type="text" maxlength="300" placeholder="Escreva algo…" autocomplete="off"><button type="submit" class="sm">Enviar</button></form>
           </div>
           <div class="body hide" id="sAmigos"></div>
-          <div class="body hide" id="plBox"><div id="plFila" class="hide"></div><ul id="plList"></ul><ul id="plAcv"></ul><div class="hint" id="plEmpty">Os episódios do acervo e de uma “Pasta de episódios” (📁 Do meu PC) aparecem aqui.</div></div>
+          <div class="body hide" id="plBox"><div id="plAgora"></div><div id="plFila" class="hide"></div><ul id="plList"></ul><ul id="plAcv"></ul><div class="hint" id="plEmpty">Os episódios do acervo e de uma “Pasta de episódios” (📁 Do meu PC) aparecem aqui.</div></div>
           <div class="body hide" id="histBox"><ul id="hist"></ul></div>
         </div>
       </div>
@@ -1138,8 +1142,16 @@ function addHist(u){if(hist.indexOf(u)<0){hist.push(u);renderHist()}}
 function renderHist(){
   var ul=$('hist');ul.textContent='';
   if(!hist.length){ul.appendChild(el('li',null,'Nenhum ainda.'));return}
-  hist.forEach(function(u){var a0=/^acervo:/.test(u)?acvById(u.slice(7)):null;var li=el('li',null,a0?'🎞 '+acvName(a0):u);li.title=u;li.onclick=function(){if(loadVideo(u,false))$('url').value=''};ul.appendChild(li)});
+  hist.slice().reverse().forEach(function(u){
+    var a0=/^acervo:/.test(u)?acvById(u.slice(7)):null,arq=/^arquivo:/.test(u)?u.slice(8):null,yt=(u.match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/live\/)([\w-]{11})/)||[])[1];
+    var o=a0?obraDe(a0):arq?parseObra(arq):yt?{obra:'Vídeo do YouTube',ep:null}:{obra:u.replace(/^https?:\/\/(www\.)?/,'').slice(0,60),ep:null};
+    var li=epCard(o,a0?'do acervo':arq?'do computador':yt?'YouTube':'link',function(){if(arq){toast('Esse veio do computador de alguém: escolha o arquivo de novo em “Do meu PC”.');return}if(loadVideo(u,false))$('url').value=''},'li');li.title=a0?a0.titulo:arq||u;
+    if(yt){var c=li.querySelector('.capa');c.innerHTML='<img src="https://i.ytimg.com/vi/'+yt+'/mqdefault.jpg" alt="" referrerpolicy="no-referrer" style="opacity:1">';c.classList.add('ok','yt');
+      fetch('https://noembed.com/embed?url='+encodeURIComponent('https://www.youtube.com/watch?v='+yt)).then(function(r){return r.json()}).then(function(d){if(d&&d.title)li.querySelector('.t b').textContent=d.title}).catch(function(){})}
+    ul.appendChild(li);
+  });
 }
+
 function ended(){want=false;ui();if(hosting&&pl&&pl.i<pl.files.length-1)setTimeout(function(){plNext=1;plPlay(pl.i+1)},1200)}
 function applyVol(){if(cur)cur.setVol(vol,muted)}
 
@@ -1479,9 +1491,9 @@ function startHosting(file,aud,resumeAt){
   host.querySelectorAll('video,audio,iframe').forEach(function(el){try{if(el.pause)el.pause();el.src='';el.remove()}catch(e){}});
   host.textContent='';
   try{cur=makeHostFile(file,host,aud,resumeAt)}catch(e){toast('Não consegui preparar a transmissão neste navegador. Use o Chrome ou Edge no PC.');cur=null;return}
-  hosting=true;lastMain=file;lastAud=aud||{};pendingAlt=null;hostAlt=!!(aud&&aud.dub);hostSid=rid(6);setAlt(hostAlt);
+  hosting=true;lastMain=file;lastAud=aud||{};pendingAlt=null;hostAlt=!!(aud&&aud.dub);hostSid=rid(6);if(hostAlt)lang=DV.cfg('dub')?'dub':'leg';setAlt(hostAlt);
   curUrl='local:'+me.id;want=false;applyVol();
-  if(!(pl&&pl.files[pl.i]===file))nowLabel=rotulo(parseObra(file.name));
+  if(!(pl&&pl.files[pl.i]===file))nowLabel=rotulo(parseObra(file.name));addHist('arquivo:'+file.name.slice(0,200));
   send({t:'stream',fname:nowLabel||file.name,sid:hostSid,alt:hostAlt});
   sys('Você está transmitindo: '+file.name+(hostAlt?' (com áudio dublado)':''));strInfo('Aguardando a outra pessoa…');ui();
   if(plNext){plNext=0;setTimeout(function(){$('bPlay').click()},700)}
@@ -1595,7 +1607,7 @@ function openFile(f,auto){
       var sel=$(id);sel.textContent='';
       au.forEach(function(t){var o=el('option',null,trkLabel(t)+(MKV.supportedAudio(t.codec)?'':' — formato não suportado'));o.value=t.num;if(!MKV.supportedAudio(t.codec))o.disabled=true;sel.appendChild(o)});
       var pick=null;
-      if(k===1){pick=au.filter(function(t){return /^(por|pt)/.test(t.lang)&&MKV.supportedAudio(t.codec)})[0]||au.filter(function(t){return MKV.supportedAudio(t.codec)})[1]}
+      if(k===1){pick=au.filter(function(t){return (/^(por|pt)/i.test(t.lang||'')||isPt(t.name))&&/br|brazil|brasil/i.test((t.lang||'')+' '+(t.name||''))&&MKV.supportedAudio(t.codec)})[0]||au.filter(function(t){return (/^(por|pt)/i.test(t.lang||'')||isPt(t.name))&&MKV.supportedAudio(t.codec)})[0]||au.filter(function(t){return MKV.supportedAudio(t.codec)})[1]}
       else pick=au.filter(function(t){return /^(jpn|ja)/.test(t.lang)&&MKV.supportedAudio(t.codec)})[0]||au.filter(function(t){return MKV.supportedAudio(t.codec)})[0];
       if(pick)sel.value=pick.num;
     });
@@ -1604,10 +1616,10 @@ function openFile(f,auto){
     $('trkSubBox').classList.toggle('hide',!sb.length);
     sb.forEach(function(t,i){
       var ok=MKV.isTextSub(t.codec),lb=el('label','ck');
-      var c=document.createElement('input');c.type='checkbox';c.value=t.num;c.checked=ok&&i<6;c.disabled=!ok;
+      var c=document.createElement('input');c.type='checkbox';c.value=t.num;c.checked=ok;c.disabled=!ok;
       lb.appendChild(c);lb.appendChild(document.createTextNode(trkLabel(t)+(ok?'':' — imagem (não dá para ler)')));box.appendChild(lb);
     });
-    if(auto&&!bad){
+    if(!bad){
       $('trkGo').onclick();
       if(!$('trkGo').disabled)$('trk').classList.remove('hide');
     }else $('trk').classList.remove('hide');
@@ -1626,7 +1638,7 @@ $('trkGo').onclick=function(){
   subNums.forEach(function(n){want.add(n)});
   if(!want.size){trkClose();startHosting(f,pendingAlt?{dub:pendingAlt}:null);return}
   $('trkGo').disabled=true;trkCancel=false;$('trkBarWrap').classList.remove('hide');$('trkMsg').textContent='Lendo o vídeo… (fica tudo no seu computador)';
-  MKV.extract(f,info,want,function(p){$('trkBar').style.width=Math.round(p*100)+'%';if(plAuto)strInfo('Preparando o episódio… '+Math.round(p*100)+'%')},function(){return trkCancel}).then(function(frames){
+  MKV.extract(f,info,want,function(p){$('trkBar').style.width=Math.round(p*100)+'%';if(plAuto||$('trk').classList.contains('hide'))strInfo('Preparando o episódio… '+Math.round(p*100)+'%')},function(){return trkCancel}).then(function(frames){
     var aud=null;
     try{
       if(useAud){
@@ -1643,8 +1655,9 @@ $('trkGo').onclick=function(){
       addSub(x,false);if(ch)shareSub(x);
     });
     if(subNums.length){
-      var first=subs.filter(function(x){return x.mine})[0];
-      if(first&&!subSel){subSel=first.id;$('subSel').value=first.id}
+      var meus=subs.filter(function(x){return x.mine}),br=meus.filter(function(x){return /pt-?br|brazil|brasil/i.test(x.label)})[0]||meus.filter(function(x){return isPt(x.label)})[0];
+      var first=br||meus[0];
+      if(first&&DV.cfg('subOn')&&(!subSel||br)){subSel=first.id;$('subSel').value=first.id}
     }
     sys('Faixas extraídas: '+(useAud?'áudio original + dublado, ':'')+subNums.length+' legenda(s).');
   }).catch(function(e){
@@ -1922,7 +1935,7 @@ function onMsg(m){
     if(hosting)stopHosting();
     if(rxSid!==m.sid)clearSubs();
     $('tap').classList.add('hide');var hh=$('host');hh.textContent='';
-    if(m.fname)nowLabel=m.fname;cur=makeRx(hh);curUrl='local:'+m.from;rxHostId=m.from;rxSid=m.sid;rxAud=[];setAlt(!!m.alt);want=false;applyVol();
+    if(m.fname){nowLabel=rotulo(parseObra(m.fname));addHist('arquivo:'+String(m.fname).slice(0,200))}cur=makeRx(hh);curUrl='local:'+m.from;rxHostId=m.from;rxSid=m.sid;rxAud=[];if(m.alt)lang=DV.cfg('dub')?'dub':'leg';setAlt(!!m.alt);want=false;applyVol();
     sys((m.name||'Alguém')+' está transmitindo: '+(m.fname||'um vídeo')+'. Aguarde conectar…');ui();
     sendRtc(m.from,'want',1);
   }
@@ -1975,7 +1988,7 @@ function ui(){
   $('bMute').innerHTML=DV.icon((muted||vol===0)?'volume-x':'volume-2');
   $('stage').classList.toggle('live',isLive());
   $('vol').style.setProperty('--p',(muted?0:vol)+'%');
-  var t=nowName();$('nowTitle').textContent=t||'—';$('nowBig').textContent=t||'Escolha o que assistir';$('nowSrc').textContent=nowKind();
+  var t=nowName();$('nowTitle').textContent=t||'—';$('nowBig').textContent=t||'Escolha o que assistir';agoraUpd(t);$('nowSrc').textContent=nowKind();
   if(!want||!cur)wake();
 }
 var IC={play:'<svg viewBox="0 0 24 24" width="1em" height="1em" fill="currentColor"><path d="M8 5.5v13a1 1 0 0 0 1.5.86l10.4-6.5a1 1 0 0 0 0-1.72L9.5 4.64A1 1 0 0 0 8 5.5z"/></svg>',
@@ -2115,11 +2128,11 @@ function parseObra(t){
   else if((m=s.match(/\b(?:ep(?:is[oó]dio|isode)?|cap(?:[ií]tulo)?)\.?\s*(\d{1,4})\b/i))){ep=+m[1];obra=s.slice(0,m.index)}
   else if((m=s.match(/\bE(\d{1,4})\b/))){ep=+m[1];obra=s.slice(0,m.index)}
   else if((m=s.match(/\s(\d{1,3})(?=\s|$)/))&&m.index>2){ep=+m[1];obra=s.slice(0,m.index)}
-  obra=obra.replace(LIXO,' ').replace(/\s+[-–:]\s*$/,'').replace(/\s{2,}/g,' ').trim();
+  obra=obra.replace(LIXO,' ').replace(/[\s·•|:–-]+$/,'').replace(/\s{2,}/g,' ').trim();
   var sm=obra.match(/\s+(?:season|temporada|temp\.?|s)\s*(\d{1,2})$/i)||obra.match(/\s+(\d{1,2})(?:st|nd|rd|th|ª|a)\s+(?:season|temporada)$/i);
   if(sm){temp=temp||+sm[1];obra=obra.slice(0,sm.index).trim()}
   var pd=obra.split(/\s[-–]\s/);if(pd.length>1&&pd[0].split(' ').length>=2)obra=pd[0].trim();
-  if(!obra)obra=s.replace(LIXO,' ').trim();
+  if(!obra)obra=s.replace(LIXO,' ').trim()||s||'Vídeo';
   return {obra:obra,ep:ep,temp:temp};
 }
 function obraDe(a){var p=parseObra(a.titulo);return {obra:(a.serie||p.obra||a.titulo||'').trim(),ep:a.episodio||p.ep,titulo:a.titulo}}
@@ -3712,6 +3725,21 @@ function corrigirObra(obra){
 abrirFicha=function(obra){
   obraInfo(obra).then(function(inf){var m=el('div','dv-modal');m.innerHTML='<div class="dv-box" style="width:min(520px,100%);padding:16px"><button type="button" class="dv-x" style="float:right">'+DV.icon('x')+'</button>'+fichaHTML(obra,inf,'<button type="button" class="ghost sm cor-n">Não é essa obra? Escolher a certa</button>')+'</div>';document.body.appendChild(m);m.querySelector('.dv-x').onclick=function(){m.remove()};m.onclick=function(e){if(e.target===m)m.remove()};m.querySelector('.cor-n').onclick=function(){m.remove();corrigirObra(obra)}});
 };
+
+
+/* capa ao lado do título e “Tocando agora” na aba Episódios (vale pra arquivo do PC, link e acervo) */
+var agoraUlt=null,agoraC=null;
+function agoraUpd(t){
+  var h0=$('nowBig');if(t===agoraUlt){if(agoraC&&t&&agoraC.parentNode!==h0)h0.insertBefore(agoraC,h0.firstChild);return}agoraUlt=t;agoraC=null;var box=$('plAgora');if(box)box.textContent='';
+  if(!t||!cur)return;
+  var o=/^acervo:/.test(curUrl)&&acvById(curUrl.slice(7))?obraDe(acvById(curUrl.slice(7))):parseObra(t);
+  var yt=(curUrl.match(/(?:youtu\.be\/|[?&]v=|\/shorts\/|\/live\/)([\w-]{11})/)||[])[1];
+  var c=yt?el('span','capa ok yt'):capaEl(o.obra,null);if(yt)c.innerHTML='<img src="https://i.ytimg.com/vi/'+yt+'/mqdefault.jpg" alt="" referrerpolicy="no-referrer" style="opacity:1">';
+  agoraC=c;h0.insertBefore(c,h0.firstChild);
+  if(box&&!/^acervo:/.test(curUrl)){box.appendChild(el('h5','pl-h','▶ Tocando agora'));var cd=epCard(yt?{obra:t,ep:null}:o,cur.kind==='rx'||curUrl.indexOf('local:')===0?'do computador':'',null,'li');cd.classList.add('on');
+    if(yt){var cc=cd.querySelector('.capa');cc.innerHTML='<img src="https://i.ytimg.com/vi/'+yt+'/mqdefault.jpg" alt="" referrerpolicy="no-referrer" style="opacity:1">';cc.classList.add('ok','yt')}
+    var u=el('ul','fila-l');u.appendChild(cd);box.appendChild(u)}
+}
 
 })();
 </script>
