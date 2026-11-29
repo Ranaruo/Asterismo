@@ -2182,18 +2182,29 @@ var _parseObra=parseObra;parseObra=function(t){var p=_parseObra(t),f=obraFix[nor
 var trCache={};
 function emPt(t){t=String(t||'').trim();if(!t)return Promise.resolve('');if(trCache[t])return Promise.resolve(trCache[t]);
   return fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=pt&dt=t&q='+encodeURIComponent(t.slice(0,1800))).then(function(r){return r.json()}).then(function(d){var x=(d&&d[0]||[]).map(function(p){return p[0]}).join('');return trCache[t]=x||t}).catch(function(){return t})}
+/* fila de pedidos pro AniList (ele limita ~30 por minuto): um de cada vez, com folga; erro não vira “sem capa” */
+var aniQ=Promise.resolve(),aniBuscas={};
+function aniPost(body){
+  var p=aniQ.then(function(){return new Promise(function(ok){setTimeout(ok,650)})}).then(function tenta(n){
+    return fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify(body)}).then(function(r){
+      if(r.status===429){var w=(+r.headers.get('Retry-After')||20)*1000;return new Promise(function(ok){setTimeout(ok,w)}).then(function(){return (n||0)<2?tenta((n||0)+1):Promise.reject('limite')})}
+      if(!r.ok)return Promise.reject('http');return r.json();
+    }).then(function(d){if(d&&d.errors&&!d.data)return Promise.reject('api');return d});
+  });
+  aniQ=p.catch(function(){});return p;
+}
 function chaveObra(obra,temp){return normO(obra)+(temp?'|t'+temp:'')}
 /* acha a obra e a temporada certa (capa, sinopse em português, nota) */
 function obraInfo(obra,temp){
   var base=normO(obra),k=chaveObra(obra,temp);if(!base)return Promise.resolve(null);
-  var c=capas[k];if(c&&c.v===4&&(c.u||Date.now()-c.t<3*864e5))return Promise.resolve(c.u?c:null);
+  var c=capas[k];if(c&&c.v>=4&&(c.u||(c.v===5&&Date.now()-c.t<864e5)))return Promise.resolve(c.u?c:null);
   if(!c&&temp&&capas[base]&&capas[base].fixo)return Promise.resolve(capas[base]);
   if(c&&c.fixo)return Promise.resolve(c);
   if(capaPend[k])return capaPend[k];
   var q='query($s:String){Page(perPage:15){media(search:$s,type:ANIME,sort:SEARCH_MATCH){id idMal format episodes averageScore genres description(asHtml:false) title{romaji english native} synonyms startDate{year month} coverImage{extraLarge large color}}}}';
-  var aniP=fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({query:q,variables:{s:obra}})}).then(function(r){return r.json()}).catch(function(){return null});
-  var tvP=fetch('https://api.tvmaze.com/singlesearch/shows?q='+encodeURIComponent(obra)).then(function(r){return r.ok?r.json():null}).catch(function(){return null});
-  capaPend[k]=Promise.all([aniP,tvP]).then(function(rs){
+  /* uma busca por obra (todas as temporadas usam a mesma) */
+  if(!aniBuscas[base])aniBuscas[base]=Promise.all([aniPost({query:q,variables:{s:obra}}),fetch('https://api.tvmaze.com/singlesearch/shows?q='+encodeURIComponent(obra)).then(function(r){return r.ok?r.json():null},function(){return null})]).catch(function(e){delete aniBuscas[base];throw e});
+  capaPend[k]=aniBuscas[base].then(function(rs){
     var d=rs[0],tvs=rs[1],kk=base;
     var L=((d&&d.data&&d.data.Page&&d.data.Page.media)||[]).filter(function(x){return x.coverImage});
     var nomes=function(x){return [x.title.romaji,x.title.english].concat(x.synonyms||[]).map(normO).filter(Boolean)};
@@ -2218,9 +2229,12 @@ function obraInfo(obra,temp){
     if(!x){fr.sort(function(a,b){return ano(b)-ano(a)});x=fr[0]}
     return {u:x.coverImage.extraLarge||x.coverImage.large,nome:x.title.english||x.title.romaji,romaji:x.title.romaji,mal:x.idMal||null,al:x.id,desc:String(x.description||'').replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]+>/g,'').replace(/\(Source:[^)]*\)/i,'').trim().slice(0,1800),nota:x.averageScore||null,eps:x.episodes||null,gen:(x.genres||[]).slice(0,4),ano:x.startDate.year||null};
   }).then(function(inf){if(!inf||!inf.desc)return inf;return emPt(inf.desc).then(function(pt){inf.desc=pt;inf.pt=1;return inf})})
-  .catch(function(){return null}).then(function(inf){capas[k]=Object.assign({u:'',t:Date.now(),v:4},inf||{});capas[k].t=Date.now();capas[k].v=4;capaSalva();delete capaPend[k];return inf&&inf.u?capas[k]:null});
+  .then(function(inf){capas[k]=Object.assign({u:'',t:Date.now(),v:5},inf||{});capas[k].t=Date.now();capas[k].v=5;capaSalva();delete capaPend[k];return inf&&inf.u?capas[k]:null},function(){delete capaPend[k];/* deu erro (internet/limite): tenta de novo depois, sem gravar “sem capa” */setTimeout(function(){capaRetry(obra,temp)},30000);return null});
   return capaPend[k];
 }
+var capaRetryFeito={};
+function capaRetry(obra,temp){var k=chaveObra(obra,temp);if(capaRetryFeito[k])return;capaRetryFeito[k]=1;obraInfo(obra,temp).then(function(inf){if(!inf||!inf.u)return;
+  [].forEach.call(document.querySelectorAll('.capa[data-k="'+normO(obra)+'"]'),function(d){if(d.classList.contains('ok'))return;var im=new Image();im.alt='';im.referrerPolicy='no-referrer';im.onload=function(){d.classList.add('ok')};im.src=inf.u;d.insertBefore(im,d.firstChild)})})}
 function capaBusca(obra,temp){return obraInfo(obra,temp).then(function(i){return i&&i.u||null})}
 function capaEl(obra,ep,temp){
   var d=el('span','capa');d.dataset.k=normO(obra);d.innerHTML='<i>'+DV.esc((obra||'?').trim().charAt(0).toUpperCase())+'</i>'+(ep!=null&&ep!==''?'<b>'+DV.esc(String(ep))+'</b>':'');
@@ -3731,7 +3745,7 @@ function traceDecide(key,titulo,acvId){
   traceFim[key]=1;var r0=melhor[0],p=_parseObra(titulo),nome=r0.t.english||r0.t.romaji;if(!nome)return;
   /* capa da obra que os frames acharam (pelo id exato do AniList) */
   var ql='query($id:Int){Media(id:$id){id idMal format episodes averageScore genres description(asHtml:false) title{romaji english} startDate{year} coverImage{extraLarge large}}}';
-  fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({query:ql,variables:{id:r0.id}})}).then(function(r){return r.json()}).then(function(d){
+  aniPost({query:ql,variables:{id:r0.id}}).then(function(d){
     var x=d&&d.data&&d.data.Media;if(!x)return;
     var inf={u:x.coverImage.extraLarge||x.coverImage.large,nome:x.title.english||x.title.romaji,romaji:x.title.romaji,mal:x.idMal||null,al:x.id,desc:String(x.description||'').replace(/<[^>]+>/g,'').trim().slice(0,600),nota:x.averageScore||null,eps:x.episodes||null,gen:(x.genres||[]).slice(0,4),ano:x.startDate.year||null};
     var bate=[r0.t.english,r0.t.romaji].concat(r0.syn).some(function(n){n=normO(n);var k=normO(p.obra);return n&&k&&(n.indexOf(k)===0||k.indexOf(n)===0)});
@@ -3751,7 +3765,7 @@ setInterval(function(){
 },5000);
 
 /* ---------- obra certa: correção manual (fica salva pra todos) + capas fixadas ---------- */
-function capaFixa(k,inf){capas[k]=Object.assign({},inf,{t:Date.now(),v:4,fixo:true});capaSalva()}
+function capaFixa(k,inf){capas[k]=Object.assign({},inf,{t:Date.now(),v:5,fixo:true});capaSalva()}
 function capasFixLoad(){if(!sb)return;sb.from('capas_fix').select('chave,info').then(function(r){(r.data||[]).forEach(function(x){if(x.info&&x.info.u)capaFixa(x.chave,x.info)});renderAcv();renderFila();renderPlAcv()})}
 capasFixLoad();
 function fixaObra(obra,inf){
@@ -3767,7 +3781,7 @@ function corrigirObra(obra){
   var busca=function(){var q=$('corQ').value.trim();if(!q)return;var L=$('corL');L.innerHTML='<div class="hint">Procurando…</div>';
     var ql='query($s:String){Page(perPage:12){media(search:$s,type:ANIME){id idMal format episodes averageScore genres description(asHtml:false) title{romaji english} startDate{year} coverImage{extraLarge large}}}}';
     Promise.all([
-      fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({query:ql,variables:{s:q}})}).then(function(r){return r.json()}).then(function(d){return ((d.data&&d.data.Page&&d.data.Page.media)||[]).filter(function(x){return x.coverImage}).map(function(x){return {u:x.coverImage.extraLarge||x.coverImage.large,nome:x.title.english||x.title.romaji,romaji:x.title.romaji,mal:x.idMal||null,al:x.id,desc:String(x.description||'').replace(/<[^>]+>/g,'').trim().slice(0,600),nota:x.averageScore||null,eps:x.episodes||null,gen:(x.genres||[]).slice(0,4),ano:x.startDate.year||null,tipo:'Anime'+(x.format?' · '+x.format:'')}})}).catch(function(){return []}),
+      aniPost({query:ql,variables:{s:q}}).then(function(d){return ((d.data&&d.data.Page&&d.data.Page.media)||[]).filter(function(x){return x.coverImage}).map(function(x){return {u:x.coverImage.extraLarge||x.coverImage.large,nome:x.title.english||x.title.romaji,romaji:x.title.romaji,mal:x.idMal||null,al:x.id,desc:String(x.description||'').replace(/<[^>]+>/g,'').trim().slice(0,600),nota:x.averageScore||null,eps:x.episodes||null,gen:(x.genres||[]).slice(0,4),ano:x.startDate.year||null,tipo:'Anime'+(x.format?' · '+x.format:'')}})}).catch(function(){return []}),
       fetch('https://api.tvmaze.com/search/shows?q='+encodeURIComponent(q)).then(function(r){return r.ok?r.json():[]}).then(function(a){return a.map(function(x){return x.show}).filter(function(s){return s.image}).slice(0,12).map(function(s){return {u:s.image.original||s.image.medium,nome:s.name,desc:String(s.summary||'').replace(/<[^>]+>/g,'').trim().slice(0,600),nota:s.rating&&s.rating.average?Math.round(s.rating.average*10):null,gen:(s.genres||[]).slice(0,4),ano:s.premiered?+s.premiered.slice(0,4):null,link:s.url,tv:s.id,tipo:'Série'+(s.network?' · '+s.network.name:s.webChannel?' · '+s.webChannel.name:'')}})}).catch(function(){return []})
     ]).then(function(rs){var all=rs[1].concat(rs[0]);L.textContent='';if(!all.length){L.innerHTML='<div class="hint">Nada encontrado. Tente outro nome.</div>';return}
       all.forEach(function(inf){var b=el('button','cor-it');b.type='button';b.innerHTML='<img src="'+DV.esc(inf.u)+'" alt="" referrerpolicy="no-referrer" loading="lazy"><b>'+DV.esc(inf.nome)+'</b><small>'+DV.esc([inf.tipo,inf.ano].filter(Boolean).join(' · '))+'</small>';b.onclick=function(){close();var x=Object.assign({},inf);delete x.tipo;fixaObra(obra,x)};L.appendChild(b)})});
@@ -3830,7 +3844,7 @@ function elencoDe(inf){
   var p;
   if(inf.al){
     var q='query($id:Int){Media(id:$id){characters(sort:[ROLE,RELEVANCE,ID],perPage:14){edges{role node{name{full} image{medium}} jp:voiceActors(language:JAPANESE,sort:[RELEVANCE,ID]){name{full} image{medium}} pt:voiceActors(language:PORTUGUESE,sort:[RELEVANCE,ID]){name{full} image{medium}} en:voiceActors(language:ENGLISH,sort:[RELEVANCE,ID]){name{full} image{medium}}}}}}';
-    p=fetch('https://graphql.anilist.co',{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},body:JSON.stringify({query:q,variables:{id:inf.al}})}).then(function(r){return r.json()}).then(function(d){
+    p=aniPost({query:q,variables:{id:inf.al}}).then(function(d){
       var E=(d&&d.data&&d.data.Media&&d.data.Media.characters&&d.data.Media.characters.edges)||[];
       return {anime:true,lista:E.map(function(e){var f=function(v){return v&&v[0]?{nome:v[0].name.full,foto:v[0].image&&v[0].image.medium}:null};return {perso:e.node.name.full,fotoP:e.node.image&&e.node.image.medium,principal:e.role==='MAIN',jp:f(e.jp),pt:f(e.pt),en:f(e.en)}})};
     });
