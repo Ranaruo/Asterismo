@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Chamado da Bruxa · Divino Reino do Tempo</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1a1248"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Divino Reino"><link rel="icon" type="image/png" sizes="32x32" href="estrela-32.png?v=2"><link rel="icon" type="image/png" sizes="192x192" href="estrela-192.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="divino.css?v=2">
-<script src="divino.js?v=1"></script>
+<link rel="stylesheet" href="divino.css?v=3">
+<script src="divino.js?v=2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -273,6 +273,91 @@ button.icon-only{padding:7px;min-width:34px}
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
 #invLink{font-size:13px;word-break:break-all;background:rgba(var(--inrgb),.75);border:1px solid var(--panel-b);border-radius:12px;padding:10px 12px;margin:10px 0;color:var(--star);font-family:ui-monospace,monospace}
 .invcode{font-family:Cinzel,serif;font-size:30px;letter-spacing:.25em;text-align:center;color:var(--star);text-shadow:0 0 16px rgba(var(--goldrgb),.5);margin:4px 0}
+/* perfil */
+.pav{--s:34px;position:relative;width:var(--s);height:var(--s);flex:none;display:inline-flex;border-radius:50%;padding:2px;vertical-align:middle}
+.pav>i{font-style:normal;width:100%;height:100%;border-radius:50%;overflow:hidden;display:flex;align-items:center;justify-content:center;font-weight:700;font-size:calc(var(--s)*.42);color:#1b1440;background:linear-gradient(135deg,var(--gold),var(--lilac))}
+.pav>i img{width:100%;height:100%;object-fit:cover}
+.pav.big{--s:84px;padding:4px}
+#people .pav{--s:30px;cursor:pointer;margin-left:-4px}
+#people .pav.mine{box-shadow:0 0 0 2px var(--gold)}
+.mf-nenhuma{padding:0}
+.mf-ouro{background:linear-gradient(135deg,#fde68a,#b8860b,#fff3c4)}
+.mf-arco{background:conic-gradient(#f87171,#fbbf24,#34d399,#60a5fa,#a78bfa,#f472b6,#f87171);animation:pv-spin 4s linear infinite}
+.mf-arco>i{animation:pv-spin 4s linear infinite reverse}
+.mf-aurora{background:linear-gradient(135deg,#5eead4,#a78bfa);animation:pv-glow 2.4s ease-in-out infinite}
+.mf-neon{background:#0ff;box-shadow:0 0 8px #0ff,0 0 16px #a78bfa}
+.mf-orbita{background:conic-gradient(from 0deg,transparent 0 70%,#fff6d6 85%,transparent 100%),rgba(var(--goldrgb),.35);animation:pv-spin 2.6s linear infinite}
+.mf-orbita>i{animation:pv-spin 2.6s linear infinite reverse}
+.mf-chamas{background:linear-gradient(0deg,#f97316,#facc15,#ef4444);box-shadow:0 0 10px #f97316;animation:pv-glow 1.2s ease-in-out infinite}
+.mf-gelo{background:linear-gradient(135deg,#e0f2fe,#38bdf8,#e0f2fe);box-shadow:0 0 8px #7dd3fc}
+.mf-sakura{background:linear-gradient(135deg,#fbcfe8,#ec4899,#fbcfe8)}
+.mf-cristal{background:conic-gradient(#fff,#c4b5fd,#7dd3fc,#fff,#f9a8d4,#fff)}
+.mf-eclipse{background:radial-gradient(circle,#000 60%,#f59e0b 64%,transparent 72%);box-shadow:0 0 14px #f59e0b}
+.ma-flutuar{animation:pv-float 3s ease-in-out infinite}
+.ma-pulsar>i{animation:pv-pulse 1.8s ease-in-out infinite}
+.ma-brilho{filter:drop-shadow(0 0 6px rgba(var(--goldrgb),.9))}
+.ma-balanço{animation:pv-sway 2.4s ease-in-out infinite}
+.mf-arco.ma-flutuar,.mf-orbita.ma-flutuar{animation:pv-spin 4s linear infinite}
+@keyframes pv-spin{to{transform:rotate(360deg)}}
+@keyframes pv-glow{50%{filter:brightness(1.35) saturate(1.3)}}
+@keyframes pv-float{50%{transform:translateY(-3px)}}
+@keyframes pv-pulse{50%{transform:scale(.92)}}
+@keyframes pv-sway{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
+body.dv-leve .pav,body.dv-leve .pav>i{animation:none!important}
+.pn{font-weight:700}.pn.grad{-webkit-background-clip:text;background-clip:text;color:transparent}
+.pcard{border-radius:18px;overflow:hidden;background:rgba(10,8,32,.6);border:1px solid var(--panel-b)}
+.pcapa{height:86px}
+.pbody{display:flex;flex-direction:column;align-items:center;gap:6px;padding:0 16px 16px;margin-top:-44px;text-align:center}
+.pnm{font-size:18px}.pbio{margin:0;color:var(--soft);font-size:13px;line-height:1.4}
+.pedit .pprev{margin-bottom:12px}
+.prow{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.prow input{flex:1;min-width:120px}
+.dv-grid.sm{grid-template-columns:repeat(auto-fill,minmax(78px,1fr))}
+.dv-seg.wrap{flex-wrap:wrap;width:auto}
+.pcols{display:flex;flex-wrap:wrap;gap:8px}
+.pcol{width:30px;height:30px;padding:0;border-radius:50%!important;border:2px solid transparent!important;box-shadow:none!important}
+.pcapa-b{width:54px;height:30px;padding:0;border-radius:8px!important;border:2px solid transparent!important;box-shadow:none!important}
+.pcol.on,.pcapa-b.on{border-color:#fff!important;transform:scale(1.08)}
+#pBio{width:100%;resize:vertical}
+.chat .cav{margin-right:6px;--s:22px;padding:1px}
+/* chamada */
+#vcBtn{position:relative}
+#vcCount{position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;border-radius:99px;background:var(--ok,#34d399);color:#062;font-size:10px;font-weight:800;display:flex;align-items:center;justify-content:center;padding:0 4px}
+#vcDock{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(14px + env(safe-area-inset-bottom));z-index:60;display:flex;align-items:center;gap:8px;padding:7px 8px 7px 10px;border-radius:18px 6px 18px 6px;background:rgba(14,11,40,.88);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);border:1px solid rgba(var(--goldrgb),.35);box-shadow:0 10px 30px -10px rgba(0,0,0,.8)}
+.vc-ppl{display:flex;align-items:center;gap:4px;max-width:52vw;overflow-x:auto}
+.vc-p{background:none!important;border:0!important;padding:0!important;box-shadow:none!important;position:relative}
+#vcDock .pav{--s:36px;transition:box-shadow .15s}
+#vcDock .pav.talk{box-shadow:0 0 0 2px #34d399,0 0 14px #34d399}
+.vc-mic{position:absolute;right:-2px;bottom:-2px;width:16px;height:16px;border-radius:50%;background:#ef4444;color:#fff;display:flex;align-items:center;justify-content:center}.vc-mic .ic{width:10px;height:10px}
+.vc-b{width:42px;height:42px;padding:0!important;border-radius:14px 4px 14px 4px!important;background:rgba(255,255,255,.08)!important;border:1px solid var(--panel-b)!important}
+.vc-b .ic{width:20px;height:20px}.vc-b.off{background:#ef4444!important;color:#fff}.vc-b.end{background:linear-gradient(135deg,#ef4444,#b91c1c)!important;color:#fff}
+.vc-pop{position:absolute;bottom:calc(100% + 10px);left:0;min-width:230px;display:flex;flex-direction:column;gap:4px;padding:12px;border-radius:14px;background:rgba(14,11,40,.96);border:1px solid var(--panel-b)}
+.vc-pop small{color:var(--muted);font-size:11px}.vc-vr{display:flex;align-items:center;gap:8px}.vc-vr em{font-style:normal;font-size:12px;min-width:38px;text-align:right}
+/* câmera */
+.cam-flip{position:absolute;right:12px;top:12px;z-index:3}
+/* contagem */
+.cd-ov{position:fixed;inset:0;z-index:90;display:flex;flex-direction:column;align-items:center;justify-content:center;pointer-events:none;background:radial-gradient(circle,rgba(10,8,32,.55),transparent 70%)}
+.cd-ov small{color:var(--soft);font-size:14px;letter-spacing:.08em}
+.cd-ov b{font-size:clamp(90px,22vw,180px);color:var(--gold);text-shadow:0 0 40px rgba(var(--goldrgb),.8);animation:cd-pop .9s ease-out}
+@keyframes cd-pop{from{transform:scale(1.8);opacity:0}30%{opacity:1}to{transform:scale(1)}}
+/* enquete */
+.poll{margin:6px 0;padding:10px;border-radius:14px 4px 14px 4px;background:rgba(var(--goldrgb),.06);border:1px solid rgba(var(--goldrgb),.28);display:flex;flex-direction:column;gap:6px}
+.poll>b{display:flex;align-items:center;gap:6px}.poll>b .ic{width:16px;height:16px;color:var(--gold)}
+.poll-o{position:relative;overflow:hidden;justify-content:space-between!important;background:rgba(255,255,255,.05)!important;border:1px solid var(--panel-b)!important;border-radius:10px!important;padding:8px 10px!important;font-size:13px;box-shadow:none!important}
+.poll-o i{position:absolute;left:0;top:0;bottom:0;background:rgba(var(--lilacrgb),.3);transition:width .3s}
+.poll-o span,.poll-o em{position:relative;font-style:normal}.poll-o.on{border-color:var(--gold)!important}
+.poll small{color:var(--muted);font-size:11px}
+.lg-swap{background:none!important;border:0!important;box-shadow:none!important;color:var(--soft);font-weight:400;padding:6px 0!important;margin-top:4px}.lg-swap b{color:var(--gold)}
+/* estilos da barra do vídeo */
+body[data-barra=fina] #seek::-webkit-slider-runnable-track{height:3px}
+body[data-barra=fina] #seek::-webkit-slider-thumb{width:11px;height:11px;margin-top:-4px}
+body[data-barra=neon] #seek::-webkit-slider-runnable-track{background:linear-gradient(90deg,#22d3ee,#a78bfa var(--p,0%),rgba(255,255,255,.12) var(--p,0%));box-shadow:0 0 10px rgba(34,211,238,.45)}
+body[data-barra=neon] #seek::-webkit-slider-thumb{background:#0b0a1f;border:2px solid #22d3ee;box-shadow:0 0 12px #22d3ee}
+body[data-barra=estelar] #seek::-webkit-slider-thumb{width:20px;height:20px;margin-top:-7.5px;border-radius:0;background:#fff3c4;clip-path:polygon(50% 0,61% 35%,98% 35%,68% 57%,79% 91%,50% 70%,21% 91%,32% 57%,2% 35%,39% 35%);box-shadow:none;filter:drop-shadow(0 0 6px var(--gold))}
+body[data-barra=estelar] #seek::-webkit-slider-runnable-track{background:linear-gradient(90deg,rgba(var(--goldrgb),.3),var(--gold) var(--p,0%),rgba(255,255,255,.15) var(--p,0%))}
+body[data-barra=arco] #seek::-webkit-slider-runnable-track{background:linear-gradient(90deg,#f87171,#fbbf24,#34d399,#60a5fa,#a78bfa) 0 0/var(--p,0%) 100% no-repeat,rgba(255,255,255,.18)}
+body[data-barra=fina] #seek::-moz-range-track,body[data-barra=fina] #seek::-moz-range-progress{height:3px}
+body[data-barra=neon] #seek::-moz-range-progress{background:linear-gradient(90deg,#22d3ee,#a78bfa)}
+body[data-barra=arco] #seek::-moz-range-progress{background:linear-gradient(90deg,#f87171,#fbbf24,#34d399,#60a5fa,#a78bfa)}
 </style>
 </head>
 <body>
@@ -308,6 +393,7 @@ button.icon-only{padding:7px;min-width:34px}
       </div>
       <div class="hdr-act">
         <button class="btn-gold sm" id="rCopy" data-i="user-plus">Convidar</button>
+        <button class="icbtn" id="vcBtn" data-i="phone" title="Entrar na chamada de voz" aria-label="Chamada de voz"><span id="vcCount" class="hide"></span></button>
         <button class="icbtn" id="cfgBtn" data-i="settings" title="Configurações" aria-label="Configurações"></button>
         <button class="icbtn" id="rLeave" data-i="log-out" title="Sair da sala" aria-label="Sair da sala"></button>
       </div>
@@ -357,7 +443,7 @@ button.icon-only{padding:7px;min-width:34px}
             <button data-p="pAcv" class="on" data-i="film">Acervo</button>
             <button data-p="pLink" data-i="link">Link</button>
             <button data-p="pPc" data-i="folder-open">Do meu PC</button>
-            <button data-p="pTab" data-i="monitor">Uma aba</button>
+            <button data-p="pTab" data-i="monitor">Tela / câmera</button>
             <button data-p="pSub" data-i="captions">Legenda e áudio</button>
           </div>
           <div class="pane" id="pAcv">
@@ -395,7 +481,8 @@ button.icon-only{padding:7px;min-width:34px}
               <li>Marque <b>“Compartilhar áudio da guia”</b> pra ir com som.</li>
               <li>Coloque o player do site em <b>tela cheia</b> (pode ser no outro monitor): assim vai só o vídeo, sem o resto da página, e não fica cortado no celular.</li>
             </ol>
-            <div><button id="tabBtn" data-i="monitor">Transmitir uma aba</button></div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="tabBtn" data-i="monitor">Transmitir uma aba</button><button id="camBtn" class="ghost" data-i="camera">Mostrar câmera</button></div>
+            <div class="hint" id="camHint">No celular o navegador não deixa nenhum site gravar a tela (nem o Meet pelo navegador). Dá pra mostrar a <b>câmera</b> ao vivo — leve, em 720p. Pra passar um vídeo do celular, use “Arquivo” ou “Link”.</div>
             <div class="card" style="background:rgba(244,213,141,.06);border-color:rgba(244,213,141,.3);padding:12px">
               <div id="extOk" class="hide" style="color:var(--ok);font-weight:600">✓ Extensão de controle ativa: dê play, pause e avance por aqui, em tela cheia, sem ir na aba do vídeo.</div>
               <div id="extNo"><b style="color:var(--gold)">Quer controlar a aba daqui (e ficar em tela cheia na Sala)?</b> Instale a extensão uma vez:
@@ -425,7 +512,7 @@ button.icon-only{padding:7px;min-width:34px}
           <div class="tabs" id="sideTabs"><button data-p="sChat" class="on" data-i="message-circle">Conversa</button><button data-p="sAmigos" id="tabAmigos" data-i="users">Amigos</button><button data-p="plBox" id="tabEps" data-i="list-video">Episódios</button><button data-p="histBox" data-i="history">Histórico</button></div>
           <div class="body" id="sChat">
             <div id="chat"></div>
-            <div class="chat-tools"><div class="emo" id="emo"></div><button type="button" class="icbtn sm" id="bFig" data-i="sticker" title="Figurinhas" aria-label="Figurinhas"></button><button type="button" class="icbtn sm" id="bSons" data-i="music" title="Mesa de sons" aria-label="Mesa de sons"></button></div>
+            <div class="chat-tools"><div class="emo" id="emo"></div><button type="button" class="icbtn sm" id="bFig" data-i="sticker" title="Figurinhas" aria-label="Figurinhas"></button><button type="button" class="icbtn sm" id="bSons" data-i="music" title="Mesa de sons" aria-label="Mesa de sons"></button><button type="button" class="icbtn sm" id="bCd" data-i="timer" title="Contagem 3-2-1 e play pra todos" aria-label="Contagem"></button><button type="button" class="icbtn sm" id="bPoll" data-i="vote" title="Enquete rápida" aria-label="Enquete"></button></div>
             <div id="figBox" class="xbox hide"><div class="xhead"><b>Figurinhas</b><button class="ghost sm" id="figImp" data-i="upload" type="button">Importar</button><button class="ghost sm icon-only" id="figEd" data-i="trash-2" title="Apagar figurinhas" type="button"></button></div><div class="figgrid" id="figGrid"></div><input type="file" id="figIn" accept="image/webp,image/png,image/gif,image/jpeg" multiple class="hide"></div>
             <div id="sonsBox" class="xbox hide"><div class="xhead"><b>Mesa de sons</b><button class="ghost sm" id="sonsImp" data-i="upload" type="button">Importar áudio</button><button class="ghost sm icon-only" id="sonsEd" data-i="trash-2" title="Apagar sons" type="button"></button></div><div class="sonsgrid" id="sonsGrid"></div><div class="hint" style="font-size:12px;margin-top:6px">Toca pra todo mundo da sala. Importe seus memes favoritos (.mp3 de até 2 MB com conta). Cada um controla o volume em ⚙ Configurações.</div><input type="file" id="sonsIn" accept="audio/*,.mp3,.ogg,.m4a,.wav" multiple class="hide"></div>
             <form class="chatin" id="chatForm"><input id="chatIn" type="text" maxlength="300" placeholder="Escreva algo…" autocomplete="off"><button type="submit" class="sm">Enviar</button></form>
@@ -439,7 +526,6 @@ button.icon-only{padding:7px;min-width:34px}
   </div>
 </div>
 
-<footer class="dv-foot"><a href="../sacra-torre-de-pleiades/" class="dv-fbtn" data-i="wallet">Ir para a Sacra Torre de Plêiades <small>(finanças)</small></a><span>Divino Reino do Tempo ✦</span></footer>
 <div id="trk" class="modal hide"><div class="box">
   <h3>FAIXAS DO VÍDEO</h3>
   <div class="hint" id="trkName"></div>
@@ -477,12 +563,14 @@ button.icon-only{padding:7px;min-width:34px}
   <div class="hint">Use o acervo só com vídeos seus, dos seus amigos ou que vocês podem compartilhar.</div>
   <div class="acts"><button id="aGo">Guardar no acervo</button><button class="ghost" id="aCancel">Cancelar</button></div>
 </div></div>
+<div id="vcDock" class="hide"></div>
 <div id="logM" class="modal hide"><div class="box">
-  <h3>🔑 ENTRAR PRA MEXER NO ACERVO</h3>
-  <div class="hint">Use a mesma conta da Sacra Torre de Plêiades. Pra assistir não precisa.</div>
+  <h3 id="lgTitle">🔑 ENTRAR NA SUA CONTA</h3>
+  <div class="hint" id="lgHint">A mesma conta da Sacra Torre de Plêiades. Pra só assistir não precisa.</div>
   <div style="display:grid;gap:10px;margin-top:10px"><div><label for="lgMail">E-mail</label><input id="lgMail" type="text" inputmode="email" autocomplete="username"></div><div><label for="lgPw">Senha</label><input id="lgPw" type="password" autocomplete="current-password" style="width:100%;background:rgba(8,7,30,.75);border:1px solid var(--panel-b);border-radius:12px;padding:11px 14px;color:var(--text)"></div></div>
   <div class="err" id="lgErr"></div>
   <div class="acts"><button id="lgGo">Entrar</button><button class="ghost" id="lgCancel">Cancelar</button></div>
+  <button type="button" class="lg-swap" id="lgSwap">Ainda não tem conta? <b>Criar agora</b></button>
 </div></div>
 <div id="inv" class="modal hide"><div class="box" style="text-align:center">
   <h3>✉ CONVIDAR PARA A SALA</h3>
@@ -1732,7 +1820,11 @@ function onMsg(m){
   else if(m.t==='fig'){if(okSrc(m.src,'figurinhas')){chatFig(m.name||'?',m.src,false);floatFig(m.src);plim()}}
   else if(m.t==='som'){if(Date.now()-(somBy[m.from]||0)<1000)return;somBy[m.from]=Date.now();tocarSom(m,false);var nm=String(m.nome||'som').slice(0,30);sys((m.name||'Alguém')+' tocou: '+nm);
     if(m.src&&okSrc(m.src,'sons')&&!meusSons.some(function(x){return x.src===m.src})){var last=$('chat').lastChild,sv=el('button','ghost sm',DV.icon('plus')+' Salvar na minha mesa');sv.type='button';sv.style.cssText='margin-left:8px;padding:2px 8px;font-size:11px;font-style:normal';sv.onclick=function(){if(meusSons.some(function(x){return x.src===m.src}))return;meusSons.push({nome:nm,src:m.src});lsJs('divino-sons',meusSons);syncPerfil();renderSons();sv.remove();toast('“'+nm+'” está na sua mesa ✦')};last.appendChild(sv)}}
-  else if(m.t==='chat'){chatLine(m.name||'?',m.text,false);plim();if(/^\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}]*$/u.test(m.text||''))floatEmo(m.text)}
+  else if(m.t==='vc')vcMsg(m);
+  else if(m.t==='cd')runCd(m.name||'Alguém',false);
+  else if(m.t==='poll'){if(!polls[m.id]&&Array.isArray(m.o)){polls[m.id]={q:String(m.q||'').slice(0,90),o:m.o.slice(0,5).map(function(x){return String(x).slice(0,40)}),v:{}};pollCard(m.id,m.name);plim()}}
+  else if(m.t==='vote'){if(polls[m.id]&&m.i>=0&&m.i<polls[m.id].o.length){polls[m.id].v[m.from]=m.i;pollDraw(m.id)}}
+  else if(m.t==='chat'){chatLine(m.name||'?',m.text,false,m.from);plim();if(/^\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}]*$/u.test(m.text||''))floatEmo(m.text)}
   else if(m.t==='sub'){
     if(m.to&&m.to!==me.id)return;
     if(!m.id||!m.cues)return;
@@ -2022,7 +2114,7 @@ function rcode(){var a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',s='';for(var i=0;i<6;i
 function amzEnsure(){
   if(!amzOn())return Promise.resolve(null);
   return sb.from('perfis').select('*').eq('id',acvUser.id).maybeSingle().then(function(r){
-    if(r.data){perfil=r.data;return perfil}
+    if(r.data){perfil=r.data;try{if(perfil.perfil&&!localStorage.getItem('divino-perfil')){Object.assign(prof,perfil.perfil);localStorage.setItem('divino-perfil',JSON.stringify(prof));renderPeople()}}catch(e){}return perfil}
     var tries=0;
     function ins(){tries++;var row={id:acvUser.id,nome:(me.name||(acvUser.email||'').split('@')[0]||'Viajante').slice(0,30),codigo:rcode()};
       return sb.from('perfis').insert(row).select().single().then(function(x){if(x.error){if(tries<4&&/duplicate|unique/i.test(x.error.message))return ins();throw x.error}perfil=x.data;return perfil})}
@@ -2034,7 +2126,7 @@ function amzLoad(){
   return sb.from('amizades').select('*').then(function(r){
     var rows=r.data||[],ids=[];rows.forEach(function(a){var o=a.de===acvUser.id?a.para:a.de;if(ids.indexOf(o)<0)ids.push(o)});
     if(!ids.length){amigos=[];pedidosAmz=[];renderAmigos();return}
-    return sb.from('perfis').select('id,nome,avatar,assistindo,visto').in('id',ids).then(function(p){
+    return sb.from('perfis').select('id,nome,avatar,assistindo,visto,perfil').in('id',ids).then(function(p){
       var map={};(p.data||[]).forEach(function(x){map[x.id]=x});
       amigos=[];pedidosAmz=[];
       rows.forEach(function(a){var o=a.de===acvUser.id?a.para:a.de,pf=map[o]||{id:o,nome:'Alguém'};
@@ -2055,13 +2147,13 @@ function amzPing(){
   var t=code?(nowName()||'Na sala, escolhendo o que ver'):null;
   sb.from('perfis').update({visto:new Date().toISOString(),assistindo:t?t.slice(0,160):null}).eq('id',acvUser.id).then(function(){});
 }
-function avHTML(a){return '<span class="fav">'+DV.esc((a.avatar||(a.nome||'?').charAt(0)).toUpperCase())+'</span>'}
+function avHTML(a){if(a&&a.perfil&&typeof a.perfil==='object')return avHTMLp(a.perfil,a.nome,'');return '<span class="fav">'+DV.esc((a.avatar||(a.nome||'?').charAt(0)).toUpperCase())+'</span>'}
 function renderAmigos(){
   var box=$('sAmigos'),jb=$('joinAmigos');if(!box)return;
   if(!sb){box.innerHTML='<div class="hint">O site ainda não está configurado.</div>';return}
   if(!acvUser){
-    box.innerHTML='<div class="amz-login">'+DV.icon('users','big')+'<b>Assista com seus amigos</b><p class="hint">Entre com a mesma conta da Sacra Torre pra adicionar amigos, ver quem está assistindo e pedir pra entrar na sala deles.</p><button type="button" id="amzLogin" data-i="door-open">Entrar</button><a class="hint" href="../sacra-torre-de-pleiades/" style="color:var(--gold)">Ainda não tem conta? Crie na Sacra Torre</a></div>';
-    DV.paint(box);$('amzLogin').onclick=function(){acvAfter=function(){};$('lgErr').textContent='';$('logM').classList.remove('hide');setTimeout(function(){$('lgMail').focus()},50)};
+    box.innerHTML='<div class="amz-login">'+DV.icon('users','big')+'<b>Assista com seus amigos</b><p class="hint">Entre (ou crie sua conta aqui mesmo) pra adicionar amigos, ver quem está assistindo e pedir pra entrar na sala deles.</p><div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center"><button type="button" id="amzLogin" data-i="door-open">Entrar</button><button type="button" class="ghost" id="amzNew" data-i="user-plus">Criar conta</button></div></div>';
+    DV.paint(box);$('amzLogin').onclick=function(){openLogin('entrar',function(){})};$('amzNew').onclick=function(){openLogin('criar',function(){})};
     if(jb)jb.classList.add('hide');return;
   }
   if(!perfil){box.innerHTML='<div class="hint">Carregando seus amigos…</div>';return}
@@ -2520,8 +2612,11 @@ paneTabs('srcTabs');paneTabs('sideTabs');
 function sideTab(id){var b=document.querySelector('#sideTabs button[data-p="'+id+'"]');if(b)b.click()}
 function srcTab(id){var b=document.querySelector('#srcTabs button[data-p="'+id+'"]');if(b)b.click()}
 /* chat */
-function chatLine(name,text,mine){
-  var box=$('chat');var d=el('div');var b=el('b',null,(mine?'Você':name)+': ');d.appendChild(b);d.appendChild(document.createTextNode(text));
+function profOf(pid){if(pid===me.id)return myProf();var st={};try{st=ch.presenceState()}catch(e){}return ((st[pid]||[])[0]||{}).prof||(vc.who[pid]||{}).prof||null}
+function chatLine(name,text,mine,pid){
+  var box=$('chat');var d=el('div');var pf=profOf(mine?me.id:pid);
+  if(pf){var w=el('span');w.innerHTML=avHTMLp(pf,name,'cav');d.appendChild(w.firstChild)}
+  var b=el('b',null,(mine?'Você':name)+': ');if(pf){var cc=corOf(pf.cor);if(cc.indexOf('gradient')>=0){b.className='pn grad';b.style.backgroundImage=cc}else b.style.color=cc}d.appendChild(b);d.appendChild(document.createTextNode(text));
   box.appendChild(d);box.scrollTop=box.scrollHeight;
 }
 /* “plim” baixinho quando chega mensagem e você não está olhando o chat */
@@ -2641,8 +2736,8 @@ function renderPeople(){
   var box=$('people');box.textContent='';
   var st={};try{st=ch.presenceState()}catch(e){}
   Object.keys(st).forEach(function(k){
-    var n=(st[k][0]&&st[k][0].name)||'?';
-    var c=el('span','av'+(k===me.id?' me':''),(n.trim().charAt(0)||'?').toUpperCase());c.title=k===me.id?n+' (você)':n;box.appendChild(c);
+    var x=st[k][0]||{},n=x.name||'?',mine=k===me.id;
+    var w=el('span');w.innerHTML=avHTMLp(mine?myProf():x.prof,n,'',mine);var c=w.firstChild;c.title=mine?n+' (você)':n;c.onclick=function(){showProf(k)};box.appendChild(c);
   });
 }
 function setConn(ok,txt){$('rDot').classList.toggle('off',!ok);$('rConn').textContent=txt}
@@ -2658,7 +2753,7 @@ function enter(c){
   me.name=name;lsSet('sala-nome',name);code=c;$('jErr').textContent='';
   location.hash=code;setNav(code);
   $('join').classList.add('hide');$("joinTop").classList.add("hide");$("joinAmigos").classList.add("hide");$("room").classList.remove('hide');$('rCode').textContent=code;
-  $('chat').textContent='';hist=[];renderHist();ui();setConn(false,'conectando…');
+  $('chat').textContent='';hist=[];renderHist();ui();setConn(false,'conectando…');setTimeout(keepAlive,0);
   ch=sb.channel('sala-'+code,{config:{broadcast:{self:false},presence:{key:me.id}}});
   ch.on('broadcast',{event:'m'},function(p){onMsg(p.payload)});
   ch.on('presence',{event:'sync'},renderPeople);
@@ -2667,14 +2762,14 @@ function enter(c){
   var myCh=ch;
   ch.subscribe(function(status){
     if(ch!==myCh)return;
-    if(status==='SUBSCRIBED'){connOk=true;setConn(true,'conectado');ch.track({name:me.name});send({t:'req'})}
+    if(status==='SUBSCRIBED'){connOk=true;setConn(true,'conectado');ch.track({name:me.name,prof:myProfMini()});send({t:'req'})}
     else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){connOk=false;setConn(false,'reconectando…');scheduleRejoin()}
   });
 }
 /* quedas rápidas de internet não aparecem como "saiu/entrou" */
 var leftT={};
-function presJoin(p){if(p.key===me.id)return;if(leftT[p.key]){clearTimeout(leftT[p.key]);delete leftT[p.key];return}(p.newPresences||[]).forEach(function(x){sys((x.name||'Alguém')+' entrou.')})}
-function presLeave(p){if(p.key===me.id)return;var n=((p.leftPresences||[])[0]||{}).name||'Alguém';clearTimeout(leftT[p.key]);leftT[p.key]=setTimeout(function(){delete leftT[p.key];var st={};try{st=ch.presenceState()}catch(e){}if(!st[p.key])sys(n+' saiu.')},15000)}
+function presJoin(p){if(p.key===me.id)return;if(vc.on)setTimeout(function(){send({t:'vc',k:'here',mute:vc.muted,prof:myProfMini()})},1200);if(leftT[p.key]){clearTimeout(leftT[p.key]);delete leftT[p.key];return}(p.newPresences||[]).forEach(function(x){sys((x.name||'Alguém')+' entrou.')})}
+function presLeave(p){if(p.key===me.id)return;var n=((p.leftPresences||[])[0]||{}).name||'Alguém';clearTimeout(leftT[p.key]);leftT[p.key]=setTimeout(function(){delete leftT[p.key];var st={};try{st=ch.presenceState()}catch(e){}if(!st[p.key]){sys(n+' saiu.');if(vc.who[p.key]){delete vc.who[p.key];vcDrop(p.key);renderVc()}}},15000)}
 /* internet oscilando: reconecta sozinho na mesma sala, sem recarregar nem perder o vídeo */
 var connOk=false,rejoinT=null;
 function scheduleRejoin(){
@@ -2694,16 +2789,17 @@ function rejoin(){
   ch.on('presence',{event:'leave'},presLeave);
   ch.subscribe(function(status){
     if(ch!==myCh)return;
-    if(status==='SUBSCRIBED'){connOk=true;setConn(true,'conectado');ch.track({name:me.name});send({t:'req'});sys('✓ Reconectado.')}
+    if(status==='SUBSCRIBED'){connOk=true;setConn(true,'conectado');ch.track({name:me.name,prof:myProfMini()});send({t:'req'});sys('✓ Reconectado.')}
     else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){connOk=false;setConn(false,'reconectando…');scheduleRejoin()}
   });
 }
 window.addEventListener('online',function(){if(code&&!connOk)scheduleRejoin()});
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&code&&ch){if(!connOk)scheduleRejoin();else send({t:'req'})}});
 function leave(){
-  setTimeout(amzPing,300);
+  setTimeout(amzPing,300);vcLeave();polls={};
   if(cur){cur.destroy();cur=null;curUrl=''}want=false;stopHosting();closeRx();setAlt(false);pendingAlt=null;
   if(ch){try{sb.removeChannel(ch)}catch(e){}ch=null}
+  code='';keepAlive();
   $('room').classList.add('hide');$("join").classList.remove("hide");$("joinTop").classList.remove("hide");renderAmigos();$('host').textContent='';
   history.replaceState(null,'',location.pathname);$('jCode').value='';setNav('');
 }
@@ -2729,6 +2825,280 @@ ui();renderHist();updLang();
 
 /* ---------- céu: desenhado pelo divino.js (tema de cada pessoa) ---------- */
 var lowEnd=DV.leve();DV.busy=function(){return !!(cur&&want)};
+/* ---------- perfil animado (cada um monta o seu; aparece pros outros na sala) ---------- */
+var MOLDURAS=[['nenhuma','Nenhuma'],['ouro','Dourada'],['arco','Arco-íris girando'],['aurora','Aurora pulsante'],['neon','Neon'],['orbita','Órbita estelar'],['chamas','Chamas'],['gelo','Gelo'],['sakura','Sakura'],['cristal','Cristal'],['eclipse','Eclipse']];
+var ANIMS=[['nada','Parado'],['flutuar','Flutuar'],['pulsar','Pulsar'],['brilho','Brilho'],['balanço','Balançar']];
+var CORES=[['padrao','Padrão','#f4d58d'],['branco','Estelar','#fff6d6'],['lilas','Lilás','#c4b5fd'],['rosa','Rosa','#f9a8d4'],['ceu','Céu','#7dd3fc'],['menta','Menta','#86efac'],['fogo','Fogo','#fb923c'],['rubi','Rubi','#f87171'],['grad1','Aurora (degradê)','linear-gradient(90deg,#5eead4,#a78bfa)'],['grad2','Pôr do sol (degradê)','linear-gradient(90deg,#fde68a,#f472b6)'],['grad3','Galáxia (degradê)','linear-gradient(90deg,#818cf8,#e879f9,#fcd34d)']];
+var CAPAS=[['noite','linear-gradient(135deg,#1a1240,#3b2a8a)'],['aurora','linear-gradient(135deg,#0b2b33,#14a37f,#5eead4)'],['poente','linear-gradient(135deg,#38140a,#e0570f,#fde68a)'],['sakura','linear-gradient(135deg,#2b1424,#d63384,#fbcfe8)'],['oceano','linear-gradient(135deg,#06122b,#2563eb,#38bdf8)'],['galaxia','radial-gradient(circle at 30% 30%,#e879f9,transparent 40%),linear-gradient(135deg,#0d0a26,#4f46e5)'],['ouro','linear-gradient(135deg,#261c06,#a16207,#facc15)'],['eclipse','radial-gradient(circle at 70% 40%,#000 25%,#f59e0b 27%,transparent 34%),#0f0f12']];
+function lsObj(k){try{return JSON.parse(localStorage.getItem(k)||'{}')||{}}catch(e){return{}}}
+var prof=Object.assign({emoji:'',img:'',mold:'ouro',anim:'nada',cor:'padrao',capa:'noite',bio:''},lsObj('divino-perfil'));
+function myProf(){return prof}
+function myProfMini(){return {emoji:prof.emoji,img:prof.img&&prof.img.length<90000?prof.img:'',mold:prof.mold,anim:prof.anim,cor:prof.cor,capa:prof.capa,bio:(prof.bio||'').slice(0,140)}}
+function saveProf(){try{localStorage.setItem('divino-perfil',JSON.stringify(prof))}catch(e){toast('A imagem é grande demais pra guardar. Tente outra menor.')}
+  if(ch){try{ch.track({name:me.name,prof:myProfMini()})}catch(e){}}
+  if(amzOn()&&perfil)sb.from('perfis').update({avatar:(prof.emoji||'').slice(0,8)||null,perfil:myProfMini()}).eq('id',acvUser.id).then(function(){});
+  renderPeople();if(vc.on)renderVc();
+}
+function corOf(c){var x=CORES.filter(function(k){return k[0]===c})[0]||CORES[0];return x[2]}
+function nameHTML(n,p){var c=corOf((p||{}).cor);return c.indexOf('gradient')>=0?'<span class="pn grad" style="background-image:'+c+'">'+DV.esc(n)+'</span>':'<span class="pn" style="color:'+c+'">'+DV.esc(n)+'</span>'}
+function okImg(s){return typeof s==='string'&&(/^data:image\/(webp|png|jpe?g|gif);base64,/.test(s)&&s.length<100000)}
+function avHTMLp(p,name,cls,mine){
+  p=p||{};var inner=okImg(p.img)?'<img src="'+p.img+'" alt="">':DV.esc(p.emoji||((name||'?').trim().charAt(0)||'?').toUpperCase());
+  var m=(MOLDURAS.filter(function(k){return k[0]===p.mold})[0]||['nenhuma'])[0],a=(ANIMS.filter(function(k){return k[0]===p.anim})[0]||['nada'])[0];
+  return '<span class="pav mf-'+m+' ma-'+a+(cls?' '+cls:'')+(mine?' mine':'')+'"><i>'+inner+'</i></span>';
+}
+function profCard(p,name,extra){
+  p=p||{};var capa=(CAPAS.filter(function(k){return k[0]===p.capa})[0]||CAPAS[0])[1];
+  return '<div class="pcard"><div class="pcapa" style="background:'+capa+'"></div><div class="pbody">'+avHTMLp(p,name,'big')+'<div class="pnm">'+nameHTML(name,p)+'</div>'+(p.bio?'<p class="pbio">'+DV.esc(p.bio)+'</p>':'')+(extra||'')+'</div></div>';
+}
+function showProf(pid){
+  var st={};try{st=ch.presenceState()}catch(e){}var x=(st[pid]&&st[pid][0])||{};var mine=pid===me.id;
+  var m=el('div','dv-modal');m.innerHTML='<div class="dv-box" style="width:min(360px,100%)">'+profCard(mine?prof:x.prof,mine?me.name:(x.name||'?'),mine?'<button type="button" class="sm" id="pEditB" data-i="user-round-pen">Editar meu perfil</button>':'')+'</div>';
+  document.body.appendChild(m);DV.paint(m);m.onclick=function(e){if(e.target===m)m.remove()};
+  if(mine)$('pEditB').onclick=function(){m.remove();DV.openSettings('perfil')};
+}
+function imgToData(file,max,cb){
+  var u=URL.createObjectURL(file),im=new Image();
+  im.onload=function(){var k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);var g=c.getContext('2d');g.drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);var d=c.toDataURL('image/webp',.82);if(d.indexOf('data:image/webp')!==0)d=c.toDataURL('image/jpeg',.82);cb(d)};
+  im.onerror=function(){toast('Não consegui abrir essa imagem.')};im.src=u;
+}
+/* aba “Perfil” e “Chamada” nas configurações */
+DV.sections.unshift({id:'perfil',nome:'Perfil',icon:'user-round-pen',render:function(el2){
+  var w=document.createElement('div');w.className='pedit';
+  function draw(){
+    w.innerHTML='<div class="pprev">'+profCard(prof,me.name||'Você')+'</div>'+
+    '<div class="dv-group"><h4>Foto ou emoji</h4><div class="prow"><button type="button" class="ghost sm" id="pImg" data-i="image-plus">Importar foto/GIF</button><button type="button" class="ghost sm" id="pImgX" data-i="x">Tirar foto</button><input id="pEmo" maxlength="4" placeholder="Emoji (ex.: 🦊)" value="'+DV.esc(prof.emoji||'')+'"></div></div>'+
+    '<div class="dv-group"><h4>Moldura</h4><div class="dv-grid sm">'+MOLDURAS.map(function(k){return '<button type="button" class="dv-opt'+(prof.mold===k[0]?' on':'')+'" data-mold="'+k[0]+'"><span class="dv-prev">'+avHTMLp(Object.assign({},prof,{mold:k[0]}),me.name)+'</span><span class="dv-nm">'+k[1]+'</span></button>'}).join('')+'</div></div>'+
+    '<div class="dv-group"><h4>Animação</h4><div class="dv-seg wrap">'+ANIMS.map(function(k){return '<button type="button" class="'+(prof.anim===k[0]?'on':'')+'" data-anim="'+k[0]+'">'+k[1]+'</button>'}).join('')+'</div></div>'+
+    '<div class="dv-group"><h4>Cor do nome</h4><div class="pcols">'+CORES.map(function(k){return '<button type="button" class="pcol'+(prof.cor===k[0]?' on':'')+'" data-cor="'+k[0]+'" title="'+k[1]+'" style="background:'+k[2]+'"></button>'}).join('')+'</div></div>'+
+    '<div class="dv-group"><h4>Capa</h4><div class="pcols">'+CAPAS.map(function(k){return '<button type="button" class="pcapa-b'+(prof.capa===k[0]?' on':'')+'" data-capa="'+k[0]+'" style="background:'+k[1]+'"></button>'}).join('')+'</div></div>'+
+    '<div class="dv-group"><h4>Sobre você</h4><textarea id="pBio" maxlength="140" rows="2" placeholder="Uma frase sua (aparece no seu cartão)">'+DV.esc(prof.bio||'')+'</textarea></div>'+
+    '<input type="file" id="pImgIn" accept="image/*" class="hide">';
+    DV.paint(w);
+    w.querySelector('#pImg').onclick=function(){w.querySelector('#pImgIn').click()};
+    w.querySelector('#pImgX').onclick=function(){prof.img='';saveProf();draw()};
+    w.querySelector('#pImgIn').onchange=function(){var f=this.files[0];if(!f)return;
+      if(/gif$/i.test(f.type)&&f.size<=90000){var fr=new FileReader();fr.onload=function(){prof.img=fr.result;saveProf();draw()};fr.readAsDataURL(f);return}
+      imgToData(f,160,function(d){prof.img=d;saveProf();draw()})};
+    w.querySelector('#pEmo').onchange=function(){prof.emoji=this.value.trim().slice(0,4);saveProf();draw()};
+    w.querySelector('#pBio').onchange=function(){prof.bio=this.value.trim().slice(0,140);saveProf();draw()};
+    [].forEach.call(w.querySelectorAll('[data-mold]'),function(b){b.onclick=function(){prof.mold=b.dataset.mold;saveProf();draw()}});
+    [].forEach.call(w.querySelectorAll('[data-anim]'),function(b){b.onclick=function(){prof.anim=b.dataset.anim;saveProf();draw()}});
+    [].forEach.call(w.querySelectorAll('[data-cor]'),function(b){b.onclick=function(){prof.cor=b.dataset.cor;saveProf();draw()}});
+    [].forEach.call(w.querySelectorAll('[data-capa]'),function(b){b.onclick=function(){prof.capa=b.dataset.capa;saveProf();draw()}});
+  }
+  draw();el2.appendChild(w);
+}});
+DV.sections.push({id:'chamada',nome:'Chamada',icon:'phone',render:function(el2){
+  var p=document.createElement('p');p.className='dv-hint';p.textContent='A chamada é opcional: só entra quem tocar no botão de telefone. O áudio não sobe nem desce sozinho (o controle automático de volume fica desligado).';el2.appendChild(p);
+  var r=document.createElement('div');r.className='dv-row';r.innerHTML='<span class="dv-rt"><b>Volume das vozes <em>'+DV.cfg('vozVol')+'%</em></b><small>Padrão pra todo mundo. Dá pra ajustar cada pessoa tocando na foto dela na chamada.</small></span>';
+  var i=document.createElement('input');i.type='range';i.min=0;i.max=200;i.value=DV.cfg('vozVol');i.className='dv-range';i.oninput=function(){r.querySelector('em').textContent=this.value+'%';DV.setCfg('vozVol',+this.value);Object.keys(vc.peers).forEach(function(k){if(vc.vol[k]==null)vcSetVol(k,null)})};r.appendChild(i);el2.appendChild(r);
+  var s=document.createElement('div');s.className='dv-row';s.innerHTML='<span class="dv-rt"><b>Microfone</b><small>“Fone” tira todo processamento: som mais natural e estável, mas use fone de ouvido pra não dar eco.</small></span>';
+  var sg=document.createElement('div');sg.className='dv-seg';[['padrao','Normal'],['fone','Com fone']].forEach(function(o){var b=document.createElement('button');b.type='button';b.textContent=o[1];if(DV.cfg('vozProc')===o[0])b.className='on';b.onclick=function(){DV.setCfg('vozProc',o[0]);[].forEach.call(sg.children,function(x){x.classList.remove('on')});b.classList.add('on');if(vc.on){toast('Vale na próxima vez que você entrar na chamada.')}};sg.appendChild(b)});s.appendChild(sg);el2.appendChild(s);
+  var t=document.createElement('p');t.className='dv-hint';t.style.marginTop='12px';t.innerHTML='Dica (Windows): se o som do vídeo abaixa quando alguém fala, vá em <b>Painel de Som → Comunicações</b> e marque <b>“Não fazer nada”</b>.';el2.appendChild(t);
+}});
+
+/* ---------- chamada de voz (só pra quem quiser entrar) ----------
+   Áudio estável: sem controle automático de ganho (é ele que faz a voz e o vídeo “subirem e descerem”),
+   volume de cada voz fixo e ajustável por você, Opus sem DTX e com correção de perda. */
+var vc={on:false,ms:null,muted:false,peers:{},ctx:null,vol:{},who:{}};
+function vcCtx(){vc.ctx=vc.ctx||new (window.AudioContext||window.webkitAudioContext)({latencyHint:'playback'});if(vc.ctx.state==='suspended')vc.ctx.resume();return vc.ctx}
+function vcMunge(sdp){
+  return sdp.replace(/a=fmtp:(\d+) (.*minptime.*)/g,function(l,pt,p){if(!/useinbandfec/.test(p))p+=';useinbandfec=1';p=p.replace(/;?usedtx=\d/,'')+';usedtx=0;stereo=0;maxaveragebitrate=40000';return 'a=fmtp:'+pt+' '+p});
+}
+function vcConstraints(){var fone=DV.cfg('vozProc')==='fone';return {audio:{echoCancellation:!fone,noiseSuppression:!fone,autoGainControl:false,channelCount:1,sampleRate:48000}}}
+function vcJoin(){
+  if(vc.on)return;if(!ch){toast('Entre numa sala primeiro.');return}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('Seu navegador não deixa usar o microfone.');return}
+  vcCtx();
+  try{if(navigator.audioSession)navigator.audioSession.type='play-and-record'}catch(e){}
+  navigator.mediaDevices.getUserMedia(vcConstraints()).then(function(ms){
+    vc.ms=ms;vc.on=true;vc.muted=false;
+    var tr=ms.getAudioTracks()[0];try{tr.contentHint='speech'}catch(e){}
+    /* medidor da sua voz (só pra mostrar quando você fala) */
+    try{var src=vc.ctx.createMediaStreamSource(ms),an=vc.ctx.createAnalyser();an.fftSize=512;src.connect(an);vc.myAn=an}catch(e){}
+    send({t:'vc',k:'join',mute:false,prof:myProfMini()});sys('Você entrou na chamada 🎙');renderVc();keepAlive(true);
+  }).catch(function(e){toast(e&&e.name==='NotAllowedError'?'O microfone foi bloqueado. Libere nas permissões do site.':'Não consegui abrir o microfone.')});
+}
+function vcLeave(silent){
+  if(!vc.on)return;vc.on=false;
+  Object.keys(vc.peers).forEach(vcDrop);
+  if(vc.ms)vc.ms.getTracks().forEach(function(t){t.stop()});vc.ms=null;vc.myAn=null;
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+  if(!silent)send({t:'vc',k:'leave'});vc.who={};renderVc();keepAlive(false);
+}
+function vcDrop(pid){var p=vc.peers[pid];if(!p)return;try{p.pc.close()}catch(e){}try{p.g&&p.g.disconnect()}catch(e){}if(p.a){p.a.srcObject=null;p.a.remove()}delete vc.peers[pid]}
+function vcPeer(pid){
+  if(vc.peers[pid])return vc.peers[pid];
+  var pc=new RTCPeerConnection({iceServers:ICE}),p={pc:pc,a:null,g:null,an:null,rd:false,ice:[]};vc.peers[pid]=p;
+  vc.ms.getTracks().forEach(function(t){pc.addTrack(t,vc.ms)});
+  pc.onicecandidate=function(e){if(e.candidate)send({t:'vc',k:'ice',to:pid,d:e.candidate.toJSON?e.candidate.toJSON():e.candidate})};
+  pc.onconnectionstatechange=function(){if(pc.connectionState==='failed'){vcDrop(pid);if(vc.on&&me.id<pid)setTimeout(function(){vcCall(pid)},1500)}renderVc()};
+  pc.ontrack=function(e){
+    var st=e.streams[0]||new MediaStream([e.track]);
+    /* o Chrome só entrega o áudio pro WebAudio se ele estiver num elemento de áudio (mudo) */
+    var a=new Audio();a.srcObject=st;a.muted=true;a.autoplay=true;a.playsInline=true;a.style.display='none';document.body.appendChild(a);var r=a.play();if(r&&r.catch)r.catch(function(){});
+    var c=vcCtx(),s=c.createMediaStreamSource(st),g=c.createGain(),an=c.createAnalyser();an.fftSize=512;
+    g.gain.value=vcVolOf(pid);s.connect(an);s.connect(g);g.connect(c.destination);
+    p.a=a;p.g=g;p.an=an;renderVc();
+  };
+  return p;
+}
+function vcRd(p){p.rd=true;p.ice.splice(0).forEach(function(c){p.pc.addIceCandidate(c).catch(function(){})})}
+function vcVolOf(pid){var v=vc.vol[pid];if(v==null)v=DV.cfg('vozVol');return Math.max(0,Math.min(2,v/100))}
+function vcSetVol(pid,v){vc.vol[pid]=v;var p=vc.peers[pid];if(p&&p.g){var c=vcCtx();p.g.gain.setTargetAtTime(vcVolOf(pid),c.currentTime,.05)}}
+function vcCall(pid){
+  var p=vcPeer(pid);
+  p.pc.createOffer().then(function(o){o.sdp=vcMunge(o.sdp);return p.pc.setLocalDescription(o).then(function(){send({t:'vc',k:'offer',to:pid,d:{type:o.type,sdp:o.sdp}})})}).catch(function(e){console.warn('vc offer',e)});
+}
+function vcMsg(m){
+  if(m.to&&m.to!==me.id)return;var pid=m.from;
+  if(m.k==='join'||m.k==='here'){vc.who[pid]={name:m.name,mute:!!m.mute,prof:m.prof};if(m.k==='join'){sys((m.name||'Alguém')+' entrou na chamada 🎙');if(vc.on)send({t:'vc',k:'here',to:pid,mute:vc.muted,prof:myProfMini()})}if(vc.on&&me.id<pid&&!vc.peers[pid])vcCall(pid);renderVc();return}
+  if(m.k==='leave'){delete vc.who[pid];vcDrop(pid);renderVc();return}
+  if(m.k==='mute'){if(vc.who[pid])vc.who[pid].mute=!!m.v;renderVc();return}
+  if(!vc.on)return;
+  if(m.k==='offer'){var p=vcPeer(pid);p.pc.setRemoteDescription(m.d).then(function(){vcRd(p);return p.pc.createAnswer()}).then(function(a){a.sdp=vcMunge(a.sdp);return p.pc.setLocalDescription(a).then(function(){send({t:'vc',k:'answer',to:pid,d:{type:a.type,sdp:a.sdp}})})}).catch(function(e){console.warn('vc ans',e)});return}
+  if(m.k==='answer'){var q=vc.peers[pid];if(q)q.pc.setRemoteDescription(m.d).then(function(){vcRd(q)}).catch(function(){});return}
+  if(m.k==='ice'){var r=vc.peers[pid]||vcPeer(pid);if(r.rd)r.pc.addIceCandidate(m.d).catch(function(){});else r.ice.push(m.d);return}
+}
+function vcMute(v){
+  if(!vc.on)return;vc.muted=v==null?!vc.muted:!!v;
+  if(vc.ms)vc.ms.getAudioTracks().forEach(function(t){t.enabled=!vc.muted});
+  send({t:'vc',k:'mute',v:vc.muted});renderVc();toast(vc.muted?'Microfone desligado':'Microfone ligado',1500);
+}
+function renderVc(){
+  var d=$('vcDock'),b=$('vcBtn');
+  b.classList.toggle('on',vc.on);b.title=vc.on?'Sair da chamada':'Entrar na chamada de voz';
+  var others=Object.keys(vc.who).filter(function(k){return k!==me.id});
+  var badge=$('vcCount');badge.textContent=others.length?others.length:'';badge.classList.toggle('hide',!others.length||vc.on);
+  if(!vc.on){d.classList.add('hide');return}
+  d.classList.remove('hide');
+  var h='<div class="vc-ppl">'+avHTMLp(myProf(),me.name,'vc-me',true)+others.map(function(k){var w=vc.who[k];return '<button type="button" class="vc-p" data-vp="'+k+'" title="'+DV.esc(w.name||'')+'">'+avHTMLp(w.prof,w.name,'vc-'+k)+(w.mute?'<i class="vc-mic">'+DV.icon('mic-off')+'</i>':'')+'</button>'}).join('')+'</div>';
+  h+='<button type="button" class="vc-b'+(vc.muted?' off':'')+'" id="vcMuteB" title="Mutar/desmutar (M)">'+DV.icon(vc.muted?'mic-off':'mic')+'</button><button type="button" class="vc-b end" id="vcEndB" title="Sair da chamada">'+DV.icon('phone-off')+'</button>';
+  d.innerHTML=h;
+  $('vcMuteB').onclick=function(){vcMute()};$('vcEndB').onclick=function(){vcLeave()};
+  [].forEach.call(d.querySelectorAll('[data-vp]'),function(x){x.onclick=function(e){vcVolPop(x.dataset.vp,x)}});
+}
+function vcVolPop(pid,anchor){
+  var old=$('vcPop');if(old){old.remove();if(old.dataset.p===pid)return}
+  var w=vc.who[pid]||{},v=vc.vol[pid]==null?DV.cfg('vozVol'):vc.vol[pid];
+  var p=el('div','vc-pop');p.id='vcPop';p.dataset.p=pid;
+  p.innerHTML='<b>'+DV.esc(w.name||'Voz')+'</b><small>Volume da voz (só pra você)</small><div class="vc-vr">'+DV.icon('volume-2')+'<input type="range" min="0" max="200" value="'+v+'"><em>'+v+'%</em></div>';
+  var r=p.querySelector('input');r.style.setProperty('--p',(v/2)+'%');
+  r.oninput=function(){vcSetVol(pid,+this.value);p.querySelector('em').textContent=this.value+'%';this.style.setProperty('--p',(this.value/2)+'%')};
+  $('vcDock').appendChild(p);
+  setTimeout(function(){document.addEventListener('pointerdown',function f(e){if(!p.contains(e.target)&&e.target!==anchor){p.remove();document.removeEventListener('pointerdown',f)}})},0);
+}
+/* anel de quem está falando */
+setInterval(function(){
+  if(!vc.on)return;var buf=new Uint8Array(256);
+  function lvl(an){if(!an)return 0;an.getByteTimeDomainData(buf);var s=0;for(var i=0;i<buf.length;i++){var x=(buf[i]-128)/128;s+=x*x}return Math.sqrt(s/buf.length)}
+  var me1=document.querySelector('#vcDock .vc-me');if(me1)me1.classList.toggle('talk',!vc.muted&&lvl(vc.myAn)>.035);
+  Object.keys(vc.peers).forEach(function(k){var e=document.querySelector('#vcDock .vc-'+CSS.escape(k));if(e)e.classList.toggle('talk',lvl(vc.peers[k].an)>.035)});
+},180);
+$('vcBtn').onclick=function(){vc.on?vcLeave():vcJoin()};
+document.addEventListener('keydown',function(e){if(vc.on&&(e.key==='m'||e.key==='M')&&!/INPUT|TEXTAREA/.test((document.activeElement||{}).tagName||''))vcMute()});
+
+/* ---------- manter a sala viva (tela acesa + não congelar em segundo plano) ---------- */
+var kaWl=null,kaCtx=null,kaNode=null;
+function kaWant(){return !!(vc.on||(code&&DV.cfg('acordado')))}
+function keepAlive(){
+  var want=kaWant();
+  /* tela acesa enquanto está na sala */
+  if(want&&!document.hidden&&!kaWl&&navigator.wakeLock){navigator.wakeLock.request('screen').then(function(l){kaWl=l;l.addEventListener('release',function(){kaWl=null})}).catch(function(){})}
+  if(!want&&kaWl){try{kaWl.release()}catch(e){}kaWl=null}
+  /* em segundo plano o navegador congela abas mudas: um chiado inaudível (-67 dB) mantém a sala conectada */
+  if(want&&!kaCtx){try{kaCtx=new (window.AudioContext||window.webkitAudioContext)();var b=kaCtx.createBuffer(1,kaCtx.sampleRate,kaCtx.sampleRate),d=b.getChannelData(0);for(var i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*.0008;kaNode=kaCtx.createBufferSource();kaNode.buffer=b;kaNode.loop=true;kaNode.connect(kaCtx.destination);kaNode.start();kaCtx.suspend()}catch(e){kaCtx=null}}
+  if(kaCtx){var vidOn=false;try{vidOn=!!(cur&&cur.el&&cur.el.tagName==='VIDEO'&&!cur.el.paused)}catch(e){}if(want&&document.hidden&&!vidOn)kaCtx.resume().catch(function(){});else kaCtx.suspend().catch(function(){})}
+  if(!want&&kaCtx){try{kaNode.stop();kaCtx.close()}catch(e){}kaCtx=null;kaNode=null}
+}
+document.addEventListener('visibilitychange',keepAlive);
+DV.on('cfg',function(k){if(k==='acordado')keepAlive()});
+DV.sections.push({id:'sala',nome:'Sala',icon:'radio',render:function(el2){
+  var r=document.createElement('label');r.className='dv-row';r.innerHTML='<span class="dv-rt"><b>Manter a sala viva</b><small>Deixa a tela acesa e evita que o navegador feche a conexão quando você troca de app. Gasta um pouquinho mais de bateria.</small></span><input type="checkbox" class="dv-sw"'+(DV.cfg('acordado')?' checked':'')+'>';
+  r.querySelector('input').onchange=function(){DV.setCfg('acordado',this.checked)};el2.appendChild(r);
+  var p=document.createElement('p');p.className='dv-hint';p.style.marginTop='10px';p.textContent='No iPhone, o Safari ainda pausa o site depois de um tempo bloqueado; ao voltar, a sala reconecta sozinha no mesmo ponto.';el2.appendChild(p);
+}});
+
+/* ---------- câmera ao vivo (funciona no celular; celular não deixa site capturar a tela) ---------- */
+var camFace='environment';
+function camShare(face){
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){toast('Seu navegador não deixa usar a câmera.');return}
+  if(!window.RTCPeerConnection){toast('Seu navegador não suporta transmissão.');return}
+  camFace=face||camFace;
+  /* leve: 720p a 24 quadros; o som vai pela chamada (se você estiver nela) */
+  var cons={video:{facingMode:{ideal:camFace},width:{ideal:1280},height:{ideal:720},frameRate:{ideal:24,max:30}},audio:vc.on?false:{echoCancellation:true,noiseSuppression:false,autoGainControl:false}};
+  navigator.mediaDevices.getUserMedia(cons).then(function(ms){
+    loadGen++;lPause2();
+    if(cur){try{cur.destroy()}catch(e){}cur=null;curUrl=''}
+    stopReceiving();clearSubs();$('tap').classList.add('hide');var host=$('host');
+    host.querySelectorAll('video,audio,iframe').forEach(function(x){try{if(x.pause)x.pause();x.src='';x.remove()}catch(e){}});
+    host.textContent='';
+    cur=makeHostTab(ms,host);cur.cam=true;cur.play=cur.pause=cur.seek=function(){};
+    if(camFace==='user')cur.el.style.transform='scaleX(-1)';
+    hosting=true;want=true;nowLabel='Câmera de '+me.name;hostSid=rid(6);setAlt(false);lastMain=null;curUrl='local:'+me.id;
+    send({t:'stream',fname:'câmera',sid:hostSid,alt:false});
+    sys('Você está mostrando a câmera 📷');strInfo('Aguardando a outra pessoa…');ui();
+    var fl=el('button','icbtn cam-flip');fl.type='button';fl.title='Virar câmera';fl.innerHTML=DV.icon('rotate-cw');fl.onclick=function(e){e.stopPropagation();camShare(camFace==='user'?'environment':'user')};host.appendChild(fl);
+  }).catch(function(e){toast(e&&e.name==='NotAllowedError'?'A câmera foi bloqueada. Libere nas permissões do site.':'Não consegui abrir a câmera.')});
+}
+$('camBtn').onclick=function(){camShare()};
+
+/* ---------- contagem 3-2-1 sincronizada ---------- */
+var cdOn=false;
+function runCd(who,mine){
+  if(cdOn)return;cdOn=true;var o=el('div','cd-ov');document.body.appendChild(o);var n=3;
+  o.innerHTML='<small>'+DV.esc(mine?'Contagem':who+' começou a contagem')+'</small><b>3</b>';
+  var t=setInterval(function(){n--;if(n>0){o.querySelector('b').textContent=n;o.querySelector('b').style.animation='none';void o.offsetWidth;o.querySelector('b').style.animation=''}else{clearInterval(t);o.querySelector('b').textContent='▶';setTimeout(function(){o.remove();cdOn=false},700);if(mine&&cur&&!want&&!cur.cam)lPlay()}},1000);
+}
+$('bCd').onclick=function(){if(!ch)return;if(cdOn)return;send({t:'cd'});sys('Você começou a contagem: no fim o vídeo dá play pra todos.');runCd(me.name,true)};
+
+/* ---------- enquete rápida ---------- */
+var polls={};
+function pollNew(){
+  var m=el('div','dv-modal');m.innerHTML='<div class="dv-box" style="width:min(400px,100%)"><div class="dv-head"><b>'+DV.icon('vote')+' Enquete rápida</b><button type="button" class="dv-x">'+DV.icon('x')+'</button></div><div class="dv-body" style="display:grid;gap:10px"><input id="pqQ" maxlength="90" placeholder="Pergunta (ex.: Qual ep agora?)"><textarea id="pqO" rows="4" maxlength="200" placeholder="Uma opção por linha (2 a 5)">Sim\nNão</textarea><button type="button" id="pqGo" data-i="send">Mandar pra sala</button></div></div>';
+  document.body.appendChild(m);DV.paint(m);$('pqQ').focus();
+  var close=function(){m.remove()};m.querySelector('.dv-x').onclick=close;m.onclick=function(e){if(e.target===m)close()};
+  $('pqGo').onclick=function(){var q=$('pqQ').value.trim(),os=$('pqO').value.split('\n').map(function(x){return x.trim().slice(0,40)}).filter(Boolean).slice(0,5);if(!q||os.length<2){toast('Escreva a pergunta e pelo menos 2 opções.');return}var id=rid(6);polls[id]={q:q,o:os,v:{}};send({t:'poll',id:id,q:q,o:os});pollCard(id,me.name);close()};
+}
+function pollCard(id,who){
+  var p=polls[id];if(!p)return;var box=$('chat'),d=el('div','poll');d.id='poll-'+id;box.appendChild(d);pollDraw(id);box.scrollTop=box.scrollHeight;
+}
+function pollDraw(id){
+  var p=polls[id],d=$('poll-'+id);if(!p||!d)return;
+  var tot=Object.keys(p.v).length,mine=p.v[me.id];
+  d.innerHTML='<b>'+DV.icon('vote')+DV.esc(p.q)+'</b>'+p.o.map(function(o,i){var c=Object.keys(p.v).filter(function(k){return p.v[k]===i}).length,pc=tot?Math.round(c*100/tot):0;return '<button type="button" class="poll-o'+(mine===i?' on':'')+'" data-i2="'+i+'"><i style="width:'+pc+'%"></i><span>'+DV.esc(o)+'</span><em>'+c+'</em></button>'}).join('')+'<small>'+tot+(tot===1?' voto':' votos')+'</small>';
+  [].forEach.call(d.querySelectorAll('[data-i2]'),function(b){b.onclick=function(){var i=+b.dataset.i2;p.v[me.id]=i;send({t:'vote',id:id,i:i});pollDraw(id)}});
+}
+$('bPoll').onclick=function(){if(ch)pollNew()};
+
+/* ---------- criar conta aqui mesmo ---------- */
+var lgMode='entrar';
+function lgSet(mode){
+  lgMode=mode;var up=mode==='criar';
+  $('lgTitle').textContent=up?'✦ CRIAR SUA CONTA':'🔑 ENTRAR NA SUA CONTA';
+  $('lgHint').textContent=up?'A mesma conta serve aqui e na Sacra Torre. Com ela você tem amigos, perfil salvo e figurinhas.':'A mesma conta da Sacra Torre de Plêiades. Pra só assistir não precisa.';
+  $('lgGo').textContent=up?'Criar conta':'Entrar';$('lgPw').autocomplete=up?'new-password':'current-password';
+  $('lgSwap').innerHTML=up?'Já tem conta? <b>Entrar</b>':'Ainda não tem conta? <b>Criar agora</b>';$('lgErr').textContent='';$('lgErr').style.color='';
+}
+$('lgSwap').onclick=function(){lgSet(lgMode==='criar'?'entrar':'criar')};
+var lgGoOld=$('lgGo').onclick;
+$('lgGo').onclick=function(){
+  if(lgMode!=='criar')return lgGoOld.call(this);
+  var m=$('lgMail').value.trim(),pw=$('lgPw').value;
+  if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m)){$('lgErr').textContent='Digite um e-mail válido.';return}
+  if(pw.length<6){$('lgErr').textContent='A senha precisa ter pelo menos 6 caracteres.';return}
+  $('lgGo').disabled=true;
+  sb.auth.signUp({email:m,password:pw,options:{emailRedirectTo:location.origin+location.pathname}}).then(function(r){
+    $('lgGo').disabled=false;
+    if(r.error){$('lgErr').textContent=/already|registered/i.test(r.error.message)?'Esse e-mail já tem conta. Toque em “Entrar”.':/rate|seconds/i.test(r.error.message)?'Muitas tentativas. Espere um minutinho.':r.error.message;return}
+    if(r.data&&r.data.session){$('logM').classList.add('hide');toast('Conta criada ✦ Bem-vindo(a)!');lgSet('entrar');if(acvAfter){var f=acvAfter;acvAfter=null;setTimeout(f,200)}return}
+    $('lgErr').style.color='var(--ok)';$('lgErr').textContent='Quase lá: abra o e-mail que mandamos pra '+m+' e toque no link pra confirmar. Depois é só entrar.';
+  });
+};
+function openLogin(mode,after){acvAfter=after||null;lgSet(mode||'entrar');$('logM').classList.remove('hide');setTimeout(function(){$('lgMail').focus()},50)}
+
+
 })();
 </script>
 <script>if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(function(){})});</script>

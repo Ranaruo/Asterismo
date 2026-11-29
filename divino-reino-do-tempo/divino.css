@@ -69,7 +69,18 @@ html.leve .dv-modal{-webkit-backdrop-filter:none;backdrop-filter:none;background
 .dv-link span{flex:1;display:flex;flex-direction:column;gap:2px}
 .dv-link small{color:var(--muted);font-size:12px}
 
-.dv-foot{position:relative;z-index:1;display:flex;flex-direction:column;align-items:center;gap:10px;padding:26px 14px calc(26px + env(safe-area-inset-bottom));color:var(--muted);font-size:12px;letter-spacing:.06em}
-.dv-fbtn{display:inline-flex;align-items:center;gap:9px;padding:12px 20px;border-radius:99px;text-decoration:none;font-weight:600;font-size:14px;letter-spacing:0;color:var(--star);background:rgba(var(--goldrgb),.1);border:1px solid rgba(var(--goldrgb),.4);box-shadow:0 0 22px rgba(var(--goldrgb),.12)}
-.dv-fbtn:hover{background:rgba(var(--goldrgb),.18)}
-.dv-fbtn .ic{color:var(--gold);width:20px;height:20px}.dv-fbtn small{color:var(--muted);font-weight:400}
+.dv-foot{display:none}
+/* atalho discreto pra Sacra Torre: um pontinho no canto */
+.dv-sacra{position:fixed;left:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:5;width:30px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:9px;color:var(--gold);opacity:.28;background:rgba(255,255,255,.03);border:1px solid rgba(var(--goldrgb),.18);transition:opacity .2s,transform .2s}
+.dv-sacra:hover,.dv-sacra:focus-visible{opacity:.9;transform:translateY(-1px)}
+.dv-sacra .ic{width:15px;height:15px}
+@media(max-width:700px){.dv-sacra{opacity:.18;width:26px;height:26px}}
+#dvFundo{position:fixed;inset:0;z-index:0;pointer-events:none;background-size:cover;background-position:center;filter:saturate(1.05)}
+#dvFundo::after{content:"";position:absolute;inset:0;background:radial-gradient(ellipse at center,transparent 30%,rgba(5,4,20,.7))}
+/* botões lapidados: cantos cortados em diagonal, borda em degradê e um brilho fino no topo */
+body[data-btn=lapidado] button:not([class]),body[data-btn=lapidado] button.sm:not(.icbtn):not(.dv-opt),body[data-btn=lapidado] button.ghost,body[data-btn=lapidado] .btn-gold{border-radius:14px 4px 14px 4px;box-shadow:inset 0 1px 0 rgba(255,255,255,.22),0 4px 14px -6px rgba(0,0,0,.6)}
+body[data-btn=lapidado] .icbtn{border-radius:12px 4px 12px 4px;background:linear-gradient(rgba(20,16,52,.85),rgba(20,16,52,.85)) padding-box,linear-gradient(135deg,rgba(var(--goldrgb),.55),rgba(var(--lilacrgb),.25) 50%,rgba(var(--goldrgb),.4)) border-box;border:1px solid transparent}
+body[data-btn=lapidado] .icbtn:hover{background:linear-gradient(rgba(var(--lilacrgb),.22),rgba(var(--lilacrgb),.22)) padding-box,linear-gradient(135deg,var(--gold),var(--lilac)) border-box}
+body[data-btn=redondo] button:not([class]),body[data-btn=redondo] button.sm:not(.icbtn):not(.dv-opt),body[data-btn=redondo] button.ghost,body[data-btn=redondo] .btn-gold{border-radius:99px}
+body[data-btn=redondo] .icbtn{border-radius:50%}
+.icbtn.on{color:#1b1440;background:linear-gradient(135deg,var(--gold),var(--lilac))!important;border-color:transparent}
