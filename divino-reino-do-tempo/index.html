@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Chamado da Bruxa · Divino Reino do Tempo</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1a1248"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Divino Reino"><link rel="icon" type="image/png" sizes="32x32" href="estrela-32.png?v=2"><link rel="icon" type="image/png" sizes="192x192" href="estrela-192.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="divino.css?v=3">
+<link rel="stylesheet" href="divino.css?v=4">
 <script src="divino.js?v=2"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -163,7 +163,7 @@ body.pfsOn{overflow:hidden}
 /* abaixo do player */
 .nowbar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:14px 2px 12px}
 .nowbar h2{font-family:Cinzel,serif;font-size:18px;margin:0;color:var(--star);letter-spacing:.04em;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:12px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
 .tabs::-webkit-scrollbar{display:none}
 .tabs button{background:rgba(255,255,255,.05);border:1px solid var(--panel-b);border-radius:99px;padding:8px 14px;font-size:13px;font-weight:600;color:var(--soft)}
 .tabs button.on{background:linear-gradient(135deg,rgba(var(--a1rgb),.55),rgba(var(--a2rgb),.45));color:#fff;border-color:rgba(var(--lilacrgb),.6);box-shadow:0 0 16px rgba(var(--vrgb),.35)}
@@ -331,6 +331,7 @@ body.dv-leve .pav,body.dv-leve .pav>i{animation:none!important}
 .vc-b{width:42px;height:42px;padding:0!important;border-radius:14px 4px 14px 4px!important;background:rgba(255,255,255,.08)!important;border:1px solid var(--panel-b)!important}
 .vc-b .ic{width:20px;height:20px}.vc-b.off{background:#ef4444!important;color:#fff}.vc-b.end{background:linear-gradient(135deg,#ef4444,#b91c1c)!important;color:#fff}
 .vc-pop{position:absolute;bottom:calc(100% + 10px);left:0;min-width:230px;display:flex;flex-direction:column;gap:4px;padding:12px;border-radius:14px;background:rgba(14,11,40,.96);border:1px solid var(--panel-b)}
+.vc-silb{width:100%;margin:4px 0 6px;background:rgba(239,68,68,.16)!important;border:1px solid rgba(239,68,68,.45)!important;color:#fecaca}.vc-silb.on{background:rgba(52,211,153,.15)!important;border-color:rgba(52,211,153,.5)!important;color:#bbf7d0}.vc-mic.sil{background:#64748b}
 .vc-pop small{color:var(--muted);font-size:11px}.vc-vr{display:flex;align-items:center;gap:8px}.vc-vr em{font-style:normal;font-size:12px;min-width:38px;text-align:right}
 /* câmera */
 .cam-flip{position:absolute;right:12px;top:12px;z-index:3}
@@ -365,7 +366,7 @@ body[data-barra=arco] #seek::-moz-range-progress{background:linear-gradient(90de
 <div class="wrap">
 
   <!-- ENTRADA -->
-  <div class="joinTop" id="joinTop"><nav class="nav" id="joinNav"><a href="./" class="on" data-i="bola-cristal">Chamado da Bruxa</a><a href="biblioteca.html" data-i="grimorio">Biblioteca Proibida</a></nav><button class="icbtn" id="cfgBtn2" data-i="settings" title="Configurações" aria-label="Configurações"></button></div>
+  <div class="joinTop" id="joinTop"><nav class="nav" id="joinNav"><a href="./" class="on" data-i="bola-cristal">Chamado da Bruxa</a><a href="biblioteca.html" data-i="grimorio">Biblioteca Proibida</a><a href="conclave.html" data-i="message-circle">Conclave</a></nav><button class="icbtn" id="cfgBtn2" data-i="settings" title="Configurações" aria-label="Configurações"></button></div>
   <div id="join" class="card">
     <div class="orb"><i></i></div>
     <h1>Chamado da Bruxa</h1>
@@ -385,7 +386,7 @@ body[data-barra=arco] #seek::-moz-range-progress{background:linear-gradient(90de
   <div id="room" class="hide">
     <div class="hdr">
       <a class="logo" href="./" style="text-decoration:none;color:inherit"><svg viewBox="0 0 40 40"><defs><radialGradient id="lg" cx=".35" cy=".3"><stop offset="0" stop-color="#fff3d1"/><stop offset=".5" stop-color="#9c8cff"/><stop offset="1" stop-color="#2a1f7a"/></radialGradient></defs><circle cx="20" cy="20" r="11" fill="url(#lg)"/><ellipse cx="20" cy="21" rx="18" ry="5" fill="none" stroke="#f4d58d" stroke-width="1.6" transform="rotate(-16 20 21)"/><circle cx="33" cy="7" r="1.6" fill="#fff6d6"/><circle cx="6" cy="9" r="1" fill="#fff6d6"/></svg><div><b>Divino Reino do Tempo</b><small>assistir e ler juntos</small></div></a>
-      <nav class="nav"><a href="./" class="on" data-i="bola-cristal">Chamado da Bruxa</a><a href="biblioteca.html" data-i="grimorio">Biblioteca Proibida</a></nav>
+      <nav class="nav"><a href="./" class="on" data-i="bola-cristal">Chamado da Bruxa</a><a href="biblioteca.html" data-i="grimorio">Biblioteca Proibida</a><a href="conclave.html" data-i="message-circle">Conclave</a></nav>
       <div class="hdr-room">
         <span class="chip code" title="Código da sala"><span class="dot off" id="rDot"></span><span id="rCode"></span></span>
         <span class="hint" id="rConn" style="font-size:12px">conectando…</span>
@@ -2762,7 +2763,7 @@ function enter(c){
   var myCh=ch;
   ch.subscribe(function(status){
     if(ch!==myCh)return;
-    if(status==='SUBSCRIBED'){connOk=true;setConn(true,'conectado');ch.track({name:me.name,prof:myProfMini()});send({t:'req'})}
+    if(status==='SUBSCRIBED'){connOk=true;setConn(true,'conectado');ch.track({name:me.name,prof:myProfMini()});send({t:'req'});var ab=null;try{ab=sessionStorage.getItem('divino-abrir');sessionStorage.removeItem('divino-abrir')}catch(e){}if(ab)setTimeout(function(){$('url').value=ab;$('urlGo').click()},900)}
     else if(status==='CHANNEL_ERROR'||status==='TIMED_OUT'||status==='CLOSED'){connOk=false;setConn(false,'reconectando…');scheduleRejoin()}
   });
 }
@@ -2853,8 +2854,10 @@ function profCard(p,name,extra){
 }
 function showProf(pid){
   var st={};try{st=ch.presenceState()}catch(e){}var x=(st[pid]&&st[pid][0])||{};var mine=pid===me.id;
-  var m=el('div','dv-modal');m.innerHTML='<div class="dv-box" style="width:min(360px,100%)">'+profCard(mine?prof:x.prof,mine?me.name:(x.name||'?'),mine?'<button type="button" class="sm" id="pEditB" data-i="user-round-pen">Editar meu perfil</button>':'')+'</div>';
+  var silB=(!mine&&vc.on&&vc.who[pid])?'<button type="button" class="sm vc-silb'+(vc.sil[pid]?' on':'')+'" id="pSilB">'+DV.icon(vc.sil[pid]?'volume-2':'volume-x')+(vc.sil[pid]?'Voltar a ouvir':'Silenciar a voz pra mim')+'</button>':'';
+  var m=el('div','dv-modal');m.innerHTML='<div class="dv-box" style="width:min(360px,100%)">'+profCard(mine?prof:x.prof,mine?me.name:(x.name||'?'),mine?'<button type="button" class="sm" id="pEditB" data-i="user-round-pen">Editar meu perfil</button>':silB)+'</div>';
   document.body.appendChild(m);DV.paint(m);m.onclick=function(e){if(e.target===m)m.remove()};
+  if($('pSilB'))$('pSilB').onclick=function(){vcSil(pid);m.remove()};
   if(mine)$('pEditB').onclick=function(){m.remove();DV.openSettings('perfil')};
 }
 function imgToData(file,max,cb){
@@ -2901,7 +2904,7 @@ DV.sections.push({id:'chamada',nome:'Chamada',icon:'phone',render:function(el2){
 /* ---------- chamada de voz (só pra quem quiser entrar) ----------
    Áudio estável: sem controle automático de ganho (é ele que faz a voz e o vídeo “subirem e descerem”),
    volume de cada voz fixo e ajustável por você, Opus sem DTX e com correção de perda. */
-var vc={on:false,ms:null,muted:false,peers:{},ctx:null,vol:{},who:{}};
+var vc={on:false,ms:null,muted:false,peers:{},ctx:null,vol:{},who:{},sil:{}};
 function vcCtx(){vc.ctx=vc.ctx||new (window.AudioContext||window.webkitAudioContext)({latencyHint:'playback'});if(vc.ctx.state==='suspended')vc.ctx.resume();return vc.ctx}
 function vcMunge(sdp){
   return sdp.replace(/a=fmtp:(\d+) (.*minptime.*)/g,function(l,pt,p){if(!/useinbandfec/.test(p))p+=';useinbandfec=1';p=p.replace(/;?usedtx=\d/,'')+';usedtx=0;stereo=0;maxaveragebitrate=40000';return 'a=fmtp:'+pt+' '+p});
@@ -2945,8 +2948,9 @@ function vcPeer(pid){
   return p;
 }
 function vcRd(p){p.rd=true;p.ice.splice(0).forEach(function(c){p.pc.addIceCandidate(c).catch(function(){})})}
-function vcVolOf(pid){var v=vc.vol[pid];if(v==null)v=DV.cfg('vozVol');return Math.max(0,Math.min(2,v/100))}
-function vcSetVol(pid,v){vc.vol[pid]=v;var p=vc.peers[pid];if(p&&p.g){var c=vcCtx();p.g.gain.setTargetAtTime(vcVolOf(pid),c.currentTime,.05)}}
+function vcVolOf(pid){if(vc.sil[pid])return 0;var v=vc.vol[pid];if(v==null)v=DV.cfg('vozVol');return Math.max(0,Math.min(2,v/100))}
+function vcSetVol(pid,v){if(v!=null)vc.vol[pid]=v;var p=vc.peers[pid];if(p&&p.g){var c=vcCtx();p.g.gain.setTargetAtTime(vcVolOf(pid),c.currentTime,.05)}}
+function vcSil(pid,v){vc.sil[pid]=v==null?!vc.sil[pid]:!!v;vcSetVol(pid,vc.vol[pid]==null?null:vc.vol[pid]);renderVc();toast(vc.sil[pid]?'Você silenciou '+((vc.who[pid]||{}).name||'essa pessoa')+' (só pra você)':'Voz de '+((vc.who[pid]||{}).name||'essa pessoa')+' de volta',1800)}
 function vcCall(pid){
   var p=vcPeer(pid);
   p.pc.createOffer().then(function(o){o.sdp=vcMunge(o.sdp);return p.pc.setLocalDescription(o).then(function(){send({t:'vc',k:'offer',to:pid,d:{type:o.type,sdp:o.sdp}})})}).catch(function(e){console.warn('vc offer',e)});
@@ -2973,7 +2977,7 @@ function renderVc(){
   var badge=$('vcCount');badge.textContent=others.length?others.length:'';badge.classList.toggle('hide',!others.length||vc.on);
   if(!vc.on){d.classList.add('hide');return}
   d.classList.remove('hide');
-  var h='<div class="vc-ppl">'+avHTMLp(myProf(),me.name,'vc-me',true)+others.map(function(k){var w=vc.who[k];return '<button type="button" class="vc-p" data-vp="'+k+'" title="'+DV.esc(w.name||'')+'">'+avHTMLp(w.prof,w.name,'vc-'+k)+(w.mute?'<i class="vc-mic">'+DV.icon('mic-off')+'</i>':'')+'</button>'}).join('')+'</div>';
+  var h='<div class="vc-ppl">'+avHTMLp(myProf(),me.name,'vc-me',true)+others.map(function(k){var w=vc.who[k];return '<button type="button" class="vc-p" data-vp="'+k+'" title="'+DV.esc(w.name||'')+'">'+avHTMLp(w.prof,w.name,'vc-'+k)+(vc.sil[k]?'<i class="vc-mic sil">'+DV.icon('volume-x')+'</i>':w.mute?'<i class="vc-mic">'+DV.icon('mic-off')+'</i>':'')+'</button>'}).join('')+'</div>';
   h+='<button type="button" class="vc-b'+(vc.muted?' off':'')+'" id="vcMuteB" title="Mutar/desmutar (M)">'+DV.icon(vc.muted?'mic-off':'mic')+'</button><button type="button" class="vc-b end" id="vcEndB" title="Sair da chamada">'+DV.icon('phone-off')+'</button>';
   d.innerHTML=h;
   $('vcMuteB').onclick=function(){vcMute()};$('vcEndB').onclick=function(){vcLeave()};
@@ -2983,9 +2987,10 @@ function vcVolPop(pid,anchor){
   var old=$('vcPop');if(old){old.remove();if(old.dataset.p===pid)return}
   var w=vc.who[pid]||{},v=vc.vol[pid]==null?DV.cfg('vozVol'):vc.vol[pid];
   var p=el('div','vc-pop');p.id='vcPop';p.dataset.p=pid;
-  p.innerHTML='<b>'+DV.esc(w.name||'Voz')+'</b><small>Volume da voz (só pra você)</small><div class="vc-vr">'+DV.icon('volume-2')+'<input type="range" min="0" max="200" value="'+v+'"><em>'+v+'%</em></div>';
+  p.innerHTML='<b>'+DV.esc(w.name||'Voz')+'</b><button type="button" class="vc-silb'+(vc.sil[pid]?' on':'')+'">'+DV.icon(vc.sil[pid]?'volume-2':'volume-x')+(vc.sil[pid]?'Voltar a ouvir':'Silenciar pra mim')+'</button><small>Volume da voz (só pra você)</small><div class="vc-vr">'+DV.icon('volume-2')+'<input type="range" min="0" max="200" value="'+v+'"><em>'+v+'%</em></div>';
+  p.querySelector('.vc-silb').onclick=function(){vcSil(pid);p.remove()};
   var r=p.querySelector('input');r.style.setProperty('--p',(v/2)+'%');
-  r.oninput=function(){vcSetVol(pid,+this.value);p.querySelector('em').textContent=this.value+'%';this.style.setProperty('--p',(this.value/2)+'%')};
+  r.oninput=function(){if(vc.sil[pid]){vc.sil[pid]=false;renderVc()}vcSetVol(pid,+this.value);p.querySelector('em').textContent=this.value+'%';this.style.setProperty('--p',(this.value/2)+'%')};
   $('vcDock').appendChild(p);
   setTimeout(function(){document.addEventListener('pointerdown',function f(e){if(!p.contains(e.target)&&e.target!==anchor){p.remove();document.removeEventListener('pointerdown',f)}})},0);
 }

@@ -30,7 +30,7 @@ html.leve .dv-modal{-webkit-backdrop-filter:none;backdrop-filter:none;background
 .dv-head{display:flex;align-items:center;justify-content:space-between;padding:14px 16px;border-bottom:1px solid var(--panel-b)}
 .dv-head b{display:flex;align-items:center;gap:8px;font-family:Cinzel,serif;letter-spacing:.08em;color:var(--gold);font-size:15px;font-weight:700}
 .dv-x{width:36px;height:36px;padding:0;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid var(--panel-b)}
-.dv-tabs{display:flex;gap:6px;padding:10px 12px;overflow-x:auto;scrollbar-width:none;border-bottom:1px solid var(--panel-b)}
+.dv-tabs{display:flex;flex-wrap:wrap;gap:6px;padding:10px 12px;border-bottom:1px solid var(--panel-b)}
 .dv-tabs::-webkit-scrollbar{display:none}
 .dv-tabs button{flex:none;display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid var(--panel-b);font-size:13px;font-weight:600;color:var(--soft)}
 .dv-tabs button.on{background:linear-gradient(135deg,rgba(var(--a1rgb),.6),rgba(var(--a2rgb),.45));color:#fff;border-color:rgba(var(--lilacrgb),.6)}
@@ -84,3 +84,5 @@ body[data-btn=lapidado] .icbtn:hover{background:linear-gradient(rgba(var(--lilac
 body[data-btn=redondo] button:not([class]),body[data-btn=redondo] button.sm:not(.icbtn):not(.dv-opt),body[data-btn=redondo] button.ghost,body[data-btn=redondo] .btn-gold{border-radius:99px}
 body[data-btn=redondo] .icbtn{border-radius:50%}
 .icbtn.on{color:#1b1440;background:linear-gradient(135deg,var(--gold),var(--lilac))!important;border-color:transparent}
+@media(max-width:700px){body .nav{width:100%;order:3}body .nav a{flex:1 1 0;min-width:0;font-size:12px;padding:8px 4px;gap:4px;white-space:normal;line-height:1.15;text-align:center}body .nav a .ic{width:14px;height:14px;flex:none}}
+@media(max-width:380px){body .nav a .ic{display:none}}
