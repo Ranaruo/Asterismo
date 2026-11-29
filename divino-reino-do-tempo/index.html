@@ -2956,15 +2956,24 @@ function vcMicOn(){
       src.connect(g);g.connect(lim);lim.connect(dst);an.fftSize=512;lim.connect(an);
       vc.mySrc=src;vc.micG=g;vc.myAn=an;tr=dst.stream.getAudioTracks()[0];try{tr.contentHint='speech'}catch(e){}
     }catch(e){vc.micG=null}
-    vc.track=tr;
+    vc.raw=ms.getAudioTracks()[0];vc.proc=tr;vc.track=document.hidden?vc.raw:tr;tr=vc.track;
     Object.keys(vc.peers).forEach(function(k){var sd=vcSender(vc.peers[k]);if(sd)sd.replaceTrack(tr).catch(function(){})});
   }).catch(function(e){vcSetSession('playback');toast(e&&e.name==='NotAllowedError'?'O microfone foi bloqueado. Libere nas permissões do site.':'Não consegui abrir o microfone.');throw e});
 }
+/* fora da aba o navegador pode congelar o processamento de áudio: aí manda o microfone direto (sem reforço) pra voz não sumir */
+function vcTrocaTrilha(){
+  if(!vc.on||vc.muted||!vc.raw||!vc.proc)return;
+  if(!document.hidden&&vc.mctx&&vc.mctx.state!=='running')vc.mctx.resume().catch(function(){});
+  var t=document.hidden?vc.raw:vc.proc;if(vc.track===t)return;vc.track=t;
+  Object.keys(vc.peers).forEach(function(k){var sd=vcSender(vc.peers[k]);if(sd)sd.replaceTrack(t).catch(function(){})});
+}
+document.addEventListener('visibilitychange',vcTrocaTrilha);
+setInterval(function(){if(vc.on&&!vc.muted&&vc.mctx&&vc.mctx.state==='suspended'&&!document.hidden)vc.mctx.resume().catch(function(){})},3000);
 function vcMicOff(){
   Object.keys(vc.peers).forEach(function(k){var sd=vcSender(vc.peers[k]);if(sd)sd.replaceTrack(null).catch(function(){})});
   if(vc.ms)vc.ms.getTracks().forEach(function(t){t.stop()});
   try{vc.mySrc&&vc.mySrc.disconnect()}catch(e){}try{vc.micG&&vc.micG.disconnect()}catch(e){}vc.micG=null;
-  vc.ms=null;vc.track=null;vc.myAn=null;vc.mySrc=null;vcSetSession('playback');
+  vc.ms=null;vc.track=null;vc.raw=null;vc.proc=null;vc.myAn=null;vc.mySrc=null;vcSetSession('playback');
 }
 function vcLeave(silent){
   if(!vc.on)return;vc.on=false;
