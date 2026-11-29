@@ -780,12 +780,13 @@ function makeFile(url,host){
     toast(msg,7000);sys('⚠ '+msg);
   });
   var blackChk=false;v.addEventListener('timeupdate',function(){
-    if(o.destroyed||blackChk||v.currentTime<3)return;blackChk=true;
-    var q=v.getVideoPlaybackQuality?v.getVideoPlaybackQuality():null;
-    if(v.videoWidth===0||(!MOBILE&&q&&q.totalVideoFrames===0)){
+    if(o.destroyed||blackChk||v.currentTime<3||MOBILE||document.hidden)return;blackChk=true;
+    /* só avisa no PC e só se continuar sem imagem depois de mais um tempinho (no celular dava alarme falso) */
+    setTimeout(function(){if(o.destroyed||document.hidden||v.paused)return;var q=v.getVideoPlaybackQuality?v.getVideoPlaybackQuality():null;
+    if(v.videoWidth===0||(q&&q.totalVideoFrames===0)){
       var m='Tela preta: este navegador/PC não consegue mostrar a imagem desse vídeo (ele é H.265/x265, provavelmente 10 bits). O som funciona porque é outro formato. Tente no Chrome ou Edge com aceleração de hardware ligada, ou no iPhone; se não der, converta para H.264 (HandBrake) e suba de novo.';
       toast(m,12000);sys('⚠ '+m);
-    }
+    }},4000);
   });
   o.whenReady=function(f){if(!o.destroyed)f()};
   o.play=function(){if(o.destroyed)return;var r=v.play();if(r&&r.catch)r.catch(function(e){
@@ -1192,7 +1193,7 @@ function makeHostFile(file,host,aud,startAt){
       });
     },500);
   }
-  v.addEventListener('loadeddata',function(){if(!v.videoWidth)toast('O seu navegador não mostra a imagem deste arquivo (codec de vídeo, ex.: H.265 ou 10-bit). Converta para H.264 8-bit.')});
+  v.addEventListener('loadeddata',function(){if(!v.videoWidth&&!MOBILE)toast('O seu navegador não mostra a imagem deste arquivo (codec de vídeo, ex.: H.265 ou 10-bit). Converta para H.264 8-bit.')});
   if(startAt)v.addEventListener('loadedmetadata',function(){try{v.currentTime=startAt}catch(e){}});
   var cap=(v.captureStream||v.mozCaptureStream).call(v);
   var vt=cap.getVideoTracks(),at=[];
