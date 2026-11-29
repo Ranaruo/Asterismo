@@ -370,6 +370,12 @@
   }
   DV.on('cfg', function (k, v) { if (k !== 'mascote') return; if (v) capiMascote(); else { var e = document.getElementById('capiM'); if (e) e.remove(); capiEl = null; } });
   /* ---------------- Portal de entrada (login, Google ou visitante) + transição ---------------- */
+  /* troca de versão do portal: todo mundo passa pela tela de entrada de novo (uma vez) */
+  var PORTAL_V = '2';
+  if (lsG('divino-portal-v', '') !== PORTAL_V) {
+    try { var ks = []; for (var k0 = 0; k0 < localStorage.length; k0++) { var kk = localStorage.key(k0); if (/^sb-.*-auth-token/.test(kk)) ks.push(kk); } ks.forEach(function (k) { localStorage.removeItem(k); }); } catch (e) {}
+    lsS('divino-visitante', ''); lsS('divino-portal-v', PORTAL_V);
+  }
   var temSessao = false;
   try { for (var i0 = 0; i0 < localStorage.length; i0++) { if (/^sb-.*-auth-token$/.test(localStorage.key(i0))) temSessao = true; } } catch (e) {}
   var voltandoGoogle = /access_token=|[?&]code=/.test(location.href);
