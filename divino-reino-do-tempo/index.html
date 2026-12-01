@@ -499,6 +499,7 @@ body[data-barra=arco] #seek::-moz-range-progress{background:linear-gradient(90de
 /* Aba Dubladores (PC e celular) */
 .el-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .el-top b{font-family:Cinzel,serif;color:var(--star);font-size:15px}
+.el-bar{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
 .el-langs{display:flex;flex-wrap:wrap;gap:6px}
 .el-langs button{padding:5px 10px;font-size:12px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid var(--panel-b);color:var(--soft);font-weight:600}
 .el-langs button.on{background:linear-gradient(135deg,rgba(var(--a1rgb),.65),rgba(var(--a2rgb),.5));color:#fff;border-color:rgba(var(--goldrgb),.65)}
@@ -696,6 +697,12 @@ body[data-barra=arco] #seek::-moz-range-progress{background:linear-gradient(90de
           </div>
           <div class="pane hide" id="pElenco">
             <div class="el-top"><b id="elObra">Dubladores da obra</b><span class="hint" id="elSub"></span></div>
+            <div class="el-bar">
+              <div class="dv-seg" id="elScopeSeg" style="padding:2px">
+                <button type="button" data-sc="ep" class="on">Neste episódio</button>
+                <button type="button" data-sc="all">Todos da temporada</button>
+              </div>
+            </div>
             <div class="el-langs" id="elLangs" aria-label="Escolher idioma dos dubladores"></div>
             <div id="elList" class="el-grid"><div class="hint">Coloque um anime ou série para ver os personagens e dubladores aqui ✦</div></div>
           </div>
@@ -1225,7 +1232,7 @@ function makeMagnetP2P(magnetUri,host,info){
   var o={kind:'file',isMagnet:true,ready:false,q:[],torrent:null,el:null,started:false,destroyed:false,pendingSeek:null,blobUrl:null};
   var am=false;
   var st=el('div','hint','⏳ Buscando peers WebRTC para este link magnético…');
-  st.style.cssText='position:absolute;top:12px;left:12px;z-index:7;background:rgba(8,7,30,.9);border:1px solid rgba(244,213,141,.35);padding:10px 14px;border-radius:12px;max-width:calc(100% - 24px);line-height:1.45;font-size:13px';
+  st.style.cssText='position:absolute;top:64px;left:12px;right:12px;z-index:7;background:rgba(8,7,30,.92);border:1px solid rgba(244,213,141,.35);padding:10px 14px;border-radius:12px;max-width:620px;line-height:1.45;font-size:13px';
   host.appendChild(st);
   function run(f){if(!o.destroyed)(o.ready?f():o.q.push(f))}
   o.whenReady=run;
@@ -4170,14 +4177,14 @@ function elencoDe(inf){
   if(elencoCache[k])return elencoCache[k];
   var p;
   if(inf.al){
-    var q='query($id:Int){Media(id:$id){characters(sort:[ROLE,RELEVANCE,ID],perPage:16){edges{role node{name{full} image{medium}} voiceActorRoles{voiceActor{name{full} image{medium} languageV2}}}}}}';
+    var q='query($id:Int){Media(id:$id){characters(sort:[ROLE,RELEVANCE,ID],perPage:35){edges{role node{name{full} image{medium}} voiceActorRoles{voiceActor{name{full} image{medium} languageV2}}}}}}';
     p=aniPost({query:q,variables:{id:inf.al}}).then(function(d){
       var E=(d&&d.data&&d.data.Media&&d.data.Media.characters&&d.data.Media.characters.edges)||[];
       return {anime:true,lista:E.map(function(e){var vas={};(e.voiceActorRoles||[]).forEach(function(r){var v=r.voiceActor;if(!v)return;var c=idiDeNome(v.languageV2);if(c&&!vas[c])vas[c]={nome:v.name.full,foto:v.image&&v.image.medium}});return {perso:e.node.name.full,fotoP:e.node.image&&e.node.image.medium,principal:e.role==='MAIN',vas:vas}})};
     });
   }else{
     p=fetch('https://api.tvmaze.com/shows/'+inf.tv+'/cast').then(function(r){return r.ok?r.json():[]}).then(function(c){
-      return {anime:false,lista:(c||[]).slice(0,16).map(function(x){return {perso:x.character&&x.character.name,fotoP:x.character&&x.character.image&&x.character.image.medium,vas:{og:{nome:x.person&&x.person.name,foto:x.person&&x.person.image&&x.person.image.medium}}}})};
+      return {anime:false,lista:(c||[]).slice(0,30).map(function(x){return {perso:x.character&&x.character.name,fotoP:x.character&&x.character.image&&x.character.image.medium,principal:true,vas:{og:{nome:x.person&&x.person.name,foto:x.person&&x.person.image&&x.person.image.medium}}}})};
     });
   }
   return elencoCache[k]=p.catch(function(){delete elencoCache[k];return null});
@@ -4219,11 +4226,99 @@ function idiomaAtual(){
   if(cur&&cur.acv){var x=acvAudPick(cur.acv);var c=x&&(idiCod(x.lang)||idiCod(x.nome)||idiCod(x.key));if(c&&c!=='ja')return c}
   return dubIdioma||'pt';
 }
-function xrayDesenha(x,E,inf,o,lg){
-  var tit=E.anime?(lg==='ja'?'Personagens e dubladores originais':'Personagens e dubladores '+(IDI_NOME[lg]||'')):'Elenco';
+/* ---------- Filtra os personagens que aparecem no episódio atual (legendas .ass/cues + sinopse MAL/TVmaze + guestcast) ---------- */
+var epInfoCache={};
+function epMetaBusca(inf,o){
+  if(!inf||!o||o.ep==null||o.ep==='')return Promise.resolve({txt:'',guests:[]});
+  var epNum=parseInt(o.ep,10);if(!epNum)return Promise.resolve({txt:'',guests:[]});
+  var k=(inf.mal?'m'+inf.mal:inf.tv?'t'+inf.tv:'x')+'|'+(o.temp||1)+'|'+epNum;
+  if(epInfoCache[k])return epInfoCache[k];
+  var p;
+  if(inf.mal){
+    p=fetch('https://api.jikan.moe/v4/anime/'+inf.mal+'/episodes/'+epNum).then(function(r){return r.ok?r.json():null}).then(function(d){
+      var x=d&&d.data;
+      return {txt:((x&&(x.title||''))+' '+(x&&(x.synopsis||''))).trim(),guests:[]};
+    });
+  }else if(inf.tv){
+    p=fetch('https://api.tvmaze.com/shows/'+inf.tv+'/episodebynumber?season='+(o.temp||1)+'&number='+epNum).then(function(r){return r.ok?r.json():null}).then(function(x){
+      if(!x)return {txt:'',guests:[]};
+      var txt=((x.name||'')+' '+String(x.summary||'').replace(/<[^>]+>/g,' ')).trim();
+      return fetch('https://api.tvmaze.com/episodes/'+x.id+'/guestcast').then(function(r){return r.ok?r.json():[]}).then(function(gc){
+        return {txt:txt,guests:(gc||[]).map(function(g){return {perso:g.character&&g.character.name,fotoP:g.character&&g.character.image&&g.character.image.medium,principal:false,vas:{og:{nome:g.person&&g.person.name,foto:g.person&&g.person.image&&g.person.image.medium}}}}).filter(function(g){return g.perso})};
+      }).catch(function(){return {txt:txt,guests:[]}});
+    });
+  }else p=Promise.resolve({txt:'',guests:[]});
+  return epInfoCache[k]=p.catch(function(){delete epInfoCache[k];return {txt:'',guests:[]}});
+}
+
+function textoLegendaEp(){
+  if(!subs||!subs.length)return {falantes:'',falas:''};
+  var s=subs.filter(function(y){return y.id===subSel})[0]||subs[0];
+  var falantes=[],falas=[];
+  if(s&&s.ass){
+    var ls=s.ass.split(/\r?\n/);
+    for(var i=0;i<ls.length;i++){
+      if(ls[i].indexOf('Dialogue:')===0){
+        var cols=ls[i].slice(9).split(',');
+        if(cols[4]&&cols[4].trim())falantes.push(cols[4].trim());
+      }
+    }
+  }
+  if(s&&s.cues&&s.cues.length){
+    for(var j=0;j<s.cues.length;j++)falas.push(s.cues[j][2]||'');
+  }
+  return {falantes:' '+normO(falantes.join(' '))+' ',falas:' '+normO(falas.join(' '))+' '};
+}
+
+function tokensPersonagem(nome){
+  var stop={the:1,of:1,and:1,san:1,kun:1,chan:1,sama:1,sensei:1,king:1,queen:1,lord:1,lady:1,sir:1,captain:1,general:1,doctor:1,dr:1,mr:1,mrs:1,ms:1,young:1,old:1,dark:1,black:1,white:1,red:1,blue:1,narrator:1,narrador:1};
+  var parts=normO(nome).split(' ').filter(function(w){return w.length>=3&&!stop[w]});
+  return parts;
+}
+
+function filtrarElencoEp(E,inf,o){
+  if(!E||!E.lista||!E.lista.length)return Promise.resolve({lista:[],modo:'all'});
+  if(!o||o.ep==null||o.ep===''){
+    var pr0=E.lista.filter(function(c){return c.principal});
+    return Promise.resolve({lista:pr0.length?pr0:E.lista.slice(0,8),modo:'main'});
+  }
+  return epMetaBusca(inf,o).then(function(meta){
+    var sub=textoLegendaEp();
+    var sin=' '+normO(meta.txt||'')+' ';
+    var temFonte=(sub.falas.trim().length>40)||(sub.falantes.trim().length>2)||(sin.trim().length>15);
+    var scored=[];
+    E.lista.forEach(function(c,idx){
+      var toks=tokensPersonagem(c.perso),pts=0;
+      toks.forEach(function(w){
+        var re=new RegExp(' '+w+' ','g');
+        if(sub.falantes.indexOf(' '+w+' ')>=0)pts+=20;
+        var mF=sub.falas.match(re);if(mF)pts+=Math.min(12,mF.length*2);
+        if(sin.indexOf(' '+w+' ')>=0)pts+=8;
+      });
+      if(pts>0)scored.push({c:c,pts:pts+(c.principal?3:0),idx:idx});
+    });
+    if(meta.guests&&meta.guests.length){
+      meta.guests.forEach(function(g,gi){
+        if(!scored.some(function(x){return normO(x.c.perso)===normO(g.perso)}))scored.push({c:g,pts:10,idx:100+gi});
+      });
+    }
+    if(scored.length>=2||(scored.length>=1&&temFonte)){
+      scored.sort(function(a,b){return b.pts-a.pts||a.idx-b.idx});
+      return {lista:scored.map(function(x){return x.c}),modo:'ep'};
+    }
+    var pr=E.lista.filter(function(c){return c.principal});
+    return {lista:pr.length?pr:E.lista.slice(0,8),modo:'main'};
+  });
+}
+
+function xrayDesenha(x,E,inf,o,lg,listaUso,modo){
+  var baseTit=E.anime?(lg==='ja'?'Dubladores originais':'Dubladores '+(IDI_NOME[lg]||'')):'Elenco';
+  var tagEp=(o&&o.ep!=null&&o.ep!=='')?(modo==='ep'?' · Ep '+o.ep:' · Principais'):'';
+  var tit=baseTit+tagEp;
+  var arr=listaUso||E.lista;
   var h='<div class="xr-h"><b>'+DV.icon('users')+tit+'</b><span>'+DV.esc(inf&&inf.nome||o.obra)+'</span></div><div class="xr-l">';
-  E.lista.forEach(function(c){
-    var va=E.anime?(c.vas[lg]||c.vas.ja||c.vas.en):c.vas.og,obs=E.anime&&lg!=='ja'?(c.vas[lg]?(c.vas[lg].outra?' (temporada anterior)':''):' (original)'):'';
+  arr.forEach(function(c){
+    var va=E.anime?(c.vas[lg]||c.vas.ja||c.vas.en):c.vas.og,obs=E.anime&&lg!=='ja'?(c.vas[lg]?(c.vas[lg].outra?' (temp. anterior)':''):' (original)'):'';
     h+='<div class="xr-c'+(c.principal?' pr':'')+'"><div class="xr-f">'+(c.fotoP?'<img src="'+DV.esc(c.fotoP)+'" alt="" referrerpolicy="no-referrer" loading="lazy">':'')+(va&&va.foto?'<img class="xr-va" src="'+DV.esc(va.foto)+'" alt="" referrerpolicy="no-referrer" loading="lazy">':'')+'</div><div class="xr-t"><b>'+DV.esc(c.perso||'?')+'</b><small>'+DV.esc(va&&va.nome||'—')+obs+'</small></div></div>';
   });
   x.innerHTML=h+'</div>';DV.paint(x);
@@ -4234,21 +4329,26 @@ function xrayUpd(){
   var pausado=cur&&!want&&cur.kind!=='host'&&!cur.cam&&DV.cfg('xray')!==false&&(!MOBILE||emTelaCheia);
   if(!pausado){x.classList.remove('on');return}
   var o=xrayObra();if(!o){x.classList.remove('on');return}
-  var lg=idiomaAtual(),chave=chaveObra(o.obra,o.temp)+'|'+lg;
+  var lg=idiomaAtual(),subTag=subSel||(subs.length?subs[0].id:'');
+  var chave=chaveObra(o.obra,o.temp)+'|'+(o.ep==null?'':o.ep)+'|'+lg+'|'+subTag;
   if(chave===xrayUlt){if(x.childNodes.length)x.classList.add('on');return}
   if(chave===xrayPend)return;xrayPend=chave;
   obraInfo(o.obra,o.temp).then(function(inf){return elencoDe(inf).then(function(E){
     if(xrayPend!==chave)return;
     if(!E||!E.lista.length){xrayPend='';xrayUlt=chave;x.innerHTML='';x.classList.remove('on');return}
-    /* mostra já com o que tem e completa o idioma que faltar */
-    xrayUlt=chave;xrayPend='';xrayDesenha(x,E,inf,o,lg);if(cur&&!want&&(!MOBILE||($('stage')&&$('stage').classList.contains('fsOn'))))x.classList.add('on');
-    elencoIdioma(inf,E,lg).then(function(){if(xrayUlt===chave)xrayDesenha(x,E,inf,o,lg)});
+    return filtrarElencoEp(E,inf,o).then(function(F){
+      if(xrayPend!==chave)return;
+      xrayUlt=chave;xrayPend='';
+      xrayDesenha(x,E,inf,o,lg,F.lista,F.modo);
+      if(cur&&!want&&(!MOBILE||($('stage')&&$('stage').classList.contains('fsOn'))))x.classList.add('on');
+      elencoIdioma(inf,E,lg).then(function(){if(xrayUlt===chave)xrayDesenha(x,E,inf,o,lg,F.lista,F.modo)});
+    });
   })}).catch(function(){xrayPend=''});
 }
 setInterval(xrayUpd,800);
 DV.on('cfg',function(k){if(k==='xray')xrayUpd()});
 
-/* ---------- Aba Dubladores (PC e celular) com seletor de idioma ---------- */
+/* ---------- Aba Dubladores (PC e celular) com seletor de idioma + Neste episódio / Todos da temporada ---------- */
 (function(){
   var EL_OP=[
     ['auto','Automático'],
@@ -4262,7 +4362,18 @@ DV.on('cfg',function(k){if(k==='xray')xrayUpd()});
     ['it','🇮🇹 Italiano'],
     ['zh','🇨🇳 Chinês']
   ];
-  var elPick=lsGet('sala-el-lang','auto'),elUlt='',elGen=0;
+  var elPick=lsGet('sala-el-lang','auto'),elScope=lsGet('sala-el-scope','ep'),elUlt='',elGen=0;
+  if(elScope!=='ep'&&elScope!=='all')elScope='ep';
+
+  function renderScopeBtns(){
+    var seg=$('elScopeSeg');if(!seg)return;
+    [].forEach.call(seg.querySelectorAll('button[data-sc]'),function(b){b.classList.toggle('on',b.dataset.sc===elScope)});
+  }
+  if($('elScopeSeg')){$('elScopeSeg').addEventListener('click',function(e){
+    var b=e.target.closest&&e.target.closest('button[data-sc]');if(!b)return;
+    elScope=b.dataset.sc;lsSet('sala-el-scope',elScope);renderScopeBtns();elUlt='';elTabUpd(true);
+  })}
+  renderScopeBtns();
 
   function renderLangBtns(){
     var bar=$('elLangs');if(!bar)return;
@@ -4275,12 +4386,14 @@ DV.on('cfg',function(k){if(k==='xray')xrayUpd()});
   }
   renderLangBtns();
 
-  function desenhaAba(E,inf,o,lg){
+  function desenhaAba(E,inf,o,lg,listaUso,modo){
     var tit=$('elObra'),sub=$('elSub'),box=$('elList');if(!box)return;
     tit.textContent=(inf&&inf.nome)||(o&&o.obra)||'Dubladores';
-    sub.textContent=E.anime?(lg==='ja'?'Dubladores originais (japonês)':'Dubladores '+(IDI_NOME[lg]||lg)):'Elenco original';
+    var baseLg=E.anime?(lg==='ja'?'Dubladores originais (japonês)':'Dubladores '+(IDI_NOME[lg]||lg)):'Elenco original';
+    var escTxt=elScope==='all'?'Todos da temporada ('+E.lista.length+')':(modo==='ep'&&o&&o.ep!=null?'No episódio '+o.ep+' ('+listaUso.length+')':'Principais do episódio ('+listaUso.length+')');
+    sub.textContent=baseLg+' · '+escTxt;
     var h='';
-    E.lista.forEach(function(c){
+    (listaUso||E.lista).forEach(function(c){
       var va=E.anime?(c.vas[lg]||c.vas.ja||c.vas.en):c.vas.og;
       var obs=E.anime&&lg!=='ja'?(c.vas[lg]?(c.vas[lg].outra?' (temporada anterior)':''):' (sem registro nesse idioma · original)'):'';
       h+='<div class="el-card'+(c.principal?' pr':'')+'"><div class="xr-f">'+(c.fotoP?'<img src="'+DV.esc(c.fotoP)+'" alt="" referrerpolicy="no-referrer" loading="lazy">':'')+(va&&va.foto?'<img class="xr-va" src="'+DV.esc(va.foto)+'" alt="" referrerpolicy="no-referrer" loading="lazy">':'')+'</div><div class="xr-t"><b>'+DV.esc(c.perso||'?')+'</b><small>'+DV.esc(va&&va.nome||'—')+obs+'</small></div></div>';
@@ -4297,7 +4410,8 @@ DV.on('cfg',function(k){if(k==='xray')xrayUpd()});
       return;
     }
     var lg=elPick==='auto'?idiomaAtual():elPick;
-    var chv=chaveObra(o.obra,o.temp)+'|'+lg;
+    var subTag=subSel||(subs.length?subs[0].id:'');
+    var chv=chaveObra(o.obra,o.temp)+'|'+(o.ep==null?'':o.ep)+'|'+lg+'|'+elScope+'|'+subTag;
     if(!force&&chv===elUlt)return;
     elUlt=chv;var g=++elGen;
     if($('elObra'))$('elObra').textContent=o.obra;
@@ -4306,8 +4420,12 @@ DV.on('cfg',function(k){if(k==='xray')xrayUpd()});
     obraInfo(o.obra,o.temp).then(function(inf){return elencoDe(inf).then(function(E){
       if(g!==elGen)return;
       if(!E||!E.lista.length){if($('elSub'))$('elSub').textContent='';if($('elList'))$('elList').innerHTML='<div class="hint">Não encontrei elenco registrado para esta obra.</div>';return}
-      desenhaAba(E,inf,o,lg);
-      if(E.anime)elencoIdioma(inf,E,lg).then(function(){if(g===elGen)desenhaAba(E,inf,o,lg)});
+      var pLista=elScope==='all'?Promise.resolve({lista:E.lista,modo:'all'}):filtrarElencoEp(E,inf,o);
+      return pLista.then(function(F){
+        if(g!==elGen)return;
+        desenhaAba(E,inf,o,lg,F.lista,F.modo);
+        if(E.anime)elencoIdioma(inf,E,lg).then(function(){if(g===elGen)desenhaAba(E,inf,o,lg,F.lista,F.modo)});
+      });
     })}).catch(function(){if(g===elGen&&$('elList'))$('elList').innerHTML='<div class="hint">Erro ao buscar elenco. Tente novamente.</div>'});
   }
 
