@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Chamado da Bruxa · Divino Reino do Tempo</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1a1248"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Divino Reino"><link rel="icon" type="image/png" sizes="32x32" href="estrela-32.png?v=2"><link rel="icon" type="image/png" sizes="192x192" href="estrela-192.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="divino.css?v=9">
+<link rel="stylesheet" href="divino.css?v=10">
 <script src="divino.js?v=10"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -4217,14 +4217,24 @@ function elencoDe(inf){
   if(elencoCache[k])return elencoCache[k];
   var p;
   if(inf.al){
-    var q='query($id:Int){Media(id:$id){characters(sort:[ROLE,RELEVANCE,ID],perPage:35){edges{role node{name{full} image{medium}} voiceActorRoles{voiceActor{name{full} image{medium} languageV2}}}}}}';
+    var frag='edges{role node{name{full alternative} image{medium}} voiceActorRoles{voiceActor{name{full} image{medium} languageV2}}}';
+    var q='query($id:Int){Media(id:$id){c1:characters(page:1,perPage:25,sort:[ROLE,RELEVANCE,ID]){'+frag+'} c2:characters(page:2,perPage:25,sort:[ROLE,RELEVANCE,ID]){'+frag+'} c3:characters(page:3,perPage:25,sort:[ROLE,RELEVANCE,ID]){'+frag+'} c4:characters(page:4,perPage:25,sort:[ROLE,RELEVANCE,ID]){'+frag+'}}}';
     p=aniPostFast({query:q,variables:{id:inf.al}}).then(function(d){
-      var E=(d&&d.data&&d.data.Media&&d.data.Media.characters&&d.data.Media.characters.edges)||[];
-      return {anime:true,lista:E.map(function(e){var vas={};(e.voiceActorRoles||[]).forEach(function(r){var v=r.voiceActor;if(!v)return;var c=idiDeNome(v.languageV2);if(c&&!vas[c])vas[c]={nome:v.name.full,foto:v.image&&v.image.medium}});return {perso:e.node.name.full,fotoP:e.node.image&&e.node.image.medium,principal:e.role==='MAIN',vas:vas}})};
+      var M=d&&d.data&&d.data.Media;
+      var E=[].concat((M&&M.c1&&M.c1.edges)||[],(M&&M.c2&&M.c2.edges)||[],(M&&M.c3&&M.c3.edges)||[],(M&&M.c4&&M.c4.edges)||[]);
+      var seen={};
+      var lista=[];
+      E.forEach(function(e){
+        var nm=e&&e.node&&e.node.name&&e.node.name.full;if(!nm)return;
+        var sk=normO(nm);if(seen[sk])return;seen[sk]=1;
+        var vas={};(e.voiceActorRoles||[]).forEach(function(r){var v=r.voiceActor;if(!v)return;var c=idiDeNome(v.languageV2);if(c&&!vas[c])vas[c]={nome:v.name.full,foto:v.image&&v.image.medium}});
+        lista.push({perso:nm,alts:(e.node.name.alternative||[]).filter(Boolean),fotoP:e.node.image&&e.node.image.medium,principal:e.role==='MAIN',vas:vas});
+      });
+      return {anime:true,lista:lista};
     });
   }else{
     p=fetchTO('https://api.tvmaze.com/shows/'+inf.tv+'/cast',null,7000).then(function(r){return r.ok?r.json():[]}).then(function(c){
-      return {anime:false,lista:(c||[]).slice(0,30).map(function(x){return {perso:x.character&&x.character.name,fotoP:x.character&&x.character.image&&x.character.image.medium,principal:true,vas:{og:{nome:x.person&&x.person.name,foto:x.person&&x.person.image&&x.person.image.medium}}}})};
+      return {anime:false,lista:(c||[]).slice(0,40).map(function(x){return {perso:x.character&&x.character.name,alts:[],fotoP:x.character&&x.character.image&&x.character.image.medium,principal:true,vas:{og:{nome:x.person&&x.person.name,foto:x.person&&x.person.image&&x.person.image.medium}}}})};
     });
   }
   return elencoCache[k]=p.catch(function(){delete elencoCache[k];return null});
@@ -4291,6 +4301,10 @@ function epMetaBusca(inf,o){
   return epInfoCache[k]=p.catch(function(){delete epInfoCache[k];return {txt:'',guests:[]}});
 }
 
+function normRomaji(s){
+  return normO(s).replace(/uu/g,'u').replace(/ou/g,'o').replace(/oo/g,'o').replace(/ii/g,'i');
+}
+
 function textoLegendaEp(){
   if(!subs||!subs.length)return {falantes:'',falas:''};
   var s=subs.filter(function(y){return y.id===subSel})[0]||subs[0];
@@ -4307,12 +4321,19 @@ function textoLegendaEp(){
   if(s&&s.cues&&s.cues.length){
     for(var j=0;j<s.cues.length;j++)falas.push(s.cues[j][2]||'');
   }
-  return {falantes:' '+normO(falantes.join(' '))+' ',falas:' '+normO(falas.join(' '))+' '};
+  return {falantes:' '+normRomaji(falantes.join(' '))+' ',falas:' '+normRomaji(falas.join(' '))+' '};
 }
 
-function tokensPersonagem(nome){
-  var stop={the:1,of:1,and:1,san:1,kun:1,chan:1,sama:1,sensei:1,king:1,queen:1,lord:1,lady:1,sir:1,captain:1,general:1,doctor:1,dr:1,mr:1,mrs:1,ms:1,young:1,old:1,dark:1,black:1,white:1,red:1,blue:1,narrator:1,narrador:1};
-  return normO(nome).split(' ').filter(function(w){return w.length>=3&&!stop[w]});
+function tokensPersonagem(c){
+  var stop={the:1,of:1,and:1,san:1,kun:1,chan:1,sama:1,sensei:1,king:1,queen:1,lord:1,lady:1,sir:1,captain:1,general:1,doctor:1,dr:1,mr:1,mrs:1,ms:1,young:1,old:1,dark:1,black:1,white:1,red:1,blue:1,narrator:1,narrador:1,curse:1,spirit:1,man:1,woman:1,girl:1,boy:1,one:1,two:1,new:1};
+  var nomes=[typeof c==='string'?c:(c&&c.perso)||''].concat((c&&c.alts)||[]);
+  var out=[],seen={};
+  nomes.forEach(function(n){
+    normRomaji(n).split(' ').forEach(function(w){
+      if(w.length>=3&&!stop[w]&&!seen[w]){seen[w]=1;out.push(w)}
+    });
+  });
+  return out;
 }
 
 function filtrarElencoEpSync(E,o,meta){
@@ -4323,18 +4344,32 @@ function filtrarElencoEpSync(E,o,meta){
   }
   meta=meta||{txt:'',guests:[]};
   var sub=textoLegendaEp();
-  var sin=' '+normO(meta.txt||'')+' ';
+  var sin=' '+normRomaji(meta.txt||'')+' ';
   var temFonte=(sub.falas.trim().length>40)||(sub.falantes.trim().length>2)||(sin.trim().length>15);
+  /* conta quantos personagens compartilham cada palavra (para não confundir sobrenomes como Zenin/Fushiguro) */
+  var tokFreq={},charToks=[];
+  E.lista.forEach(function(c){
+    var ts=tokensPersonagem(c);charToks.push(ts);
+    ts.forEach(function(w){tokFreq[w]=(tokFreq[w]||0)+1});
+  });
   var scored=[];
   E.lista.forEach(function(c,idx){
-    var toks=tokensPersonagem(c.perso),pts=0;
+    var toks=charToks[idx],pts=0,falHit=0;
+    var fullN=normRomaji(c.perso);
+    if(fullN.indexOf(' ')>0){
+      if(sub.falantes.indexOf(' '+fullN+' ')>=0){pts+=35;falHit=1}
+      if(sub.falas.indexOf(' '+fullN+' ')>=0)pts+=12;
+      if(sin.indexOf(' '+fullN+' ')>=0)pts+=14;
+    }
     toks.forEach(function(w){
+      /* ignora sobrenome/palavra compartilhada por 2+ personagens (ex.: Zenin, Fushiguro) quando não bateu o nome inteiro */
+      if(tokFreq[w]>1)return;
       var re=new RegExp(' '+w+' ','g');
-      if(sub.falantes.indexOf(' '+w+' ')>=0)pts+=20;
-      var mF=sub.falas.match(re);if(mF)pts+=Math.min(12,mF.length*2);
-      if(sin.indexOf(' '+w+' ')>=0)pts+=8;
+      if(sub.falantes.indexOf(' '+w+' ')>=0){pts+=30;falHit=1}
+      var mF=sub.falas.match(re);if(mF)pts+=Math.min(18,mF.length*3);
+      if(sin.indexOf(' '+w+' ')>=0)pts+=10;
     });
-    if(pts>0)scored.push({c:c,pts:pts+(c.principal?3:0),idx:idx});
+    if(pts>0)scored.push({c:c,pts:pts+(c.principal?1:0),falHit:falHit,idx:idx});
   });
   if(meta.guests&&meta.guests.length){
     meta.guests.forEach(function(g,gi){

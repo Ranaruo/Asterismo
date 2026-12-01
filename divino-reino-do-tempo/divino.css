@@ -16,7 +16,7 @@
 html.leve #dvPlanet .dv-ball{box-shadow:none!important}
 
 /* botões de ícone no topo */
-.icbtn{width:40px;height:40px;padding:0;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid var(--panel-b);color:var(--soft)}
+.icbtn{width:40px;height:40px;padding:0;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;border-radius:12px;background:rgba(255,255,255,.06);border:1px solid var(--panel-b);color:var(--soft)}
 .icbtn:hover{background:rgba(var(--lilacrgb),.16);color:#fff}
 .icbtn .ic{width:20px;height:20px}
 .btn-gold{position:relative;overflow:hidden;background:linear-gradient(135deg,var(--gold),var(--gold2))!important;color:#1b1440!important;font-weight:700;border-radius:12px;box-shadow:0 6px 22px rgba(var(--goldrgb),.28),inset 0 1px 0 rgba(255,255,255,.55)}
@@ -75,7 +75,7 @@ html.leve .dv-modal{-webkit-backdrop-filter:none;backdrop-filter:none;background
 .dv-sacra:hover,.dv-sacra:focus-visible{opacity:.9;transform:translateY(-1px)}
 .dv-sacra .ic{width:15px;height:15px}
 @media(max-width:700px){.dv-sacra{top:calc(10px + env(safe-area-inset-top));bottom:auto;left:10px;opacity:.22;width:28px;height:28px}}
-body.pfsOn .dv-sacra,body.fs-ativo .dv-sacra,html.pfsOn .dv-sacra,body.pfsOn .capi-m,body.fs-ativo .capi-m{display:none!important;pointer-events:none!important}
+body.pfsOn .dv-sacra,body.fs-ativo .dv-sacra,html.pfsOn .dv-sacra,html.embed .dv-sacra,body.cv-open .dv-sacra,body.pfsOn .capi-m,body.fs-ativo .capi-m{display:none!important;pointer-events:none!important}
 
 /* destaque de tema completo (Re:Zero × Elden Ring) */
 .dv-preset{width:100%;max-width:100%;display:flex;align-items:center;justify-content:flex-start;gap:12px;padding:12px 14px;border-radius:16px 5px 16px 5px;background:radial-gradient(circle at 12% 30%,rgba(86,204,242,.22),transparent 52%),radial-gradient(circle at 88% 70%,rgba(245,212,122,.22),transparent 52%),linear-gradient(135deg,rgba(20,14,54,.92),rgba(7,9,28,.95));border:1px solid rgba(245,212,122,.45);color:#fff6dc;text-align:left;white-space:normal!important;overflow:hidden;box-shadow:0 8px 26px rgba(0,0,0,.45),inset 0 1px 0 rgba(168,216,255,.22)}
