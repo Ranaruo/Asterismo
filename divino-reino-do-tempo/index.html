@@ -133,7 +133,13 @@ input[type=range]::-moz-range-progress{height:5px;border-radius:99px;background:
 input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:15px;height:15px;margin-top:-5px;border-radius:50%;background:#fff6d6;box-shadow:0 0 10px var(--gold)}
 input[type=range]::-moz-range-thumb{width:15px;height:15px;border:0;border-radius:50%;background:#fff6d6;box-shadow:0 0 10px var(--gold)}
 #seek{flex:1}
-@media(max-width:700px){.vol input{display:none}.btns button{min-width:36px;padding:6px 7px;font-size:15px}.btns .opt{display:none}.btns{gap:2px}.btns button{flex-shrink:0;min-width:34px;padding:6px 5px}.btns button.txt{font-size:12px;white-space:nowrap}#bBack,#bFwd{display:none}.ovtop{padding:8px 10px 20px}.ovbot{padding:20px 8px 6px}}
+@media(max-width:700px){.vol input{display:none}.btns button{min-width:34px;min-height:34px;padding:5px 6px;font-size:15px}.btns .opt{display:none}.btns{gap:2px;margin-top:3px}.btns button{flex-shrink:0}.btns button.txt{font-size:12px;white-space:nowrap}#bBack,#bFwd{display:none}.ovtop{padding:7px 10px 12px}.ovtop .now{font-size:13px}.ovbot{padding:12px 8px 6px}.ovmid{gap:16px}.ovmid button{width:40px;height:40px;font-size:14px}.ovmid #cPlay{width:56px;height:56px;font-size:21px}}
+html.mob #stage.fsOn .ovtop{padding:max(6px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 10px max(12px,env(safe-area-inset-left))}
+html.mob #stage.fsOn .ovbot{padding:10px max(10px,env(safe-area-inset-right)) max(6px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left))}
+html.mob #stage.fsOn .ovmid{gap:16px}
+html.mob #stage.fsOn .ovmid button{width:40px;height:40px;font-size:14px}
+html.mob #stage.fsOn .ovmid #cPlay{width:56px;height:56px;font-size:21px}
+html.mob #srcTabs button[data-p="pTab"],html.mob #pTab{display:none!important}
 #qmenu{position:absolute;right:12px;bottom:84px;z-index:8;background:var(--menu);border:1px solid var(--panel-b);border-radius:14px;padding:12px;width:250px;box-shadow:0 14px 40px rgba(0,0,0,.6)}
 #qmenu b{display:block;font-family:Cinzel,serif;font-size:12px;letter-spacing:.12em;color:var(--gold);font-weight:500;margin-bottom:8px}
 #qopts{display:flex;flex-direction:column;gap:4px}
@@ -470,19 +476,38 @@ body[data-barra=arco] #seek::-moz-range-progress{background:linear-gradient(90de
 .xr-t b{font-size:12.5px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.xr-t small{font-size:11.5px;color:rgba(255,255,255,.82);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .xr-c.pr .xr-t b{color:var(--gold)}
 @media(max-width:700px),(max-width:920px) and (pointer:coarse),(max-height:500px){
-  #xray,#stage.fsOn #xray{top:42px;left:8px;right:auto;width:min(226px,48%);max-height:calc(100% - 122px);padding:8px 9px;border-radius:12px;border:1px solid rgba(255,255,255,.08);background:linear-gradient(90deg,rgba(4,6,14,.46) 0%,rgba(4,6,14,.26) 80%,rgba(4,6,14,.08) 100%);transform:translateX(-8px)}
-  .xr-h{flex-direction:column;gap:1px}
-  .xr-h span{font-size:12px}
-  .xr-l{flex-direction:column;gap:5px;overflow-y:auto;overflow-x:hidden;padding:0 3px 0 0;touch-action:pan-y}
-  .xr-c{flex:none;max-width:none;width:100%;padding:4px 6px 4px 4px;background:rgba(0,0,0,.22);border-color:rgba(255,255,255,.07)}
-  .xr-f{width:34px;height:44px}.xr-f .xr-va{width:20px;height:20px}
-  .xr-t b{font-size:12px}.xr-t small{font-size:11px}
+  /* No celular, o elenco sobre o vídeo só aparece em tela cheia */
+  html.mob #stage:not(.fsOn) #xray{display:none!important}
+  #stage:not(.fsOn) #xray{display:none!important}
+  #stage.fsOn #xray{top:40px;bottom:82px;left:max(8px,env(safe-area-inset-left));right:auto;width:min(192px,33%);max-height:none;padding:6px 8px;gap:4px;border-radius:12px;border:1px solid rgba(255,255,255,.08);background:linear-gradient(90deg,rgba(4,6,14,.46) 0%,rgba(4,6,14,.24) 82%,rgba(4,6,14,.06) 100%);transform:translateX(-8px)}
+  .xr-h{flex-direction:column;gap:0}
+  .xr-h b{font-size:9.5px;letter-spacing:.06em}.xr-h b .ic{width:11px;height:11px}
+  .xr-h span{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .xr-l{flex-direction:column;gap:4px;overflow-y:auto;overflow-x:hidden;padding:0 2px 0 0;touch-action:pan-y;cursor:auto}
+  .xr-c{flex:none;max-width:none;width:100%;gap:6px;padding:3px 6px 3px 3px;background:rgba(0,0,0,.24);border-color:rgba(255,255,255,.07)}
+  .xr-f{width:28px;height:36px}.xr-f .xr-va{width:17px;height:17px;right:-4px;bottom:-3px;border-width:1.5px}
+  .xr-t{padding-left:2px}.xr-t b{font-size:11px}.xr-t small{font-size:10px}
 }
-#stage.pfs.rot #xray{top:42px;left:8px;right:auto;width:min(226px,46%);max-height:calc(100% - 122px);padding:8px 9px;border-radius:12px;border:1px solid rgba(255,255,255,.08);background:linear-gradient(90deg,rgba(4,6,14,.46) 0%,rgba(4,6,14,.26) 80%,rgba(4,6,14,.08) 100%);transform:translateX(-8px)}
-#stage.pfs.rot .xr-h{flex-direction:column;gap:1px}
-#stage.pfs.rot .xr-l{flex-direction:column;gap:5px;overflow-y:auto;overflow-x:hidden;padding:0 3px 0 0;touch-action:pan-y}
-#stage.pfs.rot .xr-c{flex:none;max-width:none;width:100%;background:rgba(0,0,0,.22)}
+#stage.pfs.rot #xray{display:flex!important;top:40px;bottom:82px;left:8px;right:auto;width:min(192px,33%);max-height:none;padding:6px 8px;gap:4px;border-radius:12px;border:1px solid rgba(255,255,255,.08);background:linear-gradient(90deg,rgba(4,6,14,.46) 0%,rgba(4,6,14,.24) 82%,rgba(4,6,14,.06) 100%);transform:translateX(-8px)}
+#stage.pfs.rot .xr-h{flex-direction:column;gap:0}
+#stage.pfs.rot .xr-h b{font-size:9.5px}#stage.pfs.rot .xr-h span{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#stage.pfs.rot .xr-l{flex-direction:column;gap:4px;overflow-y:auto;overflow-x:hidden;padding:0 2px 0 0;touch-action:pan-y;cursor:auto}
+#stage.pfs.rot .xr-c{flex:none;max-width:none;width:100%;gap:6px;padding:3px 6px 3px 3px;background:rgba(0,0,0,.24)}
+#stage.pfs.rot .xr-f{width:28px;height:36px}#stage.pfs.rot .xr-f .xr-va{width:17px;height:17px;right:-4px;bottom:-3px}
+#stage.pfs.rot .xr-t b{font-size:11px}#stage.pfs.rot .xr-t small{font-size:10px}
 #stage.pfs.rot #xray.on{transform:none}
+/* Aba Dubladores (PC e celular) */
+.el-top{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.el-top b{font-family:Cinzel,serif;color:var(--star);font-size:15px}
+.el-langs{display:flex;flex-wrap:wrap;gap:6px}
+.el-langs button{padding:5px 10px;font-size:12px;border-radius:99px;background:rgba(255,255,255,.05);border:1px solid var(--panel-b);color:var(--soft);font-weight:600}
+.el-langs button.on{background:linear-gradient(135deg,rgba(var(--a1rgb),.65),rgba(var(--a2rgb),.5));color:#fff;border-color:rgba(var(--goldrgb),.65)}
+.el-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:8px;max-height:360px;overflow:auto;padding-right:2px}
+.el-card{display:flex;align-items:center;gap:10px;padding:8px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.08);min-width:0}
+.el-card.pr{border-color:rgba(var(--goldrgb),.28);background:rgba(var(--goldrgb),.05)}
+.el-card .xr-f{width:42px;height:56px}.el-card .xr-f .xr-va{width:26px;height:26px;right:-6px;bottom:-5px}
+.el-card .xr-t{text-shadow:none;padding-left:6px}.el-card .xr-t b{font-size:13px}.el-card .xr-t small{font-size:11.5px;color:var(--soft)}
+@media(max-width:700px){.el-grid{grid-template-columns:1fr;max-height:340px}.tabs{gap:5px}.tabs button{padding:7px 11px;font-size:12.5px}}
 /* Busca automática de legendas e dublagem */
 .amed{margin-top:4px;padding:12px;border-radius:14px;background:rgba(255,255,255,.04);border:1px solid var(--panel-b);display:flex;flex-direction:column;gap:8px}
 .amed-h{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}.amed-h b{font-family:Cinzel,serif;font-size:12px;letter-spacing:.08em;color:var(--gold);text-transform:uppercase}
@@ -591,6 +616,7 @@ body[data-barra=arco] #seek::-moz-range-progress{background:linear-gradient(90de
             <button data-p="pPc" data-i="folder-open">Do meu PC</button>
             <button data-p="pTab" data-i="monitor">Tela / câmera</button>
             <button data-p="pSub" data-i="captions">Legenda e áudio</button>
+            <button data-p="pElenco" data-i="users">Dubladores</button>
           </div>
           <div class="pane" id="pAcv">
             <div class="urlbar"><input id="acvQ" type="text" placeholder="Procurar no acervo…"><button class="gold" id="acvAdd" data-i="plus">Adicionar vídeo</button></div>
@@ -604,15 +630,17 @@ body[data-barra=arco] #seek::-moz-range-progress{background:linear-gradient(90de
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px">
                 <div style="font-weight:600;color:var(--gold)" id="mgTitle">🧲 Link magnético</div>
                 <div class="dv-seg" id="mgModeSeg" style="padding:2px">
-                  <button type="button" data-mg="cloud" class="on" title="Roda qualquer torrent (.mkv, H.265, Nyaa, qBittorrent) direto pela nuvem">☁️ Nuvem (recomendado)</button>
-                  <button type="button" data-mg="p2p" title="Conecta direto P2P no navegador (WebRTC)">⚡ P2P Direto</button>
+                  <button type="button" data-mg="p2p" class="on" title="Conecta direto P2P no navegador (WebRTC)">⚡ P2P Direto</button>
+                  <button type="button" data-mg="cloud" title="Usa seu próprio servidor Webtor ou TorrServer (toca qualquer torrent comum e .mkv)">☁️ Servidor próprio</button>
                 </div>
               </div>
               <div class="hint" id="mgInfo" style="word-break:break-word"></div>
+              <div class="urlbar hide" id="mgSrvRow" style="margin-top:8px"><input id="mgSrvUrl" type="url" placeholder="URL do seu servidor Webtor ou TorrServer (ex.: https://meu-webtor.exemplo.com)"><button type="button" class="ghost sm" id="mgSrvSave">Usar</button></div>
               <div class="filebar hide" id="mgFileRow" style="margin-top:8px"><label class="inl">Episódio / arquivo:</label><select id="mgFileSel" style="flex:1;min-width:160px"></select></div>
               <div class="acts" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
                 <button type="button" class="ghost sm" id="mgSync" title="Sincronizar o tempo de todo mundo da sala com o seu">🔄 Sincronizar sala</button>
-                <a id="mgOpen" href="#" class="btn-gold sm" style="text-decoration:none;padding:7px 12px;border-radius:10px;font-weight:600">Abrir no app externo</a>
+                <button type="button" class="ghost sm" id="mgWebtorExt" title="Copia o magnet e abre o site Webtor.io em nova aba">🌐 Abrir no Webtor.io</button>
+                <a id="mgOpen" href="#" class="btn-gold sm" style="text-decoration:none;padding:7px 12px;border-radius:10px;font-weight:600">Abrir no app de torrent</a>
                 <button type="button" class="ghost sm" id="mgCopy">Copiar link</button>
               </div>
             </div>
@@ -665,6 +693,11 @@ body[data-barra=arco] #seek::-moz-range-progress{background:linear-gradient(90de
             <div class="filebar hide" id="audRow"><label class="inl" for="audPick">Áudio (só seu)</label><select id="audPick" title="Idioma do áudio (só para você)"></select></div>
             <div class="filebar"><label class="inl">Botão ⏭ OP pula</label><input type="number" id="opSec" min="10" max="300" value="85" style="width:70px" title="Segundos que o botão OP avança"><label class="inl">segundos</label></div>
             <div class="hint">Legenda, “Legendado/Dublado” e volume são individuais: cada um escolhe o seu.</div>
+          </div>
+          <div class="pane hide" id="pElenco">
+            <div class="el-top"><b id="elObra">Dubladores da obra</b><span class="hint" id="elSub"></span></div>
+            <div class="el-langs" id="elLangs" aria-label="Escolher idioma dos dubladores"></div>
+            <div id="elList" class="el-grid"><div class="hint">Coloque um anime ou série para ver os personagens e dubladores aqui ✦</div></div>
           </div>
         </div>
       </div>
@@ -895,6 +928,7 @@ function makeSP(uri,host){
 
 var IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 var MOBILE=IOS||/Android|Mobi/i.test(navigator.userAgent),ANDROID=/Android/i.test(navigator.userAgent);
+if(MOBILE){document.documentElement.classList.add('mob');var _tb=document.querySelector('#srcTabs button[data-p="pTab"]');if(_tb)_tb.classList.add('hide');if($('pTab'))$('pTab').classList.add('hide')}
 
 function makeFile(url,host){
   ++loadGen;
@@ -992,8 +1026,10 @@ function makeFile(url,host){
 }
 
 var wtClient=null,wtLoadP=null,webtorLoadP=null;
-var mgMode=lsGet('sala-mg-mode','cloud');
-if(mgMode!=='cloud'&&mgMode!=='p2p')mgMode='cloud';
+var mgSrv=lsGet('sala-mg-srv','').trim().replace(/\/+$/,'');
+var mgMode=lsGet('sala-mg-mode',mgSrv?'cloud':'p2p');
+if(mgMode!=='cloud'&&mgMode!=='p2p')mgMode='p2p';
+if(mgMode==='cloud'&&!mgSrv)mgMode='p2p';
 var WT_TRACKERS=[
   'wss://tracker.openwebtorrent.com',
   'wss://tracker.webtorrent.dev',
@@ -1009,7 +1045,7 @@ function loadWebtorSdk(){
     s.src='https://cdn.jsdelivr.net/npm/@webtor/embed-sdk-js/dist/index.min.js';
     s.async=true;
     s.onload=function(){res(window.webtor)};
-    s.onerror=function(){webtorLoadP=null;rej(new Error('Falha ao carregar motor Webtor na nuvem'))};
+    s.onerror=function(){webtorLoadP=null;rej(new Error('Falha ao carregar motor Webtor'))};
     document.head.appendChild(s);
   });
   return webtorLoadP;
@@ -1043,25 +1079,45 @@ function parseMagnetInfo(u){
 function mgModeUi(){
   var seg=$('mgModeSeg');if(!seg)return;
   [].forEach.call(seg.querySelectorAll('button[data-mg]'),function(b){b.classList.toggle('on',b.dataset.mg===mgMode)});
+  if($('mgSrvRow'))$('mgSrvRow').classList.toggle('hide',mgMode!=='cloud');
+  if($('mgSrvUrl')&&!$('mgSrvUrl').value&&mgSrv)$('mgSrvUrl').value=mgSrv;
 }
 function showMagnetBox(info){
   var box=$('magnetBox');if(!box)return;
   $('mgTitle').textContent='🧲 '+info.name;
   $('mgInfo').textContent=mgMode==='cloud'
-    ? 'Modo Nuvem ativo: conecta em seeds comuns (Nyaa, qBittorrent, uTorrent) e converte .mkv/H.265 em tempo real para PC e celular. Clique no ▶ dentro do player para iniciar.'
-    : 'Modo P2P Direto: baixa direto no navegador via WebRTC. Se não achar peers em ~15 s, troque para “☁️ Nuvem”.';
+    ? (mgSrv?'Conectando via seu servidor '+mgSrv+'…':'Informe abaixo a URL do seu servidor Webtor próprio (o Webtor público bloqueou incorporação gratuita em sites externos).')
+    : 'Modo P2P Direto no navegador (WebRTC). Torrents comuns de PC (Nyaa/qBittorrent/uTorrent) não têm peers WebRTC — para esses, use “🌐 Abrir no Webtor.io” ou baixe e escolha o arquivo em “📁 Do meu PC”.';
   $('mgOpen').href=info.raw;
   if($('mgFileRow'))$('mgFileRow').classList.add('hide');
   mgModeUi();
   box.classList.remove('hide');
 }
 if($('mgCopy')){$('mgCopy').onclick=function(){var h=$('mgOpen')&&$('mgOpen').href;if(!h||h==='#')return;navigator.clipboard.writeText(h).then(function(){toast('Link copiado ✦')}).catch(function(){toast(h)})}}
+if($('mgWebtorExt')){$('mgWebtorExt').onclick=function(){
+  var h=$('mgOpen')&&$('mgOpen').href;
+  if(h&&h!=='#'&&navigator.clipboard)navigator.clipboard.writeText(h).catch(function(){});
+  toast('Link magnético copiado! Cole no Webtor.io (e no PC você pode transmitir a aba aqui na sala).',5000);
+  window.open('https://webtor.io/','_blank','noopener');
+}}
+if($('mgSrvSave')){$('mgSrvSave').onclick=function(){
+  var u=($('mgSrvUrl')&&$('mgSrvUrl').value||'').trim().replace(/\/+$/,'');
+  if(!/^https?:\/\//i.test(u)){toast('Digite uma URL válida começando com https:// ou http://');return}
+  mgSrv=u;lsSet('sala-mg-srv',mgSrv);mgMode='cloud';lsSet('sala-mg-mode','cloud');mgModeUi();
+  if(cur&&cur.isMagnet&&curUrl&&/^magnet:\?/i.test(curUrl))loadVideo(curUrl,true);
+  else toast('Servidor salvo ✦ Cole um link magnético para tocar.');
+}}
 if($('mgModeSeg')){$('mgModeSeg').addEventListener('click',function(e){
   var b=e.target.closest&&e.target.closest('button[data-mg]');if(!b)return;
   var nm=b.dataset.mg;if(nm===mgMode)return;
   mgMode=nm;lsSet('sala-mg-mode',mgMode);mgModeUi();
+  if(mgMode==='cloud'&&!mgSrv){
+    if($('mgInfo'))$('mgInfo').textContent='Cole a URL do seu servidor Webtor próprio abaixo e clique em “Usar”.';
+    if($('mgSrvUrl'))$('mgSrvUrl').focus();
+    return;
+  }
   if(cur&&cur.isMagnet&&curUrl&&/^magnet:\?/i.test(curUrl)){
-    toast(mgMode==='cloud'?'Trocando para Modo Nuvem (Webtor)…':'Trocando para Modo P2P Direto…',2500);
+    toast(mgMode==='cloud'?'Conectando no seu servidor…':'Trocando para Modo P2P Direto…',2500);
     loadVideo(curUrl,true);
   }
 })}
@@ -1072,13 +1128,13 @@ if($('mgSync')){$('mgSync').onclick=function(){
   toast('Tempo sincronizado com a sala ('+fmt(t)+') ✦',2200);
 }}
 
-/* Motor 1 (padrão): Webtor Cloud — aceita qualquer torrent TCP/UDP/DHT, .mkv, H.265, packs multi-episódio e sincroniza na sala */
+/* Motor 1 (opcional): Servidor Webtor próprio — aceita qualquer torrent TCP/UDP/DHT, .mkv, H.265 e sincroniza na sala */
 function makeMagnetCloud(magnetUri,host,info){
   var gen=++loadGen;
   $('stage').classList.add('wt-cloud');
   var o={kind:'torrent',isMagnet:true,isCloud:true,ready:false,q:[],player:null,t:0,d:0,paused:true,at:Date.now(),destroyed:false,remoteLock:0,lastSentT:0};
   var wrap=el('div','wtw');
-  var st=el('div','hint','☁️ Conectando o link magnético na nuvem (aceita .mkv e seeds comuns)…');
+  var st=el('div','hint','☁️ Conectando no servidor '+mgSrv+'…');
   st.style.cssText='position:absolute;top:12px;left:12px;z-index:7;background:rgba(8,7,30,.9);border:1px solid rgba(244,213,141,.35);padding:9px 13px;border-radius:12px;max-width:calc(100% - 24px);font-size:13px;pointer-events:none';
   host.appendChild(wrap);host.appendChild(st);
   function run(f){if(!o.destroyed)(o.ready?f():o.q.push(f))}
@@ -1089,6 +1145,7 @@ function makeMagnetCloud(magnetUri,host,info){
     window.webtor=window.webtor||[];
     window.webtor.push({
       el:wrap,
+      baseUrl:mgSrv,
       magnet:magnetUri,
       width:'100%',
       height:'100%',
@@ -1140,13 +1197,12 @@ function makeMagnetCloud(magnetUri,host,info){
           return;
         }
         if(nm===W.TORRENT_ERROR||nm==='torrent error'){
-          if(st&&st.parentNode)st.textContent='⚠ Erro no servidor Webtor para este magnet. Tente o modo ⚡ P2P Direto abaixo ou outro link magnético.';
+          if(st&&st.parentNode)st.textContent='⚠ Erro no servidor para este magnet. Tente o modo ⚡ P2P Direto ou outro link.';
         }
       }
     });
-    setTimeout(function(){if(!o.destroyed&&st&&st.parentNode)st.textContent='☁️ Pronto! Se o vídeo não começar sozinho, clique no botão ▶ dentro do player.'},5000);
   }).catch(function(err){
-    if(!o.destroyed&&st&&st.parentNode)st.textContent='⚠ '+(err&&err.message?err.message:err)+' — tente trocar para ⚡ P2P Direto abaixo.';
+    if(!o.destroyed&&st&&st.parentNode)st.textContent='⚠ '+(err&&err.message?err.message:err);
   });
 
   o.play=function(){run(function(){if(o.player&&o.player.play){o.remoteLock=Date.now()+1800;o.paused=false;o.at=Date.now();try{o.player.play()}catch(_){}}})};
@@ -1163,13 +1219,13 @@ function makeMagnetCloud(magnetUri,host,info){
   return o;
 }
 
-/* Motor 2: P2P Direto no navegador (WebTorrent com suporte a .mkv via BlobURL + seletor de episódios + legendas do torrent) */
+/* Motor 2 (padrão): P2P Direto no navegador (WebTorrent com suporte a .mkv via BlobURL + seletor de episódios + legendas do torrent) */
 function makeMagnetP2P(magnetUri,host,info){
   var gen=++loadGen;
   var o={kind:'file',isMagnet:true,ready:false,q:[],torrent:null,el:null,started:false,destroyed:false,pendingSeek:null,blobUrl:null};
   var am=false;
-  var st=el('div','hint','⏳ Iniciando motor P2P e buscando peers WebRTC…');
-  st.style.cssText='position:absolute;top:12px;left:12px;z-index:7;background:rgba(8,7,30,.88);border:1px solid rgba(244,213,141,.35);padding:10px 14px;border-radius:12px;max-width:calc(100% - 24px);line-height:1.45;font-size:13px';
+  var st=el('div','hint','⏳ Buscando peers WebRTC para este link magnético…');
+  st.style.cssText='position:absolute;top:12px;left:12px;z-index:7;background:rgba(8,7,30,.9);border:1px solid rgba(244,213,141,.35);padding:10px 14px;border-radius:12px;max-width:calc(100% - 24px);line-height:1.45;font-size:13px';
   host.appendChild(st);
   function run(f){if(!o.destroyed)(o.ready?f():o.q.push(f))}
   o.whenReady=run;
@@ -1202,19 +1258,17 @@ function makeMagnetP2P(magnetUri,host,info){
     v.addEventListener('canplay',unlockPlayback,{once:true});
 
     function fallbackBlob(){
-      st.textContent='⏳ Preparando arquivo '+file.name.split('.').pop().toUpperCase()+' para o player… (para tocar na hora sem baixar tudo, use o modo ☁️ Nuvem abaixo)';
+      st.textContent='⏳ Baixando arquivo '+file.name.split('.').pop().toUpperCase()+' para reproduzir no player…';
       file.getBlobURL(function(err2,url){
         if(o.destroyed||gen!==loadGen)return;
         if(err2||!url){
-          st.innerHTML='⚠ Este formato não abriu no P2P direto. <button type="button" class="sm btn-gold" id="mgGoCloud" style="margin-left:6px">Abrir no Modo Nuvem ☁️</button>';
-          var b=$('mgGoCloud');if(b)b.onclick=function(){mgMode='cloud';lsSet('sala-mg-mode','cloud');loadVideo(magnetUri,true)};
+          st.innerHTML='⚠ Este formato não abriu direto no navegador. Use <b>🌐 Abrir no Webtor.io</b> abaixo ou baixe e abra em <b>📁 Do meu PC</b>.';
           return;
         }
         o.blobUrl=url;v.src=url;
         v.onerror=function(){
           if(o.destroyed)return;
-          st.innerHTML='⚠ Seu navegador não decodifica este vídeo (provavelmente H.265/MKV). <button type="button" class="sm btn-gold" id="mgGoCloud2" style="margin-left:6px">Tocar no Modo Nuvem ☁️</button>';
-          var b2=$('mgGoCloud2');if(b2)b2.onclick=function(){mgMode='cloud';lsSet('sala-mg-mode','cloud');loadVideo(magnetUri,true)};
+          st.innerHTML='⚠ Seu navegador não decodifica o codec deste vídeo (ex.: H.265 10-bit). Use <b>🌐 Abrir no Webtor.io</b> ou converta para MP4 H.264.';
         };
       });
     }
@@ -1287,10 +1341,9 @@ function makeMagnetP2P(magnetUri,host,info){
 
       if(!o.started){
         if(torrent.numPeers===0&&sec>=12){
-          st.innerHTML='⏳ Sem peers WebRTC ('+sec+'s) — torrents comuns de PC (qBittorrent/Nyaa) precisam do Modo Nuvem. <button type="button" class="sm btn-gold" id="mgSwC" style="margin-left:6px">Usar Modo Nuvem ☁️</button>';
-          var bc=$('mgSwC');if(bc)bc.onclick=function(){mgMode='cloud';lsSet('sala-mg-mode','cloud');loadVideo(magnetUri,true)};
+          st.innerHTML='⏳ Sem peers WebRTC ('+sec+'s). Navegadores não conseguem conectar em seeds comuns (Nyaa/qBittorrent/uTorrent) sem um servidor ponte.<br>Use <b>🌐 Abrir no Webtor.io</b> abaixo (e transmita a aba) ou baixe e abra em <b>📁 Do meu PC</b>.';
         }else{
-          st.textContent='⏳ Buscando metadados P2P… Peers conectados: '+torrent.numPeers+' · '+sec+'s';
+          st.textContent='⏳ Buscando peers WebRTC… Conectados: '+torrent.numPeers+' · '+sec+'s';
         }
       }else if(!o.ready||v.readyState<2){
         st.textContent='⏳ Baixando P2P ('+pct+'%) · '+spdKb+' KB/s · Peers: '+torrent.numPeers;
@@ -1350,7 +1403,7 @@ function makeMagnetP2P(magnetUri,host,info){
 function makeMagnet(magnetUri,host){
   var info=parseMagnetInfo(magnetUri);
   showMagnetBox(info);
-  return mgMode==='p2p'?makeMagnetP2P(magnetUri,host,info):makeMagnetCloud(magnetUri,host,info);
+  return (mgMode==='cloud'&&mgSrv)?makeMagnetCloud(magnetUri,host,info):makeMagnetP2P(magnetUri,host,info);
 }
 
 function parseVideo(u){
@@ -4177,7 +4230,8 @@ function xrayDesenha(x,E,inf,o,lg){
 }
 function xrayUpd(){
   var x=$('xray');if(!x)return;
-  var pausado=cur&&!want&&cur.kind!=='host'&&!cur.cam&&DV.cfg('xray')!==false;
+  var emTelaCheia=$('stage')&&$('stage').classList.contains('fsOn');
+  var pausado=cur&&!want&&cur.kind!=='host'&&!cur.cam&&DV.cfg('xray')!==false&&(!MOBILE||emTelaCheia);
   if(!pausado){x.classList.remove('on');return}
   var o=xrayObra();if(!o){x.classList.remove('on');return}
   var lg=idiomaAtual(),chave=chaveObra(o.obra,o.temp)+'|'+lg;
@@ -4187,12 +4241,80 @@ function xrayUpd(){
     if(xrayPend!==chave)return;
     if(!E||!E.lista.length){xrayPend='';xrayUlt=chave;x.innerHTML='';x.classList.remove('on');return}
     /* mostra já com o que tem e completa o idioma que faltar */
-    xrayUlt=chave;xrayPend='';xrayDesenha(x,E,inf,o,lg);if(cur&&!want)x.classList.add('on');
+    xrayUlt=chave;xrayPend='';xrayDesenha(x,E,inf,o,lg);if(cur&&!want&&(!MOBILE||($('stage')&&$('stage').classList.contains('fsOn'))))x.classList.add('on');
     elencoIdioma(inf,E,lg).then(function(){if(xrayUlt===chave)xrayDesenha(x,E,inf,o,lg)});
   })}).catch(function(){xrayPend=''});
 }
 setInterval(xrayUpd,800);
 DV.on('cfg',function(k){if(k==='xray')xrayUpd()});
+
+/* ---------- Aba Dubladores (PC e celular) com seletor de idioma ---------- */
+(function(){
+  var EL_OP=[
+    ['auto','Automático'],
+    ['pt','🇧🇷 Português (BR)'],
+    ['ja','🇯🇵 Japonês'],
+    ['en','🇺🇸 Inglês'],
+    ['es','🇪🇸 Espanhol'],
+    ['ko','🇰🇷 Coreano'],
+    ['fr','🇫🇷 Francês'],
+    ['de','🇩🇪 Alemão'],
+    ['it','🇮🇹 Italiano'],
+    ['zh','🇨🇳 Chinês']
+  ];
+  var elPick=lsGet('sala-el-lang','auto'),elUlt='',elGen=0;
+
+  function renderLangBtns(){
+    var bar=$('elLangs');if(!bar)return;
+    bar.textContent='';
+    EL_OP.forEach(function(it){
+      var b=el('button',elPick===it[0]?'on':'',it[1]);b.type='button';
+      b.onclick=function(){elPick=it[0];lsSet('sala-el-lang',elPick);renderLangBtns();elUlt='';elTabUpd(true)};
+      bar.appendChild(b);
+    });
+  }
+  renderLangBtns();
+
+  function desenhaAba(E,inf,o,lg){
+    var tit=$('elObra'),sub=$('elSub'),box=$('elList');if(!box)return;
+    tit.textContent=(inf&&inf.nome)||(o&&o.obra)||'Dubladores';
+    sub.textContent=E.anime?(lg==='ja'?'Dubladores originais (japonês)':'Dubladores '+(IDI_NOME[lg]||lg)):'Elenco original';
+    var h='';
+    E.lista.forEach(function(c){
+      var va=E.anime?(c.vas[lg]||c.vas.ja||c.vas.en):c.vas.og;
+      var obs=E.anime&&lg!=='ja'?(c.vas[lg]?(c.vas[lg].outra?' (temporada anterior)':''):' (sem registro nesse idioma · original)'):'';
+      h+='<div class="el-card'+(c.principal?' pr':'')+'"><div class="xr-f">'+(c.fotoP?'<img src="'+DV.esc(c.fotoP)+'" alt="" referrerpolicy="no-referrer" loading="lazy">':'')+(va&&va.foto?'<img class="xr-va" src="'+DV.esc(va.foto)+'" alt="" referrerpolicy="no-referrer" loading="lazy">':'')+'</div><div class="xr-t"><b>'+DV.esc(c.perso||'?')+'</b><small>'+DV.esc(va&&va.nome||'—')+obs+'</small></div></div>';
+    });
+    box.innerHTML=h||'<div class="hint">Nenhum dublador encontrado para esta obra.</div>';
+  }
+
+  function elTabUpd(force){
+    var pane=$('pElenco');if(!pane)return;
+    if(!force&&pane.classList.contains('hide'))return;
+    var o=xrayObra();
+    if(!o){
+      if(elUlt!=='__none'){elUlt='__none';if($('elObra'))$('elObra').textContent='Dubladores da obra';if($('elSub'))$('elSub').textContent='';if($('elList'))$('elList').innerHTML='<div class="hint">Coloque um anime ou série para ver os personagens e dubladores aqui ✦</div>'}
+      return;
+    }
+    var lg=elPick==='auto'?idiomaAtual():elPick;
+    var chv=chaveObra(o.obra,o.temp)+'|'+lg;
+    if(!force&&chv===elUlt)return;
+    elUlt=chv;var g=++elGen;
+    if($('elObra'))$('elObra').textContent=o.obra;
+    if($('elSub'))$('elSub').textContent='Carregando elenco…';
+    if($('elList'))$('elList').innerHTML='<div class="hint">Buscando personagens e dubladores…</div>';
+    obraInfo(o.obra,o.temp).then(function(inf){return elencoDe(inf).then(function(E){
+      if(g!==elGen)return;
+      if(!E||!E.lista.length){if($('elSub'))$('elSub').textContent='';if($('elList'))$('elList').innerHTML='<div class="hint">Não encontrei elenco registrado para esta obra.</div>';return}
+      desenhaAba(E,inf,o,lg);
+      if(E.anime)elencoIdioma(inf,E,lg).then(function(){if(g===elGen)desenhaAba(E,inf,o,lg)});
+    })}).catch(function(){if(g===elGen&&$('elList'))$('elList').innerHTML='<div class="hint">Erro ao buscar elenco. Tente novamente.</div>'});
+  }
+
+  var tabBtn=document.querySelector('#srcTabs button[data-p="pElenco"]');
+  if(tabBtn)tabBtn.addEventListener('click',function(){elTabUpd(true)});
+  setInterval(function(){elTabUpd(false)},1500);
+})();
 /* Rodinha do mouse e arraste horizontal na barra de dubladores do PC */
 (function(){
   var xr=$('xray');if(!xr)return;
