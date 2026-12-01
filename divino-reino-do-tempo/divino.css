@@ -78,14 +78,15 @@ html.leve .dv-modal{-webkit-backdrop-filter:none;backdrop-filter:none;background
 body.pfsOn .dv-sacra,body.fs-ativo .dv-sacra,html.pfsOn .dv-sacra,body.pfsOn .capi-m,body.fs-ativo .capi-m{display:none!important;pointer-events:none!important}
 
 /* destaque de tema completo (Re:Zero × Elden Ring) */
-.dv-preset{width:100%;display:flex;align-items:center;gap:12px;padding:12px 14px;border-radius:16px 5px 16px 5px;background:radial-gradient(circle at 12% 30%,rgba(86,204,242,.22),transparent 52%),radial-gradient(circle at 88% 70%,rgba(245,212,122,.22),transparent 52%),linear-gradient(135deg,rgba(20,14,54,.92),rgba(7,9,28,.95));border:1px solid rgba(245,212,122,.45);color:#fff6dc;text-align:left;box-shadow:0 8px 26px rgba(0,0,0,.45),inset 0 1px 0 rgba(168,216,255,.22)}
+.dv-preset{width:100%;max-width:100%;display:flex;align-items:center;justify-content:flex-start;gap:12px;padding:12px 14px;border-radius:16px 5px 16px 5px;background:radial-gradient(circle at 12% 30%,rgba(86,204,242,.22),transparent 52%),radial-gradient(circle at 88% 70%,rgba(245,212,122,.22),transparent 52%),linear-gradient(135deg,rgba(20,14,54,.92),rgba(7,9,28,.95));border:1px solid rgba(245,212,122,.45);color:#fff6dc;text-align:left;white-space:normal!important;overflow:hidden;box-shadow:0 8px 26px rgba(0,0,0,.45),inset 0 1px 0 rgba(168,216,255,.22)}
 .dv-preset:hover{border-color:#f5d47a;box-shadow:0 10px 30px rgba(86,204,242,.22),0 0 22px rgba(245,212,122,.22)}
 .dv-preset.on{border-color:#f5d47a;box-shadow:0 0 0 1.5px #f5d47a inset,0 0 24px rgba(245,212,122,.28)}
 .dv-preset-ic{width:46px;height:46px;flex:none;border-radius:50%;display:flex;align-items:center;justify-content:center;background:radial-gradient(circle at 38% 32%,#e8f8ff 0 18%,#68b5e8 48%,#1c2e6b 84%,#070818);box-shadow:0 0 18px rgba(86,204,242,.55),0 0 0 2px rgba(245,212,122,.65);position:relative}
 .dv-preset-ic::after{content:"";position:absolute;inset:-5px;border-radius:50%;border:1.5px solid rgba(245,212,122,.72);transform:rotate(-20deg) scaleY(.45)}
-.dv-preset-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
-.dv-preset-t b{font-family:Cinzel,serif;font-size:14px;letter-spacing:.05em;color:#f5d47a}
-.dv-preset-t small{font-size:12px;color:#c2dbf5;font-weight:400;line-height:1.35}
+.dv-preset-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px;white-space:normal;overflow-wrap:break-word}
+.dv-preset-t b{font-family:Cinzel,serif;font-size:14px;letter-spacing:.04em;line-height:1.25;color:#f5d47a;white-space:normal}
+.dv-preset-t small{font-size:12px;color:#c2dbf5;font-weight:400;line-height:1.35;white-space:normal}
+@media(max-width:520px){.dv-preset{padding:11px 12px;gap:10px}.dv-preset-ic{width:38px;height:38px}.dv-preset-t b{font-size:13px}.dv-preset-t small{font-size:11.5px}}
 html[data-pal="eldenzero"] body{background:radial-gradient(1200px 680px at 84% -6%,rgba(86,204,242,.18),transparent 58%),radial-gradient(960px 640px at 14% 16%,rgba(124,58,237,.22),transparent 55%),radial-gradient(880px 560px at 50% 108%,rgba(245,212,122,.13),transparent 62%),linear-gradient(170deg,#0b0924 0%,#050617 48%,#020208 100%)!important}
 html[data-pal="eldenzero"] .card{border-color:rgba(245,212,122,.22);box-shadow:0 16px 46px rgba(0,0,0,.55),inset 0 1px 0 rgba(168,216,255,.12)}
 html[data-pal="eldenzero"] #stage{border-color:rgba(245,212,122,.28);box-shadow:0 22px 64px rgba(0,0,0,.68),0 0 42px rgba(86,204,242,.16)}
