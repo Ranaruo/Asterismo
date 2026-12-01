@@ -52,7 +52,8 @@
     { id: 'sakura', nome: 'Sakura', a1: '#d63384', a2: '#f9a8d4', gold: '#fff1f2', gold2: '#fda4af', lilac: '#fbcfe8', bg: ['#2b1424', '#1a0c16', '#0b0509'] },
     { id: 'neon', nome: 'Neon Cyber', a1: '#7c3aed', a2: '#22d3ee', gold: '#f0abfc', gold2: '#22d3ee', lilac: '#67e8f9', bg: ['#150a2e', '#0b0620', '#03020a'] },
     { id: 'eclipse', nome: 'Eclipse', a1: '#52525b', a2: '#a1a1aa', gold: '#f4f4f5', gold2: '#d4d4d8', lilac: '#e4e4e7', bg: ['#18181b', '#0f0f12', '#050506'] },
-    { id: 'galaxia', nome: 'Via Láctea', a1: '#4f46e5', a2: '#e879f9', gold: '#fef9c3', gold2: '#fcd34d', lilac: '#c4b5fd', bg: ['#1a1240', '#0d0a26', '#04030e'] }
+    { id: 'galaxia', nome: 'Via Láctea', a1: '#4f46e5', a2: '#e879f9', gold: '#fef9c3', gold2: '#fcd34d', lilac: '#c4b5fd', bg: ['#1a1240', '#0d0a26', '#04030e'] },
+    { id: 'eldenzero', nome: 'Re:Zero × Elden Ring', a1: '#4a32a8', a2: '#56ccf2', gold: '#f5d47a', gold2: '#c8922e', lilac: '#a8d8ff', bg: ['#0b0924', '#050617', '#020208'] }
   ];
   /* constelações: pontos (0..1) e ligações */
   var CON = [
@@ -68,7 +69,8 @@
     { id: 'gemeos', nome: 'Gêmeos', p: [[.28, .06], [.3, .42], [.22, .92], [.62, .1], [.64, .46], [.74, .9], [.12, .6], [.86, .62]], l: [[0, 1], [1, 2], [3, 4], [4, 5], [1, 4], [1, 6], [4, 7]] },
     { id: 'sagitario', nome: 'Sagitário', p: [[.18, .52], [.34, .4], [.5, .44], [.56, .66], [.36, .72], [.2, .68], [.66, .28], [.84, .4]], l: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 0], [1, 4], [2, 6], [6, 7], [7, 3]] },
     { id: 'dragao', nome: 'Dragão', p: [[.06, .86], [.18, .64], [.34, .58], [.5, .42], [.44, .24], [.6, .14], [.76, .24], [.88, .12], [.94, .3], [.8, .36]], l: [[0, 1], [1, 2], [2, 3], [3, 4], [4, 5], [5, 6], [6, 7], [7, 8], [8, 9], [9, 6]] },
-    { id: 'lira', nome: 'Lira', p: [[.5, .04], [.42, .32], [.62, .36], [.38, .74], [.58, .78]], l: [[0, 1], [0, 2], [1, 2], [1, 3], [2, 4], [3, 4]] }
+    { id: 'lira', nome: 'Lira', p: [[.5, .04], [.42, .32], [.62, .36], [.38, .74], [.58, .78]], l: [[0, 1], [0, 2], [1, 2], [1, 3], [2, 4], [3, 4]] },
+    { id: 'anelestelar', nome: 'Anel de Plêiades', p: [[.5, .06], [.5, .36], [.5, .74], [.5, .94], [.32, .26], [.68, .26], [.24, .54], [.76, .54], [.36, .74], [.64, .74], [.14, .34], [.86, .34]], l: [[0, 1], [1, 2], [2, 3], [4, 1], [5, 1], [4, 6], [5, 7], [6, 8], [7, 9], [8, 2], [9, 2], [1, 6], [1, 7], [10, 4], [11, 5], [10, 6], [11, 7]] }
   ];
   var PLA = [
     { id: 'nenhum', nome: 'Nenhum' },
@@ -83,13 +85,16 @@
     { id: 'mercurio', nome: 'Mercúrio', bg: 'radial-gradient(circle at 58% 60%,rgba(60,55,50,.4) 0 9%,transparent 10%),radial-gradient(circle at 32% 30%,#efe9e4,#9b928c 50%,#4a4440 85%,#1e1b19)' },
     { id: 'plutao', nome: 'Plutão', bg: 'radial-gradient(ellipse 22% 18% at 58% 62%,#fff4e8 60%,transparent 64%),radial-gradient(circle at 32% 30%,#f5e6d8,#c9a98e 45%,#7a5a44 80%,#2a1c12)', glow: 'rgba(255,220,190,.25)' },
     { id: 'cristal', nome: 'Planeta de Cristal', bg: 'radial-gradient(circle at 34% 28%,rgba(255,255,255,.75),transparent 30%),radial-gradient(circle at 50% 50%,transparent 45%,rgba(0,0,30,.55) 85%),conic-gradient(from 210deg,#7df9ff,#b48cff,#ff8ad8,#ffe08a,#7df9ff)', glow: 'rgba(200,160,255,.45)' },
-    { id: 'buraco', nome: 'Buraco Negro', bg: 'radial-gradient(circle,#000 0 52%,rgba(255,170,80,.95) 56%,rgba(255,110,40,.4) 64%,transparent 72%)', ring: 'rgba(255,170,90,.75)', glow: 'rgba(255,130,50,.45)' }
+    { id: 'buraco', nome: 'Buraco Negro', bg: 'radial-gradient(circle,#000 0 52%,rgba(255,170,80,.95) 56%,rgba(255,110,40,.4) 64%,transparent 72%)', ring: 'rgba(255,170,90,.75)', glow: 'rgba(255,130,50,.45)' },
+    { id: 'luaranni', nome: 'Lua Sombria (Ranni)', bg: 'radial-gradient(circle at 36% 30%,rgba(235,250,255,.95) 0 13%,rgba(126,204,248,.84) 36%,rgba(44,86,154,.88) 64%,rgba(12,20,56,.96) 86%,#050718)', ring: 'rgba(245,212,122,.82)', tilt: -20, glow: 'rgba(86,204,242,.52)' },
+    { id: 'astel', nome: 'Astel do Vazio', bg: 'radial-gradient(circle at 44% 40%,#fff7d6 0 11%,#a855f7 30%,#2563eb 54%,#140830 78%,#03010a)', ring: 'rgba(245,212,122,.85)', tilt: 26, glow: 'rgba(168,85,247,.55)' }
   ];
   var EFE = [
     { id: 'nenhum', nome: 'Só estrelas' }, { id: 'cadentes', nome: 'Estrelas cadentes' }, { id: 'meteoros', nome: 'Chuva de meteoros' },
     { id: 'poeira', nome: 'Poeira estelar' }, { id: 'vagalumes', nome: 'Vaga-lumes' }, { id: 'neve', nome: 'Neve' },
     { id: 'sakura', nome: 'Pétalas de sakura' }, { id: 'aurora', nome: 'Aurora' }, { id: 'bolhas', nome: 'Bolhas cósmicas' },
-    { id: 'pulsar', nome: 'Constelação pulsante' }, { id: 'cometa', nome: 'Cometa' }
+    { id: 'pulsar', nome: 'Constelação pulsante' }, { id: 'cometa', nome: 'Cometa' },
+    { id: 'eldenzero', nome: 'Era das Estrelas (Elden × Re:Zero)' }
   ];
   DV.PAL = PAL; DV.CON = CON; DV.PLA = PLA; DV.EFE = EFE;
   var tema = { pal: 'noite', con: 'orion', pla: 'saturno', efe: 'cadentes' };
@@ -112,6 +117,7 @@
       '--panel-b': 'rgba(' + rgb(p.lilac).join(',') + ',.18)'
     };
     for (var k in v) r.setProperty(k, v[k]);
+    document.documentElement.setAttribute('data-pal', p.id);
     var tc = document.querySelector('meta[name="theme-color"]'); if (tc && !document.fullscreenElement) { tc.content = p.bg[0]; tc.dataset.orig = p.bg[0]; }
     renderPlanet(); skyReset();
   };
@@ -178,6 +184,59 @@
         ctx.strokeStyle = g; ctx.lineWidth = p.big ? 3 : 1.6; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * len, p.y - p.vy * len); ctx.stroke();
         if (p.big) { ctx.fillStyle = 'rgba(255,255,255,' + p.l.toFixed(2) + ')'; ctx.beginPath(); ctx.arc(p.x, p.y, 3, 0, 6.28); ctx.fill(); }
         if (p.l <= 0 || p.x < -100 || p.y > H + 100) parts.splice(i, 1);
+      }
+      return;
+    }
+    if (e === 'eldenzero') {
+      /* Nebulosa cósmica da Era das Estrelas (Elden Beast + Astel + Satella) */
+      var p1 = .5 + .5 * Math.sin(t / 3200), p2 = .5 + .5 * Math.cos(t / 4100);
+      var n1 = ctx.createRadialGradient(W * (.22 + .04 * p1), H * (.26 + .03 * p2), 0, W * .22, H * .26, Math.max(W, H) * .42);
+      n1.addColorStop(0, 'rgba(139,92,246,.14)'); n1.addColorStop(.55, 'rgba(74,50,168,.06)'); n1.addColorStop(1, 'rgba(74,50,168,0)');
+      ctx.fillStyle = n1; ctx.fillRect(0, 0, W, H);
+      var n2 = ctx.createRadialGradient(W * (.78 - .04 * p2), H * (.34 + .03 * p1), 0, W * .78, H * .34, Math.max(W, H) * .45);
+      n2.addColorStop(0, 'rgba(86,204,242,.13)'); n2.addColorStop(.5, 'rgba(37,99,235,.05)'); n2.addColorStop(1, 'rgba(37,99,235,0)');
+      ctx.fillStyle = n2; ctx.fillRect(0, 0, W, H);
+      /* Anel Prístino (Elden Ring) cósmico translúcido pulsando no céu */
+      var rx = W * .5, ry = H * .30, rad = Math.min(W, H) * (W < 700 ? .17 : .15);
+      var ra = (.07 + .045 * p1).toFixed(3);
+      ctx.save();
+      ctx.strokeStyle = 'rgba(245,212,122,' + ra + ')';
+      ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.arc(rx, ry - rad * .28, rad * .62, 0, 6.28); ctx.stroke();
+      ctx.beginPath(); ctx.arc(rx - rad * .34, ry + rad * .22, rad * .56, 0, 6.28); ctx.stroke();
+      ctx.beginPath(); ctx.arc(rx + rad * .34, ry + rad * .22, rad * .56, 0, 6.28); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(rx, ry - rad * 1.15); ctx.lineTo(rx, ry + rad * 1.05); ctx.stroke();
+      ctx.beginPath(); ctx.arc(rx, ry + rad * .72, rad * .86, Math.PI * 1.18, Math.PI * 1.82); ctx.stroke();
+      ctx.strokeStyle = 'rgba(168,216,255,' + (.05 + .035 * p2).toFixed(3) + ')';
+      ctx.beginPath(); ctx.arc(rx, ry, rad * 1.12, 0, 6.28); ctx.stroke();
+      ctx.restore();
+      /* Brasas douradas da Graça + poeira lunar de Ranni + faíscas violeta de Satella + meteoritos ocasionais */
+      var tot = W < 700 ? 34 : 58;
+      while (parts.length < tot) {
+        var tipo = Math.random();
+        parts.push({ x: Math.random() * W, y: Math.random() * H, r: rnd(1.1, 2.8), vx: rnd(-.28, .28), vy: tipo < .5 ? -rnd(.2, .65) : rnd(-.25, .25), p: Math.random() * 6.28, k: tipo < .42 ? 0 : tipo < .76 ? 1 : 2 });
+      }
+      if (Math.random() < .012 && parts.length < tot + 2) {
+        parts.push({ x: rnd(W * .15, W * 1.05), y: rnd(-10, H * .35), vx: -rnd(6, 10), vy: rnd(2.8, 5.2), l: 1, met: 1 });
+      }
+      for (i = parts.length - 1; i >= 0; i--) {
+        p = parts[i];
+        if (p.met) {
+          p.x += p.vx; p.y += p.vy; p.l -= .02;
+          var mg = ctx.createLinearGradient(p.x, p.y, p.x - p.vx * 14, p.y - p.vy * 14);
+          mg.addColorStop(0, 'rgba(215,242,255,' + p.l.toFixed(2) + ')'); mg.addColorStop(.45, 'rgba(168,85,247,' + (p.l * .65).toFixed(2) + ')'); mg.addColorStop(1, 'rgba(245,212,122,0)');
+          ctx.strokeStyle = mg; ctx.lineWidth = 2.1; ctx.beginPath(); ctx.moveTo(p.x, p.y); ctx.lineTo(p.x - p.vx * 14, p.y - p.vy * 14); ctx.stroke();
+          if (p.l <= 0 || p.x < -120 || p.y > H + 120) parts.splice(i, 1);
+          continue;
+        }
+        p.x += p.vx + Math.sin(t / 1500 + p.p) * .18; p.y += p.vy;
+        if (p.y < -20) { p.y = H + 15; p.x = Math.random() * W; } if (p.y > H + 20) p.y = -15;
+        if (p.x < -20) p.x = W + 15; if (p.x > W + 20) p.x = -15;
+        var al = .3 + .65 * Math.abs(Math.sin(t / 850 + p.p));
+        var col = p.k === 0 ? '245,212,122' : p.k === 1 ? '126,214,255' : '180,120,255';
+        var gp = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, p.r * 3.8);
+        gp.addColorStop(0, 'rgba(' + col + ',' + al.toFixed(2) + ')'); gp.addColorStop(1, 'rgba(' + col + ',0)');
+        ctx.fillStyle = gp; ctx.beginPath(); ctx.arc(p.x, p.y, p.r * 3.8, 0, 6.28); ctx.fill();
       }
       return;
     }
@@ -257,7 +316,7 @@
     });
     w.appendChild(g); return w;
   }
-  var EFI = { nenhum: 'star', cadentes: 'estrela-cadente', meteoros: 'zap', poeira: 'sparkles', vagalumes: 'sparkles', neve: 'moon', sakura: 'heart', aurora: 'layers', bolhas: 'orbit', pulsar: 'radio', cometa: 'estrela-cadente' };
+  var EFI = { nenhum: 'star', cadentes: 'estrela-cadente', meteoros: 'zap', poeira: 'sparkles', vagalumes: 'sparkles', neve: 'moon', sakura: 'heart', aurora: 'layers', bolhas: 'orbit', pulsar: 'radio', cometa: 'estrela-cadente', eldenzero: 'orbit' };
   var installEv = null; addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); installEv = e; });
   DV.sections = []; /* as páginas podem acrescentar abas: {id, nome, icon, render(el)} */
   DV.openSettings = function (tab) {
@@ -269,6 +328,16 @@
     var secs = [
       { id: 'aparencia', nome: 'Aparência', icon: 'palette', render: function (el) {
         el.appendChild(h('p', 'dv-hint', 'Só pra você: cada pessoa monta o próprio céu.'));
+        var pg = h('div', 'dv-group'); pg.appendChild(h('h4', null, 'Tema especial'));
+        var isEz = tema.pal === 'eldenzero' && tema.con === 'anelestelar' && (tema.pla === 'luaranni' || tema.pla === 'astel') && tema.efe === 'eldenzero';
+        var pb = h('button', 'dv-preset' + (isEz ? ' on' : ''), '<span class="dv-preset-ic"></span><span class="dv-preset-t"><b>✦ Re:Zero × Elden Ring — Era das Estrelas</b><small>Céu cósmico da Lua Sombria de Ranni, Anel Prístino de Plêiades, nebulosa abissal de Satella e brasas da Graça.</small></span>');
+        pb.type = 'button';
+        pb.onclick = function () {
+          tema.pal = 'eldenzero'; tema.con = 'anelestelar'; tema.pla = 'luaranni'; tema.efe = 'eldenzero';
+          lsS('divino-tema', JSON.stringify(tema)); DV.applyTema(); DV.fire('tema', 'preset', 'eldenzero');
+          el.innerHTML = ''; secs[0].render(el);
+        };
+        pg.appendChild(pb); el.appendChild(pg);
         el.appendChild(grid('Cores', PAL, 'pal', function (p) { return '<i style="background:linear-gradient(135deg,' + p.a1 + ',' + p.a2 + ')"></i><i style="background:' + p.gold + '"></i><i style="background:' + p.bg[0] + '"></i>'; }));
         el.appendChild(grid('Constelação', CON, 'con', conSVG));
         el.appendChild(grid('Planeta', PLA, 'pla', function (p) { return p.bg ? planetHTML(p, 40) : DV.icon('x'); }));
