@@ -449,13 +449,15 @@ body[data-barra=arco] #seek::-moz-range-progress{background:linear-gradient(90de
 .fg-box .cor-n{margin:14px 22px 22px}
 @media(max-width:600px){.fg-topo{flex-direction:column;align-items:center;text-align:center}.fg-info{align-items:center;padding-right:0}.fg-capa img,.fg-capa .ficha-sem{width:150px;height:212px}.fg-notas{justify-content:center}}
 /* Elenco ao pausar: barra superior translúcida no PC; lateral esquerda translúcida no celular */
-#xray{position:absolute;left:0;right:0;top:52px;z-index:7;width:auto;max-height:none;overflow:hidden;display:flex;flex-direction:column;gap:6px;padding:8px 16px 10px;border-radius:0;border:0;background:linear-gradient(180deg,rgba(4,6,14,.50) 0%,rgba(4,6,14,.26) 72%,rgba(4,6,14,0) 100%);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;transform:translateY(-6px);pointer-events:none;transition:opacity .3s,transform .3s}
+#xray{position:absolute;left:0;right:0;top:52px;z-index:7;width:auto;max-height:none;overflow:hidden;display:flex;flex-direction:column;gap:6px;padding:8px 16px 10px;border-radius:0;border:0;background:linear-gradient(180deg,rgba(4,6,14,.50) 0%,rgba(4,6,14,.26) 72%,rgba(4,6,14,0) 100%);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);opacity:0;transform:translateY(-6px);pointer-events:none;transition:opacity .3s,transform .3s;user-select:none;-webkit-user-select:none}
 #stage.fsOn #xray{top:max(54px,calc(46px + env(safe-area-inset-top)));padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
 #xray.on{opacity:1;transform:none;pointer-events:auto}
 .xr-h{display:flex;flex-direction:row;align-items:baseline;flex-wrap:wrap;gap:4px 10px}.xr-h b{display:flex;align-items:center;gap:6px;color:var(--gold);font-size:11px;letter-spacing:.08em;text-transform:uppercase;text-shadow:0 1px 4px rgba(0,0,0,.95)}.xr-h b .ic{width:14px;height:14px}.xr-h span{color:var(--star);font-family:Cinzel,serif;font-size:13px;text-shadow:0 1px 4px rgba(0,0,0,.95)}
-.xr-l{display:flex;flex-direction:row;gap:10px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 5px;min-height:0;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.22) transparent;touch-action:pan-x;overscroll-behavior:contain;-webkit-overflow-scrolling:touch}
-.xr-l::-webkit-scrollbar{height:5px;width:5px}.xr-l::-webkit-scrollbar-thumb{background:rgba(255,255,255,.24);border-radius:99px}
+.xr-l{display:flex;flex-direction:row;gap:10px;overflow-x:auto;overflow-y:hidden;padding:2px 2px 6px;min-height:0;scrollbar-width:thin;scrollbar-color:rgba(255,255,255,.22) transparent;touch-action:pan-x;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;cursor:grab}
+.xr-l.arr{cursor:grabbing}
+.xr-l::-webkit-scrollbar{height:4px;width:4px}.xr-l::-webkit-scrollbar-track{background:transparent}.xr-l::-webkit-scrollbar-thumb{background:rgba(255,255,255,.22);border-radius:99px}.xr-l::-webkit-scrollbar-thumb:hover{background:rgba(var(--goldrgb),.55)}
 .xr-c{display:flex;align-items:center;gap:8px;flex:0 0 auto;max-width:215px;min-width:0;padding:4px 10px 4px 4px;border-radius:12px;background:rgba(0,0,0,.28);backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);border:1px solid rgba(255,255,255,.10);transition:background .15s}
+.xr-c img{pointer-events:none;-webkit-user-drag:none}
 .xr-c:hover{background:rgba(0,0,0,.44)}
 .xr-f{position:relative;width:38px;height:50px;flex:none;border-radius:8px;overflow:visible;background:rgba(255,255,255,.08)}
 .xr-f>img:first-child{width:100%;height:100%;object-fit:cover;border-radius:8px}
@@ -4008,6 +4010,34 @@ function xrayUpd(){
 }
 setInterval(xrayUpd,800);
 DV.on('cfg',function(k){if(k==='xray')xrayUpd()});
+/* Rodinha do mouse e arraste horizontal na barra de dubladores do PC */
+(function(){
+  var xr=$('xray');if(!xr)return;
+  xr.addEventListener('wheel',function(e){
+    var l=xr.querySelector('.xr-l');if(!l)return;
+    if(l.scrollWidth>l.clientWidth+2&&Math.abs(e.deltaY)>=Math.abs(e.deltaX)){
+      e.preventDefault();
+      l.scrollLeft+=(e.deltaMode===1?e.deltaY*32:e.deltaY);
+    }
+  },{passive:false});
+  var drag=null;
+  xr.addEventListener('mousedown',function(e){
+    if(e.button!==0)return;
+    var l=e.target.closest&&e.target.closest('.xr-l');
+    if(!l||l.scrollWidth<=l.clientWidth+2)return;
+    drag={l:l,x:e.clientX,sl:l.scrollLeft};
+    l.classList.add('arr');
+    e.preventDefault();
+  });
+  window.addEventListener('mousemove',function(e){
+    if(!drag)return;
+    drag.l.scrollLeft=drag.sl-(e.clientX-drag.x);
+  });
+  window.addEventListener('mouseup',function(){
+    if(!drag)return;
+    drag.l.classList.remove('arr');drag=null;
+  });
+})();
 
 /* ---------- Busca automática de legendas e dublagem na internet (múltiplas fontes) ---------- */
 (function(){
