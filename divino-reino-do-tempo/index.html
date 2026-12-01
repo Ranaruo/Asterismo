@@ -88,6 +88,9 @@ h3{font-family:Cinzel,serif;font-size:13px;letter-spacing:.12em;color:var(--gold
 #host iframe.ytf{top:calc(-1 * max(13%,62px));height:calc(100% + 2 * max(13%,62px))}
 #host .spw{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:4%;background:radial-gradient(ellipse at center,#1d1650,var(--bg3))}
 #host .spw>div,#host .spw iframe{position:relative!important;inset:auto!important;width:min(560px,100%)!important;height:min(352px,100%)!important;border-radius:14px}
+#host .wtw{position:absolute;inset:0;width:100%;height:100%;background:#000}
+#host .wtw iframe{position:absolute;inset:0;width:100%!important;height:100%!important;border:0}
+#stage.wt-cloud #shield,#stage.wt-cloud .ov{display:none!important}
 #stage.cover #host video{object-fit:cover}
 #shield{position:absolute;inset:0;z-index:2;display:flex;align-items:center;justify-content:center;text-align:center;padding:20px}
 #shield.pass{pointer-events:none}
@@ -598,10 +601,18 @@ body[data-barra=arco] #seek::-moz-range-progress{background:linear-gradient(90de
             <div class="srcs"><span>▶ YouTube</span><span>♫ YouTube Music</span><span>♫ Spotify (música, álbum, playlist, podcast)</span><span>🎞 .mp4 / .webm</span><span>🧲 magnet:?</span></div>
             <div class="hint" id="linkHint">Play, pausa e avanço valem para todos. Volume e mudo são só seus.</div>
             <div id="magnetBox" class="card hide" style="background:rgba(255,255,255,.04);padding:12px;margin-top:4px">
-              <div style="font-weight:600;color:var(--gold);margin-bottom:4px" id="mgTitle">🧲 Link magnético</div>
-              <div class="hint" id="mgInfo" style="word-break:break-all"></div>
-              <div class="acts" style="margin-top:10px">
-                <a id="mgOpen" href="#" class="btn-gold sm" style="text-decoration:none;padding:7px 12px;border-radius:10px;font-weight:600">Abrir no cliente externo</a>
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px">
+                <div style="font-weight:600;color:var(--gold)" id="mgTitle">🧲 Link magnético</div>
+                <div class="dv-seg" id="mgModeSeg" style="padding:2px">
+                  <button type="button" data-mg="cloud" class="on" title="Roda qualquer torrent (.mkv, H.265, Nyaa, qBittorrent) direto pela nuvem">☁️ Nuvem (recomendado)</button>
+                  <button type="button" data-mg="p2p" title="Conecta direto P2P no navegador (WebRTC)">⚡ P2P Direto</button>
+                </div>
+              </div>
+              <div class="hint" id="mgInfo" style="word-break:break-word"></div>
+              <div class="filebar hide" id="mgFileRow" style="margin-top:8px"><label class="inl">Episódio / arquivo:</label><select id="mgFileSel" style="flex:1;min-width:160px"></select></div>
+              <div class="acts" style="margin-top:10px;display:flex;gap:8px;flex-wrap:wrap">
+                <button type="button" class="ghost sm" id="mgSync" title="Sincronizar o tempo de todo mundo da sala com o seu">🔄 Sincronizar sala</button>
+                <a id="mgOpen" href="#" class="btn-gold sm" style="text-decoration:none;padding:7px 12px;border-radius:10px;font-weight:600">Abrir no app externo</a>
                 <button type="button" class="ghost sm" id="mgCopy">Copiar link</button>
               </div>
             </div>
@@ -980,22 +991,42 @@ function makeFile(url,host){
   return o;
 }
 
-var wtClient=null,wtLoadP=null;
+var wtClient=null,wtLoadP=null,webtorLoadP=null;
+var mgMode=lsGet('sala-mg-mode','cloud');
+if(mgMode!=='cloud'&&mgMode!=='p2p')mgMode='cloud';
 var WT_TRACKERS=[
   'wss://tracker.openwebtorrent.com',
-  'wss://tracker.btorrent.xyz',
-  'wss://tracker.fastcast.nz',
-  'wss://tracker.webtorrent.dev'
+  'wss://tracker.webtorrent.dev',
+  'wss://tracker.files.fm:7073/announce',
+  'wss://tracker.novage.com.ua:443/announce'
 ];
+function loadWebtorSdk(){
+  if(window.webtor&&typeof window.webtor.push==='function'&&window.webtor.INITED)return Promise.resolve(window.webtor);
+  if(webtorLoadP)return webtorLoadP;
+  webtorLoadP=new Promise(function(res,rej){
+    window.webtor=window.webtor||[];
+    var s=document.createElement('script');
+    s.src='https://cdn.jsdelivr.net/npm/@webtor/embed-sdk-js/dist/index.min.js';
+    s.async=true;
+    s.onload=function(){res(window.webtor)};
+    s.onerror=function(){webtorLoadP=null;rej(new Error('Falha ao carregar motor Webtor na nuvem'))};
+    document.head.appendChild(s);
+  });
+  return webtorLoadP;
+}
 function loadWebTorrent(){
   if(window.WebTorrent)return Promise.resolve(window.WebTorrent);
   if(wtLoadP)return wtLoadP;
   wtLoadP=new Promise(function(res,rej){
-    var s=document.createElement('script');
-    s.src='https://cdn.jsdelivr.net/npm/webtorrent@1.9.7/webtorrent.min.js';
-    s.onload=function(){window.WebTorrent?res(window.WebTorrent):rej(new Error('Motor P2P indisponível'))};
-    s.onerror=function(){rej(new Error('Falha ao carregar motor P2P'))};
-    document.head.appendChild(s);
+    var srcs=['https://cdn.jsdelivr.net/npm/webtorrent@1.9.7/webtorrent.min.js','https://unpkg.com/webtorrent@1.9.7/webtorrent.min.js'];
+    function tryNext(i){
+      if(i>=srcs.length){wtLoadP=null;rej(new Error('Falha ao carregar motor P2P'));return}
+      var s=document.createElement('script');s.src=srcs[i];
+      s.onload=function(){window.WebTorrent?res(window.WebTorrent):tryNext(i+1)};
+      s.onerror=function(){tryNext(i+1)};
+      document.head.appendChild(s);
+    }
+    tryNext(0);
   });
   return wtLoadP;
 }
@@ -1009,20 +1040,133 @@ function parseMagnetInfo(u){
     trackers:params.getAll('tr').filter(Boolean)
   };
 }
+function mgModeUi(){
+  var seg=$('mgModeSeg');if(!seg)return;
+  [].forEach.call(seg.querySelectorAll('button[data-mg]'),function(b){b.classList.toggle('on',b.dataset.mg===mgMode)});
+}
 function showMagnetBox(info){
   var box=$('magnetBox');if(!box)return;
   $('mgTitle').textContent='🧲 '+info.name;
-  $('mgInfo').textContent=(info.hash?'Hash: '+info.hash+' · ':'')+'Trackers WebRTC ativos para reprodução direta na sala.';
+  $('mgInfo').textContent=mgMode==='cloud'
+    ? 'Modo Nuvem ativo: conecta em seeds comuns (Nyaa, qBittorrent, uTorrent) e converte .mkv/H.265 em tempo real para PC e celular. Clique no ▶ dentro do player para iniciar.'
+    : 'Modo P2P Direto: baixa direto no navegador via WebRTC. Se não achar peers em ~15 s, troque para “☁️ Nuvem”.';
   $('mgOpen').href=info.raw;
+  if($('mgFileRow'))$('mgFileRow').classList.add('hide');
+  mgModeUi();
   box.classList.remove('hide');
 }
 if($('mgCopy')){$('mgCopy').onclick=function(){var h=$('mgOpen')&&$('mgOpen').href;if(!h||h==='#')return;navigator.clipboard.writeText(h).then(function(){toast('Link copiado ✦')}).catch(function(){toast(h)})}}
+if($('mgModeSeg')){$('mgModeSeg').addEventListener('click',function(e){
+  var b=e.target.closest&&e.target.closest('button[data-mg]');if(!b)return;
+  var nm=b.dataset.mg;if(nm===mgMode)return;
+  mgMode=nm;lsSet('sala-mg-mode',mgMode);mgModeUi();
+  if(cur&&cur.isMagnet&&curUrl&&/^magnet:\?/i.test(curUrl)){
+    toast(mgMode==='cloud'?'Trocando para Modo Nuvem (Webtor)…':'Trocando para Modo P2P Direto…',2500);
+    loadVideo(curUrl,true);
+  }
+})}
+if($('mgSync')){$('mgSync').onclick=function(){
+  if(!cur||!cur.isMagnet){toast('Nenhum magnet tocando.');return}
+  var t=cur.time()||0;
+  send({t:'ctl',a:want?'play':'pause',time:t});
+  toast('Tempo sincronizado com a sala ('+fmt(t)+') ✦',2200);
+}}
 
-function makeMagnet(magnetUri,host){
+/* Motor 1 (padrão): Webtor Cloud — aceita qualquer torrent TCP/UDP/DHT, .mkv, H.265, packs multi-episódio e sincroniza na sala */
+function makeMagnetCloud(magnetUri,host,info){
   var gen=++loadGen;
-  var info=parseMagnetInfo(magnetUri);
-  showMagnetBox(info);
-  var o={kind:'file',isMagnet:true,ready:false,q:[],torrent:null,el:null,started:false,destroyed:false,pendingSeek:null};
+  $('stage').classList.add('wt-cloud');
+  var o={kind:'torrent',isMagnet:true,isCloud:true,ready:false,q:[],player:null,t:0,d:0,paused:true,at:Date.now(),destroyed:false,remoteLock:0,lastSentT:0};
+  var wrap=el('div','wtw');
+  var st=el('div','hint','☁️ Conectando o link magnético na nuvem (aceita .mkv e seeds comuns)…');
+  st.style.cssText='position:absolute;top:12px;left:12px;z-index:7;background:rgba(8,7,30,.9);border:1px solid rgba(244,213,141,.35);padding:9px 13px;border-radius:12px;max-width:calc(100% - 24px);font-size:13px;pointer-events:none';
+  host.appendChild(wrap);host.appendChild(st);
+  function run(f){if(!o.destroyed)(o.ready?f():o.q.push(f))}
+  o.whenReady=run;
+
+  loadWebtorSdk().then(function(){
+    if(o.destroyed||gen!==loadGen)return;
+    window.webtor=window.webtor||[];
+    window.webtor.push({
+      el:wrap,
+      magnet:magnetUri,
+      width:'100%',
+      height:'100%',
+      lang:'pt',
+      features:{continue:false,settings:true,fullscreen:true,subtitles:true,embed:false,download:false,browse:true},
+      on:function(e){
+        if(o.destroyed||gen!==loadGen||!e)return;
+        var W=window.webtor||{};
+        var nm=e.name;
+        if(nm===W.INITED||nm==='inited'){
+          o.player=e.player||null;
+          o.ready=true;
+          if(st&&st.parentNode)st.remove();
+          o.q.splice(0).forEach(function(fn){fn()});
+          if(want&&o.player&&o.player.play){o.remoteLock=Date.now()+1800;try{o.player.play()}catch(_){}}
+          return;
+        }
+        if(nm===W.DURATION||nm==='duration'){
+          var dv=typeof e.data==='number'?e.data:(e.data&&e.data.duration)||0;
+          if(dv>0)o.d=dv;
+          return;
+        }
+        if(nm===W.CURRENT_TIME||nm==='current time'){
+          var cv=typeof e.data==='number'?e.data:(e.data&&e.data.currentTime)||0;
+          if(isFinite(cv)&&cv>=0){
+            var prev=o.paused?o.t:o.t+(Date.now()-o.at)/1000;
+            o.t=cv;o.at=Date.now();
+            if(Date.now()>o.remoteLock&&Math.abs(cv-prev)>3.2&&Math.abs(cv-o.lastSentT)>2.5){
+              o.lastSentT=cv;
+              send({t:'ctl',a:'seek',time:cv});
+            }
+          }
+          return;
+        }
+        if(nm===W.PLAYER_STATUS||nm==='player status'){
+          var rawSt=typeof e.data==='string'?e.data:(e.data&&e.data.status)||'';
+          var stUp=String(rawSt).toUpperCase();
+          if(e.data&&typeof e.data.currentTime==='number'){o.t=e.data.currentTime;o.at=Date.now()}
+          if(stUp==='PLAYING'){
+            if(st&&st.parentNode)st.remove();
+            o.paused=false;o.at=Date.now();
+            if(Date.now()>o.remoteLock&&!want){want=true;send({t:'ctl',a:'play',time:o.t});ui()}
+          }else if(stUp==='PAUSED'||stUp==='PAUSE'){
+            o.paused=true;o.at=Date.now();
+            if(Date.now()>o.remoteLock&&want){want=false;send({t:'ctl',a:'pause',time:o.t});ui()}
+          }else if(stUp==='ENDED'){
+            o.paused=true;ended();
+          }
+          return;
+        }
+        if(nm===W.TORRENT_ERROR||nm==='torrent error'){
+          if(st&&st.parentNode)st.textContent='⚠ Erro no servidor Webtor para este magnet. Tente o modo ⚡ P2P Direto abaixo ou outro link magnético.';
+        }
+      }
+    });
+    setTimeout(function(){if(!o.destroyed&&st&&st.parentNode)st.textContent='☁️ Pronto! Se o vídeo não começar sozinho, clique no botão ▶ dentro do player.'},5000);
+  }).catch(function(err){
+    if(!o.destroyed&&st&&st.parentNode)st.textContent='⚠ '+(err&&err.message?err.message:err)+' — tente trocar para ⚡ P2P Direto abaixo.';
+  });
+
+  o.play=function(){run(function(){if(o.player&&o.player.play){o.remoteLock=Date.now()+1800;o.paused=false;o.at=Date.now();try{o.player.play()}catch(_){}}})};
+  o.pause=function(){run(function(){if(o.player&&o.player.pause){o.remoteLock=Date.now()+1800;o.paused=true;o.at=Date.now();try{o.player.pause()}catch(_){}}})};
+  o.seek=function(t){t=Math.max(0,t);run(function(){o.t=t;o.at=Date.now();if(o.player&&o.player.setPosition){o.remoteLock=Date.now()+2000;try{o.player.setPosition(t)}catch(_){}}})};
+  o.time=function(){return o.paused?o.t:o.t+(Date.now()-o.at)/1000};
+  o.dur=function(){return o.d||0};
+  o.setVol=function(){};
+  o.destroy=function(){
+    o.destroyed=true;o.q=[];o.player=null;
+    $('stage').classList.remove('wt-cloud');
+    host.textContent='';
+  };
+  return o;
+}
+
+/* Motor 2: P2P Direto no navegador (WebTorrent com suporte a .mkv via BlobURL + seletor de episódios + legendas do torrent) */
+function makeMagnetP2P(magnetUri,host,info){
+  var gen=++loadGen;
+  var o={kind:'file',isMagnet:true,ready:false,q:[],torrent:null,el:null,started:false,destroyed:false,pendingSeek:null,blobUrl:null};
   var am=false;
   var st=el('div','hint','⏳ Iniciando motor P2P e buscando peers WebRTC…');
   st.style.cssText='position:absolute;top:12px;left:12px;z-index:7;background:rgba(8,7,30,.88);border:1px solid rgba(244,213,141,.35);padding:10px 14px;border-radius:12px;max-width:calc(100% - 24px);line-height:1.45;font-size:13px';
@@ -1036,6 +1180,55 @@ function makeMagnet(magnetUri,host){
   o.el=v;
   v.addEventListener('ended',ended);
   v.addEventListener('waiting',function(){if(!o.destroyed&&cur&&cur.el===v&&!v.seeking)onStall()});
+
+  function playTorrentFile(file,allFiles){
+    if(o.destroyed||gen!==loadGen)return;
+    allFiles.forEach(function(f){if(f!==file&&typeof f.deselect==='function')try{f.deselect()}catch(e){}});
+    if(typeof file.select==='function')try{file.select()}catch(e){}
+    if(o.blobUrl){try{URL.revokeObjectURL(o.blobUrl)}catch(e){}o.blobUrl=null}
+    o.ready=false;
+    nowLabel=file.name.replace(/\.[^.]+$/,'');ui();
+    st.textContent='⏳ Carregando “'+file.name+'”…';
+
+    var unlocked=false;
+    function unlockPlayback(){
+      if(unlocked||o.destroyed||gen!==loadGen)return;
+      unlocked=true;o.ready=true;applyVol();
+      if(o.pendingSeek!=null){try{v.currentTime=o.pendingSeek}catch(e){}o.pendingSeek=null}
+      o.q.splice(0).forEach(function(fn){fn()});
+      if(want)o.play();
+    }
+    v.addEventListener('loadedmetadata',unlockPlayback,{once:true});
+    v.addEventListener('canplay',unlockPlayback,{once:true});
+
+    function fallbackBlob(){
+      st.textContent='⏳ Preparando arquivo '+file.name.split('.').pop().toUpperCase()+' para o player… (para tocar na hora sem baixar tudo, use o modo ☁️ Nuvem abaixo)';
+      file.getBlobURL(function(err2,url){
+        if(o.destroyed||gen!==loadGen)return;
+        if(err2||!url){
+          st.innerHTML='⚠ Este formato não abriu no P2P direto. <button type="button" class="sm btn-gold" id="mgGoCloud" style="margin-left:6px">Abrir no Modo Nuvem ☁️</button>';
+          var b=$('mgGoCloud');if(b)b.onclick=function(){mgMode='cloud';lsSet('sala-mg-mode','cloud');loadVideo(magnetUri,true)};
+          return;
+        }
+        o.blobUrl=url;v.src=url;
+        v.onerror=function(){
+          if(o.destroyed)return;
+          st.innerHTML='⚠ Seu navegador não decodifica este vídeo (provavelmente H.265/MKV). <button type="button" class="sm btn-gold" id="mgGoCloud2" style="margin-left:6px">Tocar no Modo Nuvem ☁️</button>';
+          var b2=$('mgGoCloud2');if(b2)b2.onclick=function(){mgMode='cloud';lsSet('sala-mg-mode','cloud');loadVideo(magnetUri,true)};
+        };
+      });
+    }
+
+    if(/\.mkv$/i.test(file.name)){
+      fallbackBlob();
+    }else{
+      file.renderTo(v,{autoplay:false},function(err){
+        if(o.destroyed||gen!==loadGen)return;
+        if(err)fallbackBlob();
+        else unlockPlayback();
+      });
+    }
+  }
 
   loadWebTorrent().then(function(WT){
     if(o.destroyed||gen!==loadGen)return;
@@ -1056,41 +1249,30 @@ function makeMagnet(magnetUri,host){
       if(o.destroyed||gen!==loadGen||o.started)return;
       o.started=true;
       var files=torrent.files||[];
-      var nativeFiles=files.filter(function(f){return /\.(mp4|webm|m4v|mov)$/i.test(f.name)}).sort(function(a,b){return b.length-a.length});
-      var mkvFiles=files.filter(function(f){return /\.mkv$/i.test(f.name)}).sort(function(a,b){return b.length-a.length});
-      var file=nativeFiles[0]||mkvFiles[0];
-      if(!file){
+      var vidFiles=files.filter(function(f){return /\.(mp4|webm|m4v|mov|mkv|ogv)$/i.test(f.name)}).sort(function(a,b){return a.name.localeCompare(b.name,undefined,{numeric:true})});
+      var subFiles=files.filter(function(f){return /\.(srt|vtt|ass|ssa)$/i.test(f.name)});
+      /* carrega legendas que já vieram dentro do torrent */
+      subFiles.slice(0,8).forEach(function(sf){
+        sf.getBuffer(function(er,buf){
+          if(er||!buf||o.destroyed)return;
+          var txt=decodeText(buf.buffer?buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.byteLength):buf);
+          var cues=parseSubs(txt,sf.name);
+          if(cues.length)addSub({id:'mg:'+sf.name,label:'🧲 '+sf.name.replace(/\.(srt|vtt|ass|ssa)$/i,''),cues:cues,mine:false,ass:/\.(ass|ssa)$/i.test(sf.name)?txt:null},false);
+        });
+      });
+      if(!vidFiles.length){
         st.textContent='⚠ Nenhum arquivo de vídeo compatível encontrado neste magnet.';
         return;
       }
-      files.forEach(function(f){if(f!==file&&typeof f.deselect==='function')try{f.deselect()}catch(e){}});
-      if(typeof file.select==='function')try{file.select()}catch(e){}
-
-      nowLabel=file.name.replace(/\.[^.]+$/,'');ui();
-      st.textContent='⏳ Metadados prontos! Carregando buffer inicial de “'+file.name+'”…';
-
-      var unlocked=false;
-      function unlockPlayback(){
-        if(unlocked||o.destroyed||gen!==loadGen)return;
-        unlocked=true;
-        o.ready=true;
-        applyVol();
-        if(o.pendingSeek!=null){try{v.currentTime=o.pendingSeek}catch(e){}o.pendingSeek=null}
-        o.q.splice(0).forEach(function(fn){fn()});
-        if(want)o.play();
+      var nativeFirst=vidFiles.filter(function(f){return /\.(mp4|webm|m4v|mov)$/i.test(f.name)}).sort(function(a,b){return b.length-a.length})[0];
+      var chosen=vidFiles.length===1?vidFiles[0]:(nativeFirst||vidFiles[0]);
+      if(vidFiles.length>1&&$('mgFileSel')&&$('mgFileRow')){
+        var sel=$('mgFileSel');sel.textContent='';
+        vidFiles.forEach(function(f,idx){var op=el('option',null,f.name+' ('+Math.round(f.length/1048576)+' MB)');op.value=idx;if(f===chosen)op.selected=true;sel.appendChild(op)});
+        sel.onchange=function(){var f=vidFiles[+sel.value];if(f)playTorrentFile(f,files)};
+        $('mgFileRow').classList.remove('hide');
       }
-
-      v.addEventListener('loadedmetadata',unlockPlayback,{once:true});
-      v.addEventListener('canplay',unlockPlayback,{once:true});
-
-      file.renderTo(v,{autoplay:false},function(err){
-        if(o.destroyed||gen!==loadGen)return;
-        if(err){
-          st.textContent='⚠ O formato ('+file.name.split('.').pop()+') não pôde ser reproduzido direto no navegador. Use .mp4/.webm ou abra no cliente externo.';
-          return;
-        }
-        unlockPlayback();
-      });
+      playTorrentFile(chosen,files);
     }
 
     if(torrent.ready)onMeta();
@@ -1104,22 +1286,16 @@ function makeMagnet(magnetUri,host){
       var sec=Math.round((Date.now()-t0)/1000);
 
       if(!o.started){
-        if(torrent.numPeers===0&&sec>=18){
-          st.textContent='⏳ Aguardando peers WebRTC ('+sec+'s)… Se o torrent só tiver seeds de PC comum (uTorrent/qBittorrent), não há peers de navegador disponíveis no momento.';
+        if(torrent.numPeers===0&&sec>=12){
+          st.innerHTML='⏳ Sem peers WebRTC ('+sec+'s) — torrents comuns de PC (qBittorrent/Nyaa) precisam do Modo Nuvem. <button type="button" class="sm btn-gold" id="mgSwC" style="margin-left:6px">Usar Modo Nuvem ☁️</button>';
+          var bc=$('mgSwC');if(bc)bc.onclick=function(){mgMode='cloud';lsSet('sala-mg-mode','cloud');loadVideo(magnetUri,true)};
         }else{
-          st.textContent='⏳ Buscando metadados do torrent… Peers conectados: '+torrent.numPeers+' · Tempo decorrido: '+sec+'s';
+          st.textContent='⏳ Buscando metadados P2P… Peers conectados: '+torrent.numPeers+' · '+sec+'s';
         }
       }else if(!o.ready||v.readyState<2){
-        var totalBytes=torrent.length||0;
-        var targetBytes=Math.max(2*1024*1024,totalBytes*0.04);
-        var downloaded=torrent.downloaded||0;
-        var remBytes=Math.max(0,targetBytes-downloaded);
-        var etaStr=spd>1024?('~'+fmt(Math.ceil(remBytes/spd))+' restantes'):'calculando velocidade…';
-        st.textContent='⏳ Preparando reprodução ('+pct+'%) · Tempo estimado até iniciar: '+etaStr+' · '+spdKb+' KB/s · Peers: '+torrent.numPeers;
+        st.textContent='⏳ Baixando P2P ('+pct+'%) · '+spdKb+' KB/s · Peers: '+torrent.numPeers;
       }else{
-        var remTotal=Math.max(0,(torrent.length||0)-(torrent.downloaded||0));
-        var etaFull=spd>1024&&pct<100?(' · Conclui em ~'+fmt(Math.ceil(remTotal/spd))):'';
-        st.textContent='🧲 Reproduzindo P2P · '+pct+'% baixado ('+spdKb+' KB/s) · Peers: '+torrent.numPeers+etaFull;
+        st.textContent='🧲 Reproduzindo P2P · '+pct+'% ('+spdKb+' KB/s) · Peers: '+torrent.numPeers;
         if(pct>=100){
           setTimeout(function(){if(st&&st.parentNode)st.remove()},3000);
           clearInterval(iv);
@@ -1134,7 +1310,7 @@ function makeMagnet(magnetUri,host){
   o.play=function(){
     if(o.destroyed)return;
     if(!o.ready){
-      st.textContent='▶ Play agendado! A reprodução começará automaticamente assim que o buffer inicial carregar…';
+      st.textContent='▶ Play agendado! Começa assim que o buffer carregar…';
       run(function(){o.play()});
       return;
     }
@@ -1163,11 +1339,18 @@ function makeMagnet(magnetUri,host){
   o.destroy=function(){
     o.destroyed=true;o.q=[];
     if(o._iv)clearInterval(o._iv);
+    if(o.blobUrl){try{URL.revokeObjectURL(o.blobUrl)}catch(e){}o.blobUrl=null}
     if(o.torrent){try{o.torrent.destroy()}catch(e){}o.torrent=null}
     try{v.pause();v.removeAttribute('src');v.load()}catch(e){}
     host.textContent='';
   };
   return o;
+}
+
+function makeMagnet(magnetUri,host){
+  var info=parseMagnetInfo(magnetUri);
+  showMagnetBox(info);
+  return mgMode==='p2p'?makeMagnetP2P(magnetUri,host,info):makeMagnetCloud(magnetUri,host,info);
 }
 
 function parseVideo(u){
