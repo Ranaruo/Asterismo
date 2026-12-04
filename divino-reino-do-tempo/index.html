@@ -653,7 +653,8 @@ html.mob #mgGate{display:none!important}
             <button data-p="pLink" data-i="link">Link</button>
             <button data-p="pPc" data-i="folder-open">Do meu PC</button>
             <button data-p="pTab" data-i="monitor">Tela / câmera</button>
-            <button data-p="pSub" data-i="captions">Legenda e áudio</button>
+            <button data-p="pSub" data-i="captions">Legendas</button>
+            <button data-p="pDub" id="tabDub" data-i="mic">Dublagem</button>
             <button data-p="pElenco" data-i="users">Dubladores</button>
           </div>
           <div class="pane" id="pAcv">
@@ -720,21 +721,28 @@ html.mob #mgGate{display:none!important}
               <label class="inl">Legenda (só sua)</label>
               <select id="subSel" title="Legenda (só para você)"><option value="">Sem legenda</option></select>
               <button class="ghost sm" id="subBtn" title="Carregar legenda (.srt .vtt .ass)" data-i="plus">Arquivo de legenda</button>
-              <button class="ghost sm" id="autoSubBtn" title="Procurar legendas pra este vídeo" data-i="captions">Buscar legenda</button><button class="ghost sm" id="autoDubBtn" title="Ver se existe dublagem pra esta obra" data-i="mic">Buscar dublagem</button>
+              <button class="ghost sm" id="autoSubBtn" title="Procurar legendas pra este vídeo" data-i="search">Buscar legendas na internet</button>
               <input type="file" id="subIn" accept=".srt,.vtt,.ass,.ssa" multiple class="hide">
               <select id="audSel" class="hide" title="Faixa de áudio do arquivo"></select>
             </div>
             <div class="amed hide" id="autoMedBox">
-              <div class="amed-h"><b id="autoMedT">✦ Busca automática na internet</b><button type="button" class="ghost sm" id="autoMedRef" data-i="rotate-cw">Buscar de novo</button></div>
-              <div class="amed-dub" id="autoDubSt"></div>
+              <div class="amed-h"><b id="autoMedT">✦ Legendas na internet</b><button type="button" class="ghost sm" id="autoMedRef" data-i="rotate-cw">Buscar de novo</button></div>
               <div class="amed-q" id="autoSubQBox"><input id="autoSubQ" type="text" placeholder="Refinar busca (ex.: Jujutsu Kaisen S01E01)"><button type="button" class="ghost sm" id="autoSubGo" data-i="search">Buscar</button></div>
               <div class="amed-st hint" id="autoSubSt"></div>
               <div class="amed-l" id="autoSubList"></div>
             </div>
             <div class="filebar"><label class="inl" style="display:flex;gap:8px;align-items:center;cursor:pointer"><input type="checkbox" id="assTog" style="width:auto"> Legenda estilizada (placas, cores, fontes). Se a tela ficar preta, desligue.</label></div>
-            <div class="filebar hide" id="audRow"><label class="inl" for="audPick">Áudio (só seu)</label><select id="audPick" title="Idioma do áudio (só para você)"></select></div>
             <div class="filebar"><label class="inl">Botão ⏭ OP pula</label><input type="number" id="opSec" min="10" max="300" value="85" style="width:70px" title="Segundos que o botão OP avança"><label class="inl">segundos</label></div>
             <div class="hint">Legenda, “Legendado/Dublado” e volume são individuais: cada um escolhe o seu.</div>
+          </div>
+          <div class="pane hide" id="pDub">
+            <div class="amed">
+              <div class="amed-h"><b>✦ Dublagem</b><button type="button" class="ghost sm" id="autoDubBtn" data-i="search">Buscar dublagem</button></div>
+              <div class="amed-dub" id="autoDubSt"><span class="hint">Coloque um vídeo e toque em “Buscar dublagem” pra ver se a obra tem dublagem em português do Brasil e se existe uma versão dublada no acervo.</span></div>
+            </div>
+            <div class="filebar hide" id="audRow"><label class="inl" for="audPick">Áudio (só seu)</label><select id="audPick" title="Idioma do áudio (só para você)"></select></div>
+            <div class="filebar"><button class="ghost sm" id="dubAltBtn" data-i="upload">Carregar áudio dublado separado (do PC)</button></div>
+            <div class="hint">“Legendado/Dublado” e o áudio são individuais: cada um escolhe o seu.</div>
           </div>
           <div class="pane hide" id="pElenco">
             <div class="el-top"><b id="elObra">Dubladores da obra</b><span class="hint" id="elSub"></span></div>
@@ -5104,6 +5112,9 @@ DV.on('cfg',function(k){if(k==='xray')xrayUpd()});
         it.score=sc;
       });
       arr.sort(function(a,b){return b.score-a.score});
+      /* tira resultado de outra obra (a busca por texto do OpenSubtitles traz muita coisa nada a ver) */
+      var nomeO=normO(customQ?String(customQ).replace(/\bs\d+\s*e\d+\b|\be\d+\b|\bep(isodio)?\s*\d+\b/gi,' '):(o&&o.obra)||''),tk=nomeO.split(' ').filter(function(w){return w.length>=3&&!/^\d+$/.test(w)});
+      if(tk.length){var bate=function(it){if(it.exact)return true;var n=normO(it.name),cola=n.replace(/ /g,'');return tk.every(function(w){return n.indexOf(w)>=0||cola.indexOf(w)>=0})||(inf&&inf.romaji&&n.indexOf(normO(inf.romaji))>=0)};var bons=arr.filter(bate);if(bons.length)arr=bons}
       return arr.slice(0,24);
     });
   }
@@ -5277,13 +5288,12 @@ DV.on('cfg',function(k){if(k==='xray')xrayUpd()});
     var raw=(cur.acv&&cur.acv.titulo)||(hosting&&lastMain&&lastMain.name)||nowName()||'';
     if(!o&&!customQ){if(manual)toast('Esse vídeo não tem título identificável. Digite o nome na busca.');return}
     var g=++autoGen;autoBusy=true;
-    var box=$('autoMedBox');if(box)box.classList.remove('hide');
-    $('autoMedT').textContent=modo==='sub'?'✦ Legendas pra este vídeo':modo==='dub'?'✦ Dublagem desta obra':'✦ Busca automática na internet';
-    ['autoSubQBox','autoSubSt','autoSubList'].forEach(function(id){$(id).classList.toggle('hide',!querSub)});$('autoDubSt').classList.toggle('hide',!querDub);
-    if(!customQ&&$('autoSubQ'))$('autoSubQ').value=o?(o.obra+(o.temp?' S'+(o.temp<10?'0':'')+o.temp:'')+(o.ep!=null?' E'+(o.ep<10?'0':'')+o.ep:'')):raw;
-    $('autoDubSt').innerHTML='<span class="hint">🎙 Procurando dublagem PT-BR no acervo, AniList, MyAnimeList e Dublapédia…</span>';
-    $('autoSubSt').textContent='🔎 Procurando legendas em todos os cantos (hash exato, OpenSubtitles, Stremio)…';
-    $('autoSubList').textContent='';
+    var box=$('autoMedBox');if(box&&querSub)box.classList.remove('hide');
+
+    if(querSub&&!customQ&&$('autoSubQ'))$('autoSubQ').value=o?(o.obra+(o.temp?' S'+(o.temp<10?'0':'')+o.temp:'')+(o.ep!=null?' E'+(o.ep<10?'0':'')+o.ep:'')):raw;
+    if(querDub)$('autoDubSt').innerHTML='<span class="hint">🎙 Procurando dublagem PT-BR no acervo, AniList, MyAnimeList e Dublapédia…</span>';
+    if(querSub)$('autoSubSt').textContent='🔎 Procurando legendas em todos os cantos (hash exato, OpenSubtitles, Stremio)…';
+    if(querSub)$('autoSubList').textContent='';
 
     (o?obraInfo(o.obra,o.temp):Promise.resolve(null)).catch(function(){return null}).then(function(inf){
       if(g!==autoGen)return;
@@ -5310,7 +5320,8 @@ DV.on('cfg',function(k){if(k==='xray')xrayUpd()});
 
   if($('autoSubBtn'))$('autoSubBtn').onclick=function(){rodarBuscaAuto(true,'','sub')};
   if($('autoDubBtn'))$('autoDubBtn').onclick=function(){rodarBuscaAuto(true,'','dub')};
-  if($('autoMedRef'))$('autoMedRef').onclick=function(){rodarBuscaAuto(true,'')};
+  if($('dubAltBtn'))$('dubAltBtn').onclick=function(){$('altBtn').click()};
+  if($('autoMedRef'))$('autoMedRef').onclick=function(){rodarBuscaAuto(true,'','sub')};
   if($('autoSubGo'))$('autoSubGo').onclick=function(){var q=$('autoSubQ').value.trim();if(q)rodarBuscaAuto(true,q,'sub')};
   if($('autoSubQ'))$('autoSubQ').addEventListener('keydown',function(e){if(e.key==='Enter')$('autoSubGo').click()});
 
