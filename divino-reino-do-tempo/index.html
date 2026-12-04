@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Chamado da Bruxa · Divino Reino do Tempo</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1a1248"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Divino Reino"><link rel="icon" type="image/png" sizes="32x32" href="estrela-32.png?v=2"><link rel="icon" type="image/png" sizes="192x192" href="estrela-192.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="divino.css?v=10">
-<script src="divino.js?v=11"></script>
+<script src="divino.js?v=12"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -538,6 +538,32 @@ body[data-barra=arco] #seek::-moz-range-progress{background:linear-gradient(90de
 .mg-gate-st .dot{flex:none}
 .mg-gate-st small{display:block;font-size:11.5px;color:var(--muted)}
 html.mob #mgGate{display:none!important}
+.lst-top{display:flex;flex-direction:column;gap:8px;margin-bottom:8px}
+.lst-add{display:flex;gap:6px}.lst-add input{flex:1;min-width:0}.lst-add select{width:auto;flex:0 0 auto}
+.lst-acoes{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.lst-sort{background:linear-gradient(120deg,#f6c453,#f093fb 55%,#7ee8fa);color:#1a1030;font-weight:700;border:0}
+.lst-sort:disabled{opacity:.45}
+.lst-fil{display:flex;gap:4px;margin-left:auto}.lst-fil button{padding:5px 10px;font-size:12px;background:rgba(255,255,255,.06);border:1px solid var(--panel-b);color:inherit}.lst-fil button.on{background:rgba(246,196,83,.18);border-color:var(--gold)}
+.lst-dica{font-size:12px;margin:4px 0 8px}
+.lst-l{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px;user-select:none;-webkit-user-select:none;max-height:min(58vh,560px);overflow:auto}
+.lst-it{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:12px;background:rgba(255,255,255,.05);border:1px solid var(--panel-b)}
+.lst-it.arrastando{opacity:.8;outline:2px dashed var(--gold);transform:scale(1.02)}
+.lst-it.visto{opacity:.7}
+.lst-h{cursor:grab;touch-action:none;opacity:.6;display:flex;padding:4px 0}.lst-h svg{width:16px;height:16px}
+.lst-c{flex:0 0 auto;width:42px;height:60px;border-radius:7px;overflow:hidden;background:linear-gradient(135deg,#3a2a6a,#1d4a6a);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.lst-c img{width:100%;height:100%;object-fit:cover}.lst-c i{font-style:normal;font-weight:700;font-size:18px;opacity:.8}
+.lst-t{flex:1;min-width:0;cursor:pointer;display:flex;flex-direction:column}.lst-t b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.lst-t small{opacity:.7;font-size:11.5px}
+.lst-fb{display:flex;gap:6px;flex-wrap:wrap;margin-top:12px}
+.lst-rb{width:min(340px,92vw);padding:20px;text-align:center;display:flex;flex-direction:column;align-items:center;gap:12px}
+.lst-rt{font-weight:700;letter-spacing:.04em}
+.lst-rc{width:180px;height:256px;border-radius:14px;padding:3px;background:linear-gradient(135deg,#f6c453,#f093fb,#7ee8fa,#f6c453);background-size:300% 300%;animation:lstbr 2s linear infinite}
+.lst-rcap{width:100%;height:100%;border-radius:11px;overflow:hidden;background:#140f2a;display:flex;align-items:center;justify-content:center}
+.lst-rcap img{width:100%;height:100%;object-fit:cover}.lst-rcap i{font-style:normal;font-size:56px;font-weight:700}
+.lst-rn{font-size:18px;font-weight:700;min-height:1.3em}
+.lst-rb.ganhou .lst-rc{animation:lstbr 2s linear infinite,lstpop .5s ease}
+.lst-rx{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+@keyframes lstbr{0%{background-position:0 50%}100%{background-position:300% 50%}}
+@keyframes lstpop{0%{transform:scale(.85)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
 </style>
 </head>
 <body>
@@ -724,7 +750,7 @@ html.mob #mgGate{display:none!important}
 
       <div class="side">
         <div class="card">
-          <div class="tabs" id="sideTabs"><button data-p="sChat" class="on" data-i="message-circle">Conversa</button><button data-p="sAmigos" id="tabAmigos" data-i="users">Amigos</button><button data-p="plBox" id="tabEps" data-i="list-video">Episódios</button><button data-p="histBox" data-i="history">Histórico</button></div>
+          <div class="tabs" id="sideTabs"><button data-p="sChat" class="on" data-i="message-circle">Conversa</button><button data-p="sAmigos" id="tabAmigos" data-i="users">Amigos</button><button data-p="plBox" id="tabEps" data-i="list-video">Episódios</button><button data-p="histBox" data-i="history">Histórico</button><button data-p="lstBox" id="tabLista" data-i="bookmark">Lista</button></div>
           <div class="body" id="sChat">
             <div id="chat"></div>
             <div class="chat-tools"><div class="emo" id="emo"></div><button type="button" class="icbtn sm" id="bFig" data-i="sticker" title="Figurinhas" aria-label="Figurinhas"></button><button type="button" class="icbtn sm" id="bSons" data-i="music" title="Mesa de sons" aria-label="Mesa de sons"></button><button type="button" class="icbtn sm" id="bCd" data-i="timer" title="Contagem 3-2-1 e play pra todos" aria-label="Contagem"></button><button type="button" class="icbtn sm" id="bPoll" data-i="vote" title="Enquete rápida" aria-label="Enquete"></button></div>
@@ -735,6 +761,7 @@ html.mob #mgGate{display:none!important}
           <div class="body hide" id="sAmigos"></div>
           <div class="body hide" id="plBox"><div id="plAgora"></div><div id="plFila" class="hide"></div><ul id="plList"></ul><ul id="plAcv"></ul><div class="hint" id="plEmpty">Os episódios do acervo e de uma “Pasta de episódios” (📁 Do meu PC) aparecem aqui.</div></div>
           <div class="body hide" id="histBox"><ul id="hist"></ul></div>
+          <div class="body hide" id="lstBox"></div>
         </div>
       </div>
     </div>
@@ -2522,6 +2549,7 @@ function onMsg(m){
   if(!m||m.from===me.id)return;
   if(m.t==='porta'||m.t==='bater'){portaMsg(m);return}
   if(porta.esperando)return;
+  if(m.t==='lista'||m.t==='sorteio'){try{lstMsg(m)}catch(e){}return}
   if(m.t==='ctl')remote(m);
   else if(m.t==='buf'){
     if(!cur||cur.kind!=='file')return;
@@ -5285,6 +5313,206 @@ DV.on('cfg',function(k){if(k==='xray')xrayUpd()});
     setTimeout(function(){if(autoUlt===sig&&cur)rodarBuscaAuto(false,'')},2200);
   },1200);
 })();
+
+
+/* ---------- Lista de obras (filme, anime ou série) + sorteador + ordem ---------- */
+var lst={dono:null,itens:[],carregando:false,local:false,filtro:'falta'};
+function lstLocal(){try{return JSON.parse(localStorage.getItem('divino-lista')||'[]')}catch(e){return []}}
+function lstLocalSalva(){try{localStorage.setItem('divino-lista',JSON.stringify(lst.itens))}catch(e){}}
+function lstQuem(){
+  /* eu + amigos que estão na sala agora + todos os amigos */
+  var r=[];if(acvUser)r.push({id:acvUser.id,nome:'Minha lista'});
+  var naSala=typeof uidsNaSala==='function'?uidsNaSala():[];
+  (amigos||[]).filter(function(a){return !a.pend}).sort(function(a,b){return (naSala.indexOf(b.id)>=0)-(naSala.indexOf(a.id)>=0)}).forEach(function(a){r.push({id:a.id,nome:'Lista de '+(a.nome||'amigo')+(naSala.indexOf(a.id)>=0?' (na sala)':'')})});
+  return r;
+}
+function lstCarrega(){
+  if(!sb||!acvUser){lst.local=true;lst.dono=null;lst.itens=lstLocal();lstDesenha();lst.itens.filter(function(x){return !x.capa&&!lstTentou[x.id]}).slice(0,6).forEach(lstAchaCapa);return Promise.resolve()}
+  lst.local=false;if(!lst.dono)lst.dono=acvUser.id;lst.carregando=true;lstDesenha();
+  var d=lst.dono;
+  return sb.from('lista_obras').select('*').eq('dono',d).order('ordem',{ascending:true}).order('created_at',{ascending:true}).then(function(r){
+    if(d!==lst.dono)return;lst.carregando=false;
+    if(r.error){lst.itens=[];lstDesenha(r.error.message);return}
+    lst.itens=r.data||[];lstDesenha();
+    lst.itens.filter(function(x){return !x.capa&&!lstTentou[x.id]}).slice(0,6).forEach(lstAchaCapa);
+  });
+}
+function lstAvisa(){if(typeof send==='function'&&!lst.local)send({t:'lista',dono:lst.dono})}
+function lstMsg(m){
+  if(m.t==='lista'){if(lst.local)return;
+    /* alguém da sala abriu uma lista: todo mundo vê a mesma (se for sua ou de um amigo) */
+    if(m.escolhe&&m.dono!==lst.dono&&lstQuem().some(function(q){return q.id===m.dono})){lst.dono=m.dono;if(!$('lstBox').classList.contains('hide'))lstCarrega();else lstDesenha();toast((m.name||'Alguém')+' abriu '+(m.dono===(acvUser&&acvUser.id)?'a sua lista':'uma lista')+' ✦',2200);return}
+    if(m.dono===lst.dono)lstCarrega();return}
+  if(m.t==='sorteio'){lstRoleta(m.itens||[],m.ganhou,m.name)}
+}
+var LST_TIPO={anime:'Anime',serie:'Série',filme:'Filme'};
+/* procura capa e sinopse: anime (AniList), série (TVmaze) e filme (Wikipédia em português) */
+function lstWiki(q,extra){
+  var u='https://pt.wikipedia.org/w/api.php?action=query&generator=search&gsrsearch='+encodeURIComponent(q+(extra?' '+extra:''))+'&gsrlimit=8&prop=pageimages%7Cextracts&piprop=original&exintro=1&explaintext=1&exsentences=5&format=json&origin=*';
+  var pede=function(n){return fetch(u).then(function(r){if(r.status===429&&n<2)return new Promise(function(ok){setTimeout(ok,1500*(n+1))}).then(function(){return pede(n+1)});return r.ok?r.json():null})};
+  return pede(0).then(function(d){
+    var ps=d&&d.query&&d.query.pages?Object.keys(d.query.pages).map(function(k){return d.query.pages[k]}):[];
+    ps.sort(function(a,b){return a.index-b.index});
+    return ps.map(function(p){var img=p.original&&/^https:\/\//.test(p.original.source)&&!/\.svg/i.test(p.original.source)?p.original.source:null;
+      var ano=(String(p.extract||'').match(/\b(19|20)\d{2}\b/)||[])[0];
+      return {u:img,nome:p.title.replace(/ \((filme|série|serie|telessérie|série de televisão|anime)[^)]*\)$/i,''),desc:String(p.extract||'').slice(0,900),ano:ano?+ano:null,link:'https://pt.wikipedia.org/wiki/'+encodeURIComponent(p.title.replace(/ /g,'_')),fonte:'Wikipédia'};
+    });
+  }).catch(function(){return []});
+}
+function lstTvmaze(q){return fetch('https://api.tvmaze.com/search/shows?q='+encodeURIComponent(q)).then(function(r){return r.ok?r.json():[]}).then(function(a){return a.map(function(x){return x.show}).filter(function(s){return s.image}).slice(0,8).map(function(s){return {u:s.image.original||s.image.medium,nome:s.name,desc:String(s.summary||'').replace(/<[^>]+>/g,'').trim().slice(0,900),nota:s.rating&&s.rating.average?Math.round(s.rating.average*10):null,ano:s.premiered?+s.premiered.slice(0,4):null,link:s.url,fonte:'TVmaze'}})}).catch(function(){return []})}
+function lstAnilist(q,filme){
+  var ql='query($s:String){Page(perPage:8){media(search:$s,type:ANIME'+(filme?',format:MOVIE':'')+'){idMal format averageScore description(asHtml:false) title{romaji english} startDate{year} coverImage{extraLarge large}}}}';
+  return aniPost({query:ql,variables:{s:q}}).then(function(d){return ((d.data&&d.data.Page&&d.data.Page.media)||[]).filter(function(x){return x.coverImage}).map(function(x){return {u:x.coverImage.extraLarge||x.coverImage.large,nome:x.title.english||x.title.romaji,desc:String(x.description||'').replace(/<br\s*\/?>/gi,'\n').replace(/<[^>]+>/g,'').trim().slice(0,900),nota:x.averageScore||null,ano:x.startDate.year||null,mal:x.idMal||null,fonte:'AniList'+(x.format?' · '+x.format:'')}})}).catch(function(){return []});
+}
+function lstBuscaTudo(q,tipo){return lstBuscaTudo0(q,tipo).then(function(L){return L.filter(function(x){return x.u})})}
+function lstBuscaTudo0(q,tipo){
+  if(tipo==='filme')return Promise.all([lstWiki(q,'filme'),lstAnilist(q,true)]).then(function(r){return r[0].concat(r[1])});
+  if(tipo==='serie')return Promise.all([lstTvmaze(q),lstWiki(q,'série')]).then(function(r){return r[0].concat(r[1])});
+  return Promise.all([lstAnilist(q),lstTvmaze(q),lstWiki(q,'anime')]).then(function(r){return r[0].concat(r[1],r[2])});
+}
+function lstMelhor(nome,tipo){
+  var n=normO(nome);
+  var pega=function(L){if(!L.length)return null;var ex=L.filter(function(x){return normO(x.nome)===n})[0];return ex||L[0]};
+  var acha=tipo==='anime'?obraInfo(nome,1).then(function(inf){if(inf&&inf.u)return {u:inf.u,nome:inf.nome,desc:inf.desc,nota:inf.nota,ano:inf.ano,mal:inf.mal||null,link:inf.link||null,pt:inf.pt};return lstBuscaTudo(nome,'anime').then(pega)}):lstBuscaTudo(nome,tipo).then(pega);
+  return acha.then(function(x){if(!x)return null;
+    if(x.fonte==='Wikipédia'||/[ãõç]|\b(não|uma|são|é|com|para|quando)\b/i.test(x.desc||''))return x;
+    /* sinopse em português: primeiro a Wikipédia, senão tradução */
+    return lstWiki(nome,tipo==='filme'?'filme':tipo==='serie'?'série':'anime').then(function(W){
+      var w=W.filter(function(y){var m=normO(y.nome);return m===n||m.indexOf(n)===0||n.indexOf(m)===0})[0];
+      if(w&&w.desc){x.desc=w.desc;return x}
+      if(!x.desc)return x;return emPt(x.desc).then(function(pt){x.desc=pt;return x},function(){return x});
+    });
+  }).catch(function(){return null});
+}
+var lstTentou={};
+function lstAchaCapa(item){lstTentou[item.id]=1;return lstMelhor(item.nome,item.tipo).then(function(x){if(!x){lstDesenha();return}var inf={nome:x.nome,desc:x.desc||'',nota:x.nota||null,ano:x.ano||null,mal:x.mal||null,link:x.link||null};return lstSalva(item,{capa:x.u,info:inf})})}
+function lstSalva(it,campos){
+  Object.assign(it,campos);
+  if(lst.local){lstLocalSalva();lstDesenha();return Promise.resolve()}
+  return sb.from('lista_obras').update(campos).eq('id',it.id).then(function(r){if(r.error)toast('Não salvou: '+r.error.message);lstDesenha();lstAvisa()});
+}
+function lstAdd(nome,tipo){
+  nome=String(nome||'').trim().slice(0,160);if(!nome)return;
+  var dup=lst.itens.filter(function(x){return normO(x.nome)===normO(nome)})[0];if(dup){toast(nome+' já está na lista.');return}
+  var ordem=lst.itens.length?Math.max.apply(null,lst.itens.map(function(x){return x.ordem||0}))+10:10;
+  var it={nome:nome,tipo:tipo,capa:null,info:null,ordem:ordem,por:me&&me.name||'',visto:false};
+  var depois=lstAchaCapa;
+  if(lst.local){it.id='l'+Date.now();lst.itens.push(it);lstLocalSalva();lstDesenha();depois(it);return}
+  it.dono=lst.dono;
+  sb.from('lista_obras').insert(it).select().then(function(r){if(r.error){toast('Não consegui pôr na lista: '+r.error.message);return}var x=r.data[0];lst.itens.push(x);lstDesenha();lstAvisa();depois(x)});
+}
+function lstRemove(it){
+  lst.itens=lst.itens.filter(function(x){return x!==it});lstDesenha();
+  if(lst.local){lstLocalSalva();return}
+  sb.from('lista_obras').delete().eq('id',it.id).then(function(r){if(r.error)toast('Não apaguei: '+r.error.message);lstAvisa()});
+}
+function lstReordena(novos){
+  lst.itens=novos.concat(lst.itens.filter(function(x){return novos.indexOf(x)<0}));
+  var muda=[];novos.forEach(function(x,i){var o=(i+1)*10;if(x.ordem!==o){x.ordem=o;muda.push(x)}});
+  if(lst.local){lstLocalSalva();lstDesenha();return}
+  Promise.all(muda.map(function(x){return sb.from('lista_obras').update({ordem:x.ordem}).eq('id',x.id)})).then(function(){lstAvisa()});lstDesenha();
+}
+function lstCapaHTML(it){return it.capa?'<img src="'+DV.esc(it.capa)+'" alt="" referrerpolicy="no-referrer" loading="lazy">':'<i>'+DV.esc(it.nome.charAt(0).toUpperCase())+'</i>'}
+function lstDesenha(erro){
+  var B=$('lstBox');if(!B)return;
+  var dono=lst.dono,quem=lst.local?[]:lstQuem();
+  if(!B.dataset.ok){B.dataset.ok=1;
+    B.innerHTML='<div class="lst-top"><select id="lstQuem" class="hide" aria-label="De quem é a lista"></select>'+
+      '<form id="lstForm" class="lst-add"><input id="lstNome" maxlength="160" placeholder="Nome da obra" autocomplete="off"><select id="lstTipo" aria-label="Tipo"><option value="anime">Anime</option><option value="serie">Série</option><option value="filme">Filme</option></select><button type="submit" class="sm" data-i="plus">Pôr</button></form>'+
+      '<div class="lst-acoes"><button type="button" id="lstSort" class="lst-sort" data-i="shuffle">Sortear o que ver</button><div class="lst-fil"><button type="button" data-f="falta" class="on">Para ver</button><button type="button" data-f="visto">Já vimos</button></div></div></div>'+
+      '<div class="hint lst-dica" id="lstDica"></div><ul class="lst-l" id="lstL"></ul>';
+    DV.paint(B);
+    $('lstForm').onsubmit=function(e){e.preventDefault();lstAdd($('lstNome').value,$('lstTipo').value);$('lstNome').value=''};
+    $('lstQuem').onchange=function(){lst.dono=this.value;lstCarrega();if(typeof send==='function')send({t:'lista',dono:lst.dono,escolhe:1})};
+    $('lstSort').onclick=lstSortear;
+    [].forEach.call(B.querySelectorAll('.lst-fil button'),function(b){b.onclick=function(){lst.filtro=b.dataset.f;[].forEach.call(B.querySelectorAll('.lst-fil button'),function(o){o.classList.toggle('on',o===b)});lstDesenha()}});
+  }
+  var sel=$('lstQuem');sel.classList.toggle('hide',quem.length<2);
+  if(quem.length>1&&sel.dataset.v!==JSON.stringify(quem)+dono){sel.dataset.v=JSON.stringify(quem)+dono;sel.innerHTML=quem.map(function(q){return '<option value="'+q.id+'"'+(q.id===dono?' selected':'')+'>'+DV.esc(q.nome)+'</option>'}).join('')}
+  var vistos=lst.filtro==='visto',L=$('lstL');L.textContent='';
+  var its=lst.itens.filter(function(x){return !!x.visto===vistos});
+  $('lstDica').textContent=erro?'Não consegui abrir a lista: '+erro:lst.carregando?'Carregando…':
+    lst.local?'Você entrou como visitante: a lista fica só neste aparelho. Entre com sua conta pra montar a lista junto com os amigos.':
+    !its.length?(vistos?'Nada marcado como visto ainda.':'Coloque o nome de um filme, anime ou série. O site acha a capa sozinho ✦'):(vistos?'':'Arraste pela alça pra mudar a ordem. Toque na obra pra ver a sinopse ou trocar a capa.');
+  its.forEach(function(it){
+    var li=el('li','lst-it'+(it.visto?' visto':''));
+    li.innerHTML=(vistos?'':'<span class="lst-h" title="Arraste pra mudar a ordem">'+DV.icon('grip-vertical')+'</span>')+'<span class="lst-c">'+lstCapaHTML(it)+'</span><span class="lst-t"><b>'+DV.esc(it.nome)+'</b><small>'+DV.esc([LST_TIPO[it.tipo]||'',it.info&&it.info.ano,it.por?'por '+it.por:''].filter(Boolean).join(' · '))+'</small></span>'+
+      '<button type="button" class="icbtn sm lst-v" title="'+(it.visto?'Voltar pra lista':'Marcar como visto')+'">'+DV.icon(it.visto?'rotate-ccw':'check')+'</button>';
+    li.querySelector('.lst-t').onclick=li.querySelector('.lst-c').onclick=function(){lstFicha(it)};
+    li.querySelector('.lst-v').onclick=function(){lstSalva(it,{visto:!it.visto})};
+    if(!vistos)lstArrasta(li.querySelector('.lst-h'),li,L,its);
+    li._it=it;L.appendChild(li);
+  });
+  $('lstSort').disabled=lst.itens.filter(function(x){return !x.visto}).length<2;
+}
+function lstArrasta(h,li,ul){
+  h.addEventListener('pointerdown',function(e){
+    e.preventDefault();e.stopPropagation();li.classList.add('arrastando');
+    var mv=function(ev){var a=document.elementFromPoint(ev.clientX,ev.clientY),l2=a&&a.closest&&a.closest('.lst-it');if(l2&&l2!==li&&l2.parentNode===ul){var r=l2.getBoundingClientRect();if(ev.clientY<r.top+r.height/2)ul.insertBefore(li,l2);else ul.insertBefore(li,l2.nextSibling)}};
+    var up=function(){window.removeEventListener('pointermove',mv);window.removeEventListener('pointerup',up);window.removeEventListener('pointercancel',up);li.classList.remove('arrastando');lstReordena([].map.call(ul.children,function(x){return x._it}))};
+    window.addEventListener('pointermove',mv);window.addEventListener('pointerup',up);window.addEventListener('pointercancel',up);
+  });
+}
+function lstFicha(it){
+  var inf=it.info||{},m=el('div','dv-modal');
+  m.innerHTML='<div class="dv-box fg-box"><button type="button" class="dv-x fg-x" aria-label="Fechar">'+DV.icon('x')+'</button>'+
+    '<div class="fg-topo"><div class="fg-capa">'+(it.capa?'<img src="'+DV.esc(it.capa)+'" alt="" referrerpolicy="no-referrer">':'<div class="ficha-sem">'+DV.esc(it.nome.charAt(0))+'</div>')+'</div>'+
+    '<div class="fg-info"><h2>'+DV.esc(it.nome)+'</h2><small>'+DV.esc([LST_TIPO[it.tipo],inf.ano,inf.nome&&normO(inf.nome)!==normO(it.nome)?'capa de: '+inf.nome:''].filter(Boolean).join(' · '))+'</small>'+
+    (inf.nota?'<div class="fg-notas"><div class="fg-n"><b>'+(inf.nota/10).toFixed(1)+'</b><small>nota</small></div></div>':'')+
+    malBtn(inf)+'</div></div>'+
+    '<div class="fg-sin"><h4>Sinopse</h4><p>'+DV.esc(inf.desc||'Sem sinopse encontrada.')+'</p></div>'+
+    '<div class="lst-fb"><button type="button" class="ghost sm" data-a="capa" data-i="image">Mudar a capa</button><button type="button" class="ghost sm" data-a="topo" data-i="star">Pôr em primeiro</button><button type="button" class="ghost sm" data-a="del" data-i="trash-2">Tirar da lista</button></div></div>';
+  document.body.appendChild(m);DV.paint(m);var close=function(){m.remove()};
+  m.querySelector('.dv-x').onclick=close;m.onclick=function(e){if(e.target===m)close()};
+  m.querySelector('[data-a=capa]').onclick=function(){close();lstMudaCapa(it)};
+  m.querySelector('[data-a=topo]').onclick=function(){close();var f=lst.itens.filter(function(x){return !x.visto&&x!==it});lstReordena([it].concat(f))};
+  m.querySelector('[data-a=del]').onclick=function(){if(!confirmaSimples('Tirar '+it.nome+' da lista?'))return;close();lstRemove(it)};
+}
+function confirmaSimples(t){try{return window.confirm(t)}catch(e){return true}}
+function lstMudaCapa(it){
+  var m=el('div','dv-modal');m.innerHTML='<div class="dv-box" style="width:min(680px,100%)"><div class="dv-head"><b>✦ Escolha a capa certa</b><button type="button" class="dv-x">'+DV.icon('x')+'</button></div><div class="dv-body">'+
+    '<div class="cor-b"><input id="lcQ" value="'+DV.esc(it.nome)+'"><select id="lcT"><option value="anime">Anime</option><option value="serie">Série</option><option value="filme">Filme</option></select><button type="button" id="lcGo" data-i="search">Buscar</button></div>'+
+    '<div class="cor-l" id="lcL"></div>'+
+    '<div class="cor-b" style="margin-top:10px"><input id="lcU" placeholder="Ou cole o link de uma imagem (https://…)"><button type="button" class="ghost" id="lcUGo">Usar</button></div></div></div>';
+  document.body.appendChild(m);DV.paint(m);var close=function(){m.remove()};m.querySelector('.dv-x').onclick=close;m.onclick=function(e){if(e.target===m)close()};
+  $('lcT').value=it.tipo;
+  var busca=function(){var q=$('lcQ').value.trim();if(!q)return;var L=$('lcL');L.innerHTML='<div class="hint">Procurando…</div>';
+    lstBuscaTudo(q,$('lcT').value).then(function(all){L.textContent='';if(!all.length){L.innerHTML='<div class="hint">Nada encontrado. Tente outro nome ou outro tipo.</div>';return}
+      all.forEach(function(x){var b=el('button','cor-it');b.type='button';b.innerHTML='<img src="'+DV.esc(x.u)+'" alt="" referrerpolicy="no-referrer" loading="lazy"><b>'+DV.esc(x.nome)+'</b><small>'+DV.esc([x.fonte,x.ano].filter(Boolean).join(' · '))+'</small>';
+        b.onclick=function(){close();var tp=$('lcT')?$('lcT').value:it.tipo;lstSalva(it,{capa:x.u,tipo:tp,info:{nome:x.nome,desc:x.desc||'',nota:x.nota||null,ano:x.ano||null,mal:x.mal||null,link:x.link||null}});toast('Capa trocada ✦',1800)};L.appendChild(b)})});
+  };
+  $('lcGo').onclick=busca;$('lcQ').addEventListener('keydown',function(e){if(e.key==='Enter')busca()});
+  $('lcUGo').onclick=function(){var u=$('lcU').value.trim();if(!/^https:\/\/\S+$/.test(u)){toast('Cole um link que comece com https://');return}close();lstSalva(it,{capa:u});toast('Capa trocada ✦',1800)};
+  busca();
+}
+/* sorteio: escolhe um da lista (só o que falta ver) e mostra pra todo mundo da sala */
+function lstSortear(){
+  var pool=lst.itens.filter(function(x){return !x.visto});if(pool.length<2){toast('Ponha pelo menos 2 obras na lista pra sortear.');return}
+  var a=new Uint32Array(1);try{crypto.getRandomValues(a)}catch(e){a[0]=Math.floor(Math.random()*4294967295)}
+  var win=pool[a[0]%pool.length],outros=pool.filter(function(x){return x!==win}).sort(function(){return Math.random()-.5}).slice(0,23);
+  var itens=outros.concat([win]).map(function(x){return {nome:x.nome,capa:x.capa,tipo:x.tipo}}),g=itens.length-1;
+  if(typeof send==='function')send({t:'sorteio',itens:itens,ganhou:g,name:me&&me.name});
+  lstRoleta(itens,g,null);
+}
+function lstRoleta(itens,g,quem){
+  if(!itens.length||g==null||!itens[g])return;
+  var old=document.querySelector('.lst-rol');if(old)old.remove();
+  var m=el('div','dv-modal lst-rol');m.innerHTML='<div class="dv-box lst-rb"><div class="lst-rt">'+(quem?DV.esc(quem)+' sorteou…':'Sorteando…')+'</div><div class="lst-rc"><div class="lst-rcap"></div></div><div class="lst-rn"></div><div class="lst-rx hide"><button type="button" class="btn-gold" id="lrOk">Bora ver!</button><button type="button" class="ghost" id="lrDe">Sortear de novo</button></div></div>';
+  document.body.appendChild(m);DV.paint(m);
+  var cap=m.querySelector('.lst-rcap'),nm=m.querySelector('.lst-rn'),i=0,passo=0,total=22+g+itens.length*2;
+  /* o total precisa cair exatamente no sorteado */
+  total=total-((total)%itens.length)+g;
+  var mostra=function(x){cap.innerHTML=x.capa?'<img src="'+DV.esc(x.capa)+'" alt="" referrerpolicy="no-referrer">':'<i>'+DV.esc(x.nome.charAt(0))+'</i>';nm.textContent=x.nome};
+  itens.forEach(function(x){if(x.capa){var im=new Image();im.referrerPolicy='no-referrer';im.src=x.capa}});
+  var gira=function(){mostra(itens[passo%itens.length]);passo++;
+    if(passo<=total){var falta=total-passo;setTimeout(gira,falta<8?70+(8-falta)*45:55)}
+    else{m.querySelector('.lst-rb').classList.add('ganhou');m.querySelector('.lst-rt').textContent='✦ Vamos assistir ✦';m.querySelector('.lst-rx').classList.remove('hide');try{navigator.vibrate&&navigator.vibrate(60)}catch(e){}}};
+  gira();
+  var close=function(){m.remove()};m.onclick=function(e){if(e.target===m)close()};
+  m.querySelector('#lrOk').onclick=close;m.querySelector('#lrDe').onclick=function(){close();lstSortear()};
+}
+(function(){var b=document.querySelector('#sideTabs button[data-p="lstBox"]');if(b)b.addEventListener('click',function(){lstCarrega()})})();
+if(sb)sb.auth.onAuthStateChange(function(){lst.dono=null;if($('lstBox')&&!$('lstBox').classList.contains('hide'))lstCarrega()});
 
 })();
 </script>
