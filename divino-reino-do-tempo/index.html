@@ -1934,8 +1934,24 @@ function makeHostFile(file,host,aud,startAt){
   /* só “filma” o vídeo pra mandar quando alguém da sala pede (captureStream em alguns PCs com Windows derruba a aba) */
   var capFeito=false;
   o.capturar=function(){
-    if(capFeito||v.readyState<2)return;capFeito=true;crumb('captura do vídeo pra transmitir');
-    var nv=(v.captureStream||v.mozCaptureStream).call(v).getVideoTracks();
+    if(capFeito||v.readyState<2)return;capFeito=true;
+    var nv;
+    /* vídeo maior que 1080p (4K, HEVC…): copia num quadro de 1080p e manda esse quadro.
+       Pegar o 4K direto pro codificador derruba a aba em vários PCs com Windows */
+    if(v.videoWidth>1920||v.videoHeight>1080||transCanvas()){
+      crumb('captura via quadro 1080p');
+      var es=Math.max(1,v.videoWidth/1920,v.videoHeight/1080),W=Math.round(v.videoWidth/es/2)*2||1280,H=Math.round(v.videoHeight/es/2)*2||720;
+      var cv=document.createElement('canvas');cv.width=W;cv.height=H;var cx=cv.getContext('2d',{alpha:false});
+      cx.fillStyle='#000';cx.fillRect(0,0,W,H);
+      var ultT=-1,desenha=function(){if(o.destroyed)return;if(v.readyState>=2&&v.currentTime!==ultT){ultT=v.currentTime;try{cx.drawImage(v,0,0,W,H)}catch(e){}}};
+      /* relógio num Worker: continua desenhando mesmo com a aba em segundo plano */
+      var wk=null;try{wk=new Worker(URL.createObjectURL(new Blob(['setInterval(function(){postMessage(0)},16)'],{type:'text/javascript'})));wk.onmessage=desenha}catch(e){setInterval(desenha,16)}
+      var _d=o.destroy;o.destroy=function(){try{wk&&wk.terminate()}catch(e){}if(_d)return _d.apply(o,arguments)};
+      nv=cv.captureStream(60).getVideoTracks();
+    }else{
+      crumb('captura do vídeo pra transmitir');
+      nv=(v.captureStream||v.mozCaptureStream).call(v).getVideoTracks();
+    }
     nv.forEach(function(t){try{t.contentHint='motion'}catch(e){}strStream.addTrack(t)});
     crumb('captura ok');
   };
@@ -2044,7 +2060,7 @@ function hostConnect(viewerId){
   strStream.getTracks().forEach(function(t){
     if(t.kind!=='video'){pc.addTrack(t,strStream);return}
     /* já nasce no tamanho certo: o codificador nunca começa em 4K */
-    var vw=(strVideoEl&&strVideoEl.videoWidth)||0,vh=(strVideoEl&&strVideoEl.videoHeight)||0,esc=Math.max(1,vw/1920,vh/1080);
+    var ts=t.getSettings?t.getSettings():{},vw=ts.width||(strVideoEl&&strVideoEl.videoWidth)||0,vh=ts.height||(strVideoEl&&strVideoEl.videoHeight)||0,esc=Math.max(1,vw/1920,vh/1080);
     try{pc.addTransceiver(t,{direction:'sendonly',streams:[strStream],sendEncodings:[{maxBitrate:+$('qual').value,scaleResolutionDownBy:esc,maxFramerate:60}]})}catch(e){pc.addTrack(t,strStream)}
   });
   pc.onicecandidate=function(e){if(e.candidate)sendRtc(viewerId,'ice',e.candidate.toJSON())};
@@ -2065,7 +2081,7 @@ function applyQuality(pc){
       var p=s.getParameters();if(!p.encodings||!p.encodings.length)p.encodings=[{}];
       if(s.track.kind==='video'){
         /* vídeo 4K/2K: manda no máximo em 1080p (até 60 qps) (codificar 4K ao vivo derruba a aba em vários PCs) */
-        var vw=(strVideoEl&&strVideoEl.videoWidth)||0,vh=(strVideoEl&&strVideoEl.videoHeight)||0,esc=Math.max(1,vw/1920,vh/1080);
+        var ts=s.track.getSettings?s.track.getSettings():{},vw=ts.width||(strVideoEl&&strVideoEl.videoWidth)||0,vh=ts.height||(strVideoEl&&strVideoEl.videoHeight)||0,esc=Math.max(1,vw/1920,vh/1080);
         p.encodings[0].maxBitrate=br;p.encodings[0].scaleResolutionDownBy=esc;p.encodings[0].maxFramerate=60;
         p.degradationPreference=esc>1?'balanced':'maintain-resolution';
         if(esc>1)crumb('enviando reduzido: '+vw+'x'+vh+' → '+Math.round(vw/esc)+'x'+Math.round(vh/esc));
@@ -5662,6 +5678,7 @@ if(sb)sb.auth.onAuthStateChange(function(){lst.dono=null;if($('lstBox')&&!$('lst
 
 
 /* ---------- caixa-preta: se a aba cair, na próxima vez mostra em que passo foi e manda o relatório ---------- */
+function transCanvas(){try{return localStorage.getItem('divino-trans-canvas')==='1'}catch(e){return false}}
 function crumbLe(){try{return JSON.parse(localStorage.getItem('divino-crumb')||'null')}catch(e){return null}}
 (function(){
   var c=crumbLe();try{localStorage.removeItem('divino-crumb')}catch(e){}
@@ -5672,6 +5689,7 @@ function crumbLe(){try{return JSON.parse(localStorage.getItem('divino-crumb')||'
   setTimeout(function(){
     var dica=/libass/.test(ult.p||'')?' Desliguei a legenda estilizada pra não cair de novo (dá pra ligar em ⚙ Vídeo e som).':/extraindo/.test(ult.p||'')?' Da próxima vez, tente “Só tocar, sem extrair”.':'';
     if(/libass/.test(ult.p||''))DV.setCfg('ass',false);
+    if(/transmitindo|conectando com quem assiste|enviando reduzido|captura/.test(ult.p||'')){try{localStorage.setItem('divino-trans-canvas','1')}catch(e){}dica=' Mudei o jeito de transmitir o vídeo pra não cair de novo.'}
     amzCard(DV.icon('wifi-off')+'<div><b>A página caiu da última vez</b><small>Foi no passo: '+DV.esc(ult.p||'?')+'.'+dica+' Já mandei o relatório pro dono do site.</small></div>',[['Ok','btn-gold',function(){}]],20000);
   },2500);
 })();
