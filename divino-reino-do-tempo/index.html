@@ -2189,17 +2189,49 @@ function startHosting(file,aud,resumeAt){
   host.querySelectorAll('video,audio,iframe').forEach(function(el){try{if(el.pause)el.pause();el.src='';el.remove()}catch(e){}});
   host.textContent='';
   try{cur=makeHostFile(file,host,aud,resumeAt)}catch(e){toast('Não consegui preparar a transmissão neste navegador. Use o Chrome ou Edge no PC.');cur=null;return}
-  hosting=true;lastMain=file;lastAud=aud||{};pendingAlt=null;hostAlt=!!(aud&&aud.dub);hostSid=rid(6);if(hostAlt)lang=DV.cfg('dub')?'dub':'leg';setAlt(hostAlt);
+  hosting=true;lastMain=file;lastAud=aud||{};pendingAlt=null;hostAlt=!!(aud&&aud.dub);hostSid=rid(6);if(hostAlt)lang=langInicial();else origIdioma='';setAlt(hostAlt);
   curUrl='local:'+me.id;want=false;applyVol();
   if(!(pl&&pl.files[pl.i]===file))nowLabel=rotulo(parseObra(file.name));addHist('arquivo:'+file.name.slice(0,200));
-  send({t:'stream',fname:nowLabel||file.name,sid:hostSid,alt:hostAlt,dl:dubIdioma});
+  send({t:'stream',fname:nowLabel||file.name,sid:hostSid,alt:hostAlt,dl:dubIdioma,ol:origIdioma});
   sys('Você está transmitindo: '+file.name+(hostAlt?' (com áudio dublado)':''));strInfo('Aguardando a outra pessoa…');ui();
   if(plNext){plNext=0;setTimeout(function(){$('bPlay').click()},700)}
+}
+var origIdioma='';
+var NOME_IDI={pt:'Português',ja:'Japonês',en:'Inglês',es:'Espanhol',ko:'Coreano',zh:'Chinês',fr:'Francês',de:'Alemão',it:'Italiano',ru:'Russo'};
+/* começa no áudio da ordem preferida: português do Brasil, japonês, inglês */
+function langInicial(){
+  var rk=function(c){return c==='pt'?5:c==='ja'?3:c==='en'?2:1};
+  if(dubIdioma==='pt'||!origIdioma)return DV.cfg('dub')?'dub':'leg';
+  return rk(dubIdioma)>rk(origIdioma)?'dub':'leg';
+}
+var audSob=null,audSobRodando=false;
+/* abriu sem extrair e quer trocar o idioma: separa só os áudios agora e continua do mesmo ponto */
+function extrairAudioSob(){
+  if(audSobRodando)return;var x=audSob,f=x.f,info=x.info,oNum=+$('trkOrig').value,dNum=+$('trkDub').value;
+  if(!oNum||!dNum||oNum===dNum){var au=info.tracks.filter(function(t){return t.type===2&&MKV.supportedAudio(t.codec)});if(au.length<2){toast('Os áudios desse arquivo estão num formato que o navegador não separa.');return}oNum=au[0].num;dNum=au[1].num}
+  audSobRodando=true;toast('Separando os áudios do arquivo… o vídeo continua tocando enquanto isso.',4000);crumb('separando áudios depois');
+  var memMax=Math.min(900,(navigator.deviceMemory||8)*110)*1048576;
+  MKV.extract(f,info,new Set([oNum,dNum]),function(p){strInfo('Separando os áudios… '+Math.round(p*100)+'%')},function(){return lastMain!==f},null,{max:memMax,soltar:[oNum,dNum]}).then(function(fr){
+    audSobRodando=false;if(lastMain!==f)return;
+    if(fr._grande||!fr[oNum]||!fr[dNum]){toast('O áudio desse arquivo é grande demais pra separar no navegador sem travar.',6000);strInfo('');return}
+    var tr=function(n){return info.tracks.filter(function(t){return t.num===n})[0]};
+    var aud={orig:MKV.audioToMp4(tr(oNum),fr[oNum]),dub:MKV.audioToMp4(tr(dNum),fr[dNum])};
+    dubIdioma=idiCod(tr(dNum).lang)||idiCod(tr(dNum).name)||'pt';origIdioma=idiCod(tr(oNum).lang)||idiCod(tr(oNum).name)||'ja';
+    var t=strVideoEl?strVideoEl.currentTime:0,tocando=strVideoEl&&!strVideoEl.paused;audSob=null;
+    var keep=subs.filter(function(s){return s.mine});
+    plNext=tocando?1:0;startHosting(f,aud,t);
+    keep.forEach(function(s){addSub(s,false);if(ch)shareSub(s)});
+    /* troca pro áudio que NÃO estava tocando (o arquivo sem extrair toca a 1ª faixa) */
+    var prim=(info.tracks.filter(function(t){return t.type===2})[0]||{}).num;lang=oNum===prim?'dub':'leg';updLang();applyAudioMode();
+    toast('Pronto: agora é só trocar o áudio no botão 🎧',3500);
+  }).catch(function(e){audSobRodando=false;strInfo('');toast('Não consegui separar os áudios: '+(e.message||e))});
 }
 function setAlt(v){altAvail=!!v;updLang()}
 function updLang(){
   var b=$('bLang');b.classList.toggle('hide',!altAvail);
-  var sh=innerWidth<700;b.innerHTML=DV.icon('headphones')+'<span>'+(lang==='dub'?(sh?'Dub':'Dublado'):(sh?'Leg':'Legendado'))+'</span>';
+  var sh=innerWidth<700,nm=origIdioma&&NOME_IDI[lang==='dub'?dubIdioma:origIdioma];
+  b.innerHTML=DV.icon('headphones')+'<span>'+(nm?(sh?nm.slice(0,3):'Áudio: '+nm):(lang==='dub'?(sh?'Dub':'Dublado'):(sh?'Leg':'Legendado')))+'</span>';
+  if(nm)b.title='Trocar pro áudio em '+NOME_IDI[lang==='dub'?origIdioma:dubIdioma];
 }
 function applyAudioMode(){
   if(cur&&cur.kind==='rx'){
@@ -2216,6 +2248,7 @@ $('bSub').onclick=function(){
   toast(x?'Legenda: '+x.label:'Sem legenda');
 };
 $('bLang').onclick=function(){
+  if(audSob&&!altAvail&&hosting&&lastMain===audSob.f){extrairAudioSob();return}
   lang=lang==='dub'?'leg':'dub';lsSet('sala-lang',lang);updLang();applyAudioMode();
   audPref='';lsSet('sala-audpref','');
   if(cur&&cur.acv&&acvAud(cur.acv)&&cur.setAud){cur.setAud(acvAud(cur.acv));renderAudPick()}
@@ -2320,7 +2353,7 @@ function openFile(f,auto){
     });
     if(!bad){
       var extrai=function(){$('trkGo').onclick();if(!$('trkGo').disabled)$('trk').classList.remove('hide')};
-      var semExtrair=function(){startHosting(f,pendingAlt?{dub:pendingAlt}:null)};
+      var semExtrair=function(){startHosting(f,pendingAlt?{dub:pendingAlt}:null);audSob=au.length>=2?{f:f,info:info}:null;if(audSob){var b=$('bLang');b.classList.remove('hide');b.innerHTML=DV.icon('headphones')+'<span>Trocar áudio</span>';b.title='Separar os áudios do arquivo pra escolher o idioma'}};
       var pref=DV.cfg('extrair');
       if(pref==='sempre')return extrai();if(pref==='nunca')return semExtrair();
       /* próximo episódio da pasta: repete a escolha do anterior sem perguntar */
@@ -2368,7 +2401,7 @@ $('trkGo').onclick=function(){
     try{
       if(useAud){
         var tr=function(n){return info.tracks.filter(function(t){return t.num===n})[0]};
-        aud={orig:MKV.audioToMp4(tr(oNum),frames[oNum]),dub:MKV.audioToMp4(tr(dNum),frames[dNum])};dubIdioma=idiCod(tr(dNum).lang)||idiCod(tr(dNum).name)||'pt';
+        aud={orig:MKV.audioToMp4(tr(oNum),frames[oNum]),dub:MKV.audioToMp4(tr(dNum),frames[dNum])};dubIdioma=idiCod(tr(dNum).lang)||idiCod(tr(dNum).name)||'pt';origIdioma=idiCod(tr(oNum).lang)||idiCod(tr(oNum).name)||'ja';
       }
     }catch(e){$('trkMsg').textContent='Não consegui separar o áudio: '+e.message;$('trkGo').disabled=false;return}
     trkClose();
@@ -2666,7 +2699,7 @@ function onMsg(m){
     if(hosting)stopHosting();
     if(rxSid!==m.sid)clearSubs();
     $('tap').classList.add('hide');var hh=$('host');hh.textContent='';
-    if(m.fname){nowLabel=rotulo(parseObra(m.fname));addHist('arquivo:'+String(m.fname).slice(0,200))}cur=makeRx(hh);curUrl='local:'+m.from;rxHostId=m.from;rxSid=m.sid;rxAud=[];if(m.alt)lang=DV.cfg('dub')?'dub':'leg';if(m.dl&&IDI[m.dl])dubIdioma=m.dl;setAlt(!!m.alt);want=false;applyVol();
+    if(m.fname){nowLabel=rotulo(parseObra(m.fname));addHist('arquivo:'+String(m.fname).slice(0,200))}cur=makeRx(hh);curUrl='local:'+m.from;rxHostId=m.from;rxSid=m.sid;rxAud=[];if(m.dl&&IDI[m.dl])dubIdioma=m.dl;origIdioma=m.ol&&IDI[m.ol]?m.ol:'';if(m.alt)lang=langInicial();setAlt(!!m.alt);want=false;applyVol();
     sys((m.name||'Alguém')+' está transmitindo: '+(m.fname||'um vídeo')+'. Aguarde conectar…');ui();
     sendRtc(m.from,'want',1);
   }
