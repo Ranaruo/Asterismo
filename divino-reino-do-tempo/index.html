@@ -529,6 +529,15 @@ body[data-barra=arco] #seek::-moz-range-progress{background:linear-gradient(90de
 .amed-tag.ex{background:rgba(var(--goldrgb),.26);color:var(--gold)}
 .amed-tag.ass{background:rgba(var(--lilacrgb),.24);color:var(--lilac)}
 .amed-b{display:flex;gap:5px;flex:none}
+/* Botão e trava da Ponte Magnet */
+.mg-gate{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:10px 12px;border-radius:12px;background:rgba(255,255,255,.04);border:1px solid var(--panel-b)}
+.mg-gate.ok{border-color:rgba(139,224,194,.45);background:rgba(139,224,194,.08)}
+.mg-gate.pulse{animation:mgPul .8s ease-in-out 2;border-color:var(--gold)}
+@keyframes mgPul{50%{box-shadow:0 0 0 3px rgba(var(--goldrgb),.35)}}
+.mg-gate-st{display:flex;align-items:center;gap:8px;font-size:13px;min-width:0;flex:1}
+.mg-gate-st .dot{flex:none}
+.mg-gate-st small{display:block;font-size:11.5px;color:var(--muted)}
+html.mob #mgGate{display:none!important}
 </style>
 </head>
 <body>
@@ -626,6 +635,10 @@ body[data-barra=arco] #seek::-moz-range-progress{background:linear-gradient(90de
           <div class="pane hide" id="pLink">
             <div class="urlbar"><input id="url" type="text" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" inputmode="url" placeholder="Cole aqui: YouTube, Spotify, .mp4 ou magnet:?"><button id="urlGo">▶ Pôr na sala</button></div>
             <div class="srcs"><span>▶ YouTube</span><span>♫ YouTube Music</span><span>♫ Spotify (música, álbum, playlist, podcast)</span><span>🎞 .mp4 / .webm</span><span>🧲 magnet:?</span></div>
+            <div class="mg-gate" id="mgGate">
+              <div class="mg-gate-st"><span class="dot off" id="mgDot"></span><div><b id="mgGateTit">Ponte Magnet desligada</b><small id="mgGateSub">Ative a ponte antes de colocar um link magnet:? na sala.</small></div></div>
+              <button type="button" class="btn-gold sm" id="mgBootBtn">🧲 Ativar Ponte Magnet</button>
+            </div>
             <div class="hint" id="linkHint">Play, pausa e avanço valem para todos. Volume e mudo são só seus.</div>
             <div id="magnetBox" class="card hide" style="background:rgba(255,255,255,.04);padding:12px;margin-top:4px">
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px">
@@ -1063,27 +1076,82 @@ function loadHls(){
 }
 var wtClient=null,wtLoadP=null,webtorLoadP=null;
 var mgSrv=lsGet('sala-mg-srv','').trim().replace(/\/+$/,'');
-var mgRoomSrv='',mgReqIdx=null,mgAutoOk=false;
+var mgRoomSrv='',mgReqIdx=null,mgAutoOk=false,mgReadyGate=false,mgBootIv=null;
 var mgMode=lsGet('sala-mg-mode',mgSrv?'cloud':'p2p');
 if(mgMode!=='cloud'&&mgMode!=='p2p')mgMode='p2p';
 if(mgMode==='cloud'&&!mgSrv&&!mgRoomSrv)mgMode='p2p';
 function mgActiveSrv(){return mgRoomSrv||mgSrv}
-/* detecta automaticamente o "Iniciar Ponte Magnet.bat" rodando no PC (http://127.0.0.1:8092/url) */
+function mgGateUi(state,msg){
+  var g=$('mgGate'),dt=$('mgDot'),tit=$('mgGateTit'),sub=$('mgGateSub'),btn=$('mgBootBtn');
+  if(!g)return;
+  g.classList.toggle('ok',state==='ok');
+  if(dt)dt.classList.toggle('off',state!=='ok');
+  if(state==='ok'){
+    if(tit)tit.textContent='Ponte Magnet ativa e liberada ✦';
+    if(sub)sub.textContent=msg||'Links magnet:? liberados! Seus amigos na sala recebem automático.';
+    if(btn){btn.textContent='✓ Ponte ativa';btn.className='ghost sm';btn.disabled=false}
+  }else if(state==='wait'){
+    if(tit)tit.textContent='Ligando Ponte Magnet…';
+    if(sub)sub.textContent=msg||'Aceite “Abrir Ponte Magnet” no navegador e aguarde ~4 s…';
+    if(btn){btn.textContent='⏳ Conectando…';btn.className='ghost sm';btn.disabled=true}
+  }else{
+    if(tit)tit.textContent='Ponte Magnet desligada';
+    if(sub)sub.textContent=msg||'Ative a ponte para liberar links magnet:? direto na sala.';
+    if(btn){btn.textContent='🧲 Ativar Ponte Magnet';btn.className='btn-gold sm';btn.disabled=false}
+  }
+}
+/* detecta automaticamente o "Iniciar Ponte Magnet.bat" rodando no PC (http://127.0.0.1:8092/url) e valida o túnel */
 function mgDetectLocal(){
   if(MOBILE)return Promise.resolve('');
-  return fetchTO('http://127.0.0.1:8092/url',null,1400).then(function(r){return r.ok?r.json():null}).then(function(d){
+  return fetchTO('http://127.0.0.1:8092/url',null,1500).then(function(r){return r.ok?r.json():null}).then(function(d){
     var u=d&&typeof d.url==='string'?d.url.trim().replace(/\/+$/,''):'';
     if(!/^https?:\/\//i.test(u))return '';
-    var mudou=(mgSrv!==u||mgRoomSrv!==u||mgMode!=='cloud');
-    mgSrv=u;mgRoomSrv=u;mgMode='cloud';mgAutoOk=true;
-    lsSet('sala-mg-srv',mgSrv);lsSet('sala-mg-mode','cloud');
-    if($('mgSrvUrl'))$('mgSrvUrl').value=u;
-    mgModeUi();
-    if(mudou&&ch)send({t:'mgsrv',srv:u});
-    return u;
+    return fetchTO(u+'/echo',null,4000).then(function(r2){
+      if(!r2.ok)return '';
+      var mudou=(mgSrv!==u||mgRoomSrv!==u||mgMode!=='cloud'||!mgReadyGate);
+      mgSrv=u;mgRoomSrv=u;mgMode='cloud';mgAutoOk=true;mgReadyGate=true;
+      lsSet('sala-mg-srv',mgSrv);lsSet('sala-mg-mode','cloud');
+      if($('mgSrvUrl'))$('mgSrvUrl').value=u;
+      mgModeUi();mgGateUi('ok','Conectada ('+u+') · Links magnet:? liberados!');
+      if(mudou&&ch)send({t:'mgsrv',srv:u});
+      return u;
+    }).catch(function(){return ''});
   }).catch(function(){return ''});
 }
+if($('mgBootBtn')){$('mgBootBtn').onclick=function(){
+  mgGateUi('wait');
+  mgDetectLocal().then(function(u){
+    if(u){toast('✦ Ponte Magnet já está ativa e liberada!',2500);return}
+    /* dispara protocolo divinoponte://start no Windows para abrir o Iniciar Ponte Magnet.bat */
+    try{var a=document.createElement('a');a.href='divinoponte://start';a.style.display='none';document.body.appendChild(a);a.click();setTimeout(function(){a.remove()},500)}catch(e){}
+    if(mgBootIv)clearInterval(mgBootIv);
+    var tries=0;
+    mgBootIv=setInterval(function(){
+      tries++;
+      mgDetectLocal().then(function(okUrl){
+        if(okUrl){
+          clearInterval(mgBootIv);mgBootIv=null;
+          toast('✦ Ponte Magnet conectada! Agora você pode colocar links magnet:? na sala.',3500);
+          return;
+        }
+        if(tries>=25){
+          clearInterval(mgBootIv);mgBootIv=null;
+          mgGateUi('off','Não detectei a ponte. Abra o atalho “Ponte Magnet - Divino Reino” na Área de Trabalho e clique aqui de novo.');
+        }
+      });
+    },1500);
+  });
+}}
+/* verifica periodicamente se a ponte continua ligada no PC */
 setTimeout(function(){mgDetectLocal()},800);
+setInterval(function(){
+  if(MOBILE||mgBootIv)return;
+  if(mgReadyGate){
+    fetchTO('http://127.0.0.1:8092/url',null,1400).then(function(r){if(!r.ok)throw 0}).catch(function(){
+      mgReadyGate=false;mgAutoOk=false;mgGateUi('off','A ponte foi fechada. Clique em “Ativar Ponte Magnet” para ligar de novo.');
+    });
+  }
+},8000);
 var WT_TRACKERS=[
   'wss://tracker.openwebtorrent.com',
   'wss://tracker.webtorrent.dev',
@@ -1159,7 +1227,7 @@ if($('mgWebtorExt')){$('mgWebtorExt').onclick=function(){
 if($('mgSrvSave')){$('mgSrvSave').onclick=function(){
   var u=($('mgSrvUrl')&&$('mgSrvUrl').value||'').trim().replace(/\/+$/,'');
   if(!/^https?:\/\//i.test(u)){toast('Digite uma URL válida começando com https:// ou http://');return}
-  mgSrv=u;mgRoomSrv=u;lsSet('sala-mg-srv',mgSrv);mgMode='cloud';lsSet('sala-mg-mode','cloud');mgModeUi();
+  mgSrv=u;mgRoomSrv=u;mgReadyGate=true;lsSet('sala-mg-srv',mgSrv);mgMode='cloud';lsSet('sala-mg-mode','cloud');mgModeUi();mgGateUi('ok','Servidor conectado ('+u+')');
   if(ch)send({t:'mgsrv',srv:mgSrv});
   if(cur&&cur.isMagnet&&curUrl&&/^magnet:\?/i.test(curUrl))loadVideo(curUrl,false);
   else toast('Ponte salva e pronta! Agora cole qualquer link magnet:? e clique em “Pôr na sala” ✦',3500);
@@ -1658,6 +1726,12 @@ function loadVideo(url,silent){
   var pv=parseVideo(url);
   if(!pv&&/r2\.cloudflarestorage\.com/i.test(url)){toast('Esse é o link interno da Cloudflare (precisa de senha). Use o link público: ative o “Domínio de desenvolvimento público (r2.dev)” no balde e copie o link que começa com https://pub-…r2.dev/',9000);return false}
   if(!pv){toast(/spotify\.link|spotify\.app\.link/.test(url)?'Abra esse link curto do Spotify no navegador e copie o link completo (open.spotify.com/...).':'Link não suportado. Use YouTube, YouTube Music, Spotify, magnet:? ou um arquivo .mp4 / .webm.');return false}
+  /* Trava: só libera reproduzir link magnet:? localmente depois que a Ponte Magnet estiver ativada e confirmada (amigos recebendo da sala via silent=true entram normal) */
+  if(pv.kind==='magnet'&&!silent&&!mgReadyGate&&!mgRoomSrv){
+    toast('🧲 Ative a Ponte Magnet primeiro clicando em “Ativar Ponte Magnet” logo abaixo!',4500);
+    var g=$('mgGate');if(g){g.classList.remove('pulse');void g.offsetWidth;g.classList.add('pulse');g.scrollIntoView({behavior:'smooth',block:'nearest'})}
+    return false;
+  }
 
   loadGen++;
   lPause2();
