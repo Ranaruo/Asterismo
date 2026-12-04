@@ -1003,7 +1003,7 @@ function makeFile(url,host){
     if(o.destroyed)return;
     if(e&&e.name==='NotAllowedError'&&!v.muted){v.muted=true;am=true;var r2=v.play();if(r2&&r2.then)r2.then(function(){$('unm').classList.remove('hide')},function(){v.muted=false;$('tap').classList.remove('hide')});return}
     if(e&&e.name==='AbortError')return;
-    $('tap').classList.remove('hide')})};
+    playFalhou(e)})};
   o.unmute=function(){am=false;$('unm').classList.add('hide');applyVol();if(au&&!v.paused){var r=au.play();if(r&&r.catch)r.catch(function(){})}};
   o.pause=function(){v.pause()};
   o.seek=function(t){try{v.currentTime=t}catch(e){}};
@@ -1502,7 +1502,7 @@ function makeMagnetP2P(magnetUri,host,info){
         if(r2&&r2.then)r2.then(function(){$('unm').classList.remove('hide')},function(){v.muted=false;am=false;$('tap').classList.remove('hide')});
         return;
       }
-      if(e&&e.name!=='AbortError')$('tap').classList.remove('hide');
+      if(e&&e.name!=='AbortError')playFalhou(e);
     });
   };
   o.unmute=function(){am=false;$('unm').classList.add('hide');applyVol()};
@@ -2650,6 +2650,12 @@ $('cBack').onclick=function(e){e.stopPropagation();if(cur)lSeek(cur.time()-10)};
 $('cFwd').onclick=function(e){e.stopPropagation();if(cur)lSeek(cur.time()+10)};
 $('unm').onclick=function(){if(cur&&cur.unmute)cur.unmute();else{$('unm').classList.add('hide');applyVol()}};
 $('tapBtn').onclick=function(){$('tap').classList.add('hide');if(cur&&(want||cur.kind==='rx'))cur.play()};
+function playFalhou(e){
+  var t=$('tap');if(!t)return;var msg=t.firstElementChild,btn=$('tapBtn');
+  if(!e||e.name==='NotAllowedError'){msg.textContent='O navegador bloqueou o play automático.';btn.textContent='▶ Entrar no vídeo';btn.dataset.re='';}
+  else{msg.textContent='Esse vídeo não carregou aqui ('+(e.name||'erro')+'). Se ele foi aberto do PC de outra pessoa, só ela tem o arquivo; abra o seu pelo "Do meu PC". Se a aba recarregou, abra o arquivo de novo.';btn.textContent='↻ Tentar de novo';btn.dataset.re='1';}
+  t.classList.remove('hide');
+}
 $('snd').onclick=function(){if(cur&&cur.kind==='rx'){cur.v.muted=false;var r=cur.v.play();if(r&&r.catch)r.catch(function(){})}$('snd').classList.add('hide')};
 $('seek').addEventListener('input',function(){dragging=true;this.style.setProperty('--p',(this.value/10)+'%');if(cur){var d=cur.dur();$('tmA').textContent=fmt(this.value/1000*d)}});
 $('seek').addEventListener('change',function(){dragging=false;if(cur)lSeek(this.value/1000*cur.dur())});
