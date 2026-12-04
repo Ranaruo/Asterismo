@@ -2045,7 +2045,7 @@ function hostConnect(viewerId){
     if(t.kind!=='video'){pc.addTrack(t,strStream);return}
     /* já nasce no tamanho certo: o codificador nunca começa em 4K */
     var vw=(strVideoEl&&strVideoEl.videoWidth)||0,vh=(strVideoEl&&strVideoEl.videoHeight)||0,esc=Math.max(1,vw/1920,vh/1080);
-    try{pc.addTransceiver(t,{direction:'sendonly',streams:[strStream],sendEncodings:[{maxBitrate:+$('qual').value,scaleResolutionDownBy:esc,maxFramerate:30}]})}catch(e){pc.addTrack(t,strStream)}
+    try{pc.addTransceiver(t,{direction:'sendonly',streams:[strStream],sendEncodings:[{maxBitrate:+$('qual').value,scaleResolutionDownBy:esc,maxFramerate:60}]})}catch(e){pc.addTrack(t,strStream)}
   });
   pc.onicecandidate=function(e){if(e.candidate)sendRtc(viewerId,'ice',e.candidate.toJSON())};
   pc.onconnectionstatechange=function(){
@@ -2064,9 +2064,9 @@ function applyQuality(pc){
     try{
       var p=s.getParameters();if(!p.encodings||!p.encodings.length)p.encodings=[{}];
       if(s.track.kind==='video'){
-        /* vídeo 4K/2K: manda no máximo em 1080p e 30 qps (codificar 4K ao vivo derruba a aba em vários PCs) */
+        /* vídeo 4K/2K: manda no máximo em 1080p (até 60 qps) (codificar 4K ao vivo derruba a aba em vários PCs) */
         var vw=(strVideoEl&&strVideoEl.videoWidth)||0,vh=(strVideoEl&&strVideoEl.videoHeight)||0,esc=Math.max(1,vw/1920,vh/1080);
-        p.encodings[0].maxBitrate=br;p.encodings[0].scaleResolutionDownBy=esc;p.encodings[0].maxFramerate=30;
+        p.encodings[0].maxBitrate=br;p.encodings[0].scaleResolutionDownBy=esc;p.encodings[0].maxFramerate=60;
         p.degradationPreference=esc>1?'balanced':'maintain-resolution';
         if(esc>1)crumb('enviando reduzido: '+vw+'x'+vh+' → '+Math.round(vw/esc)+'x'+Math.round(vh/esc));
       }
