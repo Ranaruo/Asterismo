@@ -564,6 +564,8 @@ html.mob #mgGate{display:none!important}
 .lst-rx{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
 @keyframes lstbr{0%{background-position:0 50%}100%{background-position:300% 50%}}
 @keyframes lstpop{0%{transform:scale(.85)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
+.lst-qr{display:flex;gap:6px}.lst-qr select{flex:1;min-width:0}
+.lc-am{display:flex;flex-direction:column;gap:6px;max-height:40vh;overflow:auto}.lc-it{display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid var(--panel-b);cursor:pointer}.lc-it small{opacity:.7}
 </style>
 </head>
 <body>
@@ -5321,21 +5323,52 @@ function lstLocal(){try{return JSON.parse(localStorage.getItem('divino-lista')||
 function lstLocalSalva(){try{localStorage.setItem('divino-lista',JSON.stringify(lst.itens))}catch(e){}}
 function lstQuem(){
   /* eu + amigos que estão na sala agora + todos os amigos */
-  var r=[];if(acvUser)r.push({id:acvUser.id,nome:'Minha lista'});
-  var naSala=typeof uidsNaSala==='function'?uidsNaSala():[];
+  var r=[],naSala=typeof uidsNaSala==='function'?uidsNaSala():[];
+  (lst.compart||[]).forEach(function(l){var ns=l.membros.filter(function(u){return naSala.indexOf(u)>=0}).length;r.push({id:'l:'+l.id,nome:'👥 '+l.nome+' ('+l.membros.length+' pessoas'+(ns?', '+ns+' na sala':'')+')',sala:ns})});
+  if(acvUser)r.push({id:acvUser.id,nome:'Só minha'});
   (amigos||[]).filter(function(a){return !a.pend}).sort(function(a,b){return (naSala.indexOf(b.id)>=0)-(naSala.indexOf(a.id)>=0)}).forEach(function(a){r.push({id:a.id,nome:'Lista de '+(a.nome||'amigo')+(naSala.indexOf(a.id)>=0?' (na sala)':'')})});
   return r;
 }
 function lstCarrega(){
   if(!sb||!acvUser){lst.local=true;lst.dono=null;lst.itens=lstLocal();lstDesenha();lst.itens.filter(function(x){return !x.capa&&!lstTentou[x.id]}).slice(0,6).forEach(lstAchaCapa);return Promise.resolve()}
-  lst.local=false;if(!lst.dono)lst.dono=acvUser.id;lst.carregando=true;lstDesenha();
-  var d=lst.dono;
-  return sb.from('lista_obras').select('*').eq('dono',d).order('ordem',{ascending:true}).order('created_at',{ascending:true}).then(function(r){
+  lst.local=false;lst.carregando=true;lstDesenha();
+  return lstCompart().then(function(){
+  if(!lst.dono){var cs=lstQuem().filter(function(q){return q.id.indexOf('l:')===0});cs.sort(function(a,b){return b.sala-a.sala});lst.dono=cs.length?cs[0].id:acvUser.id}
+  var d=lst.dono,q=sb.from('lista_obras').select('*');q=d.indexOf('l:')===0?q.eq('lista',d.slice(2)):q.eq('dono',d).is('lista',null);
+  return q.order('ordem',{ascending:true}).order('created_at',{ascending:true}).then(function(r){
     if(d!==lst.dono)return;lst.carregando=false;
     if(r.error){lst.itens=[];lstDesenha(r.error.message);return}
     lst.itens=r.data||[];lstDesenha();
     lst.itens.filter(function(x){return !x.capa&&!lstTentou[x.id]}).slice(0,6).forEach(lstAchaCapa);
-  });
+  });});
+}
+function lstCompart(){
+  if(!sb||!acvUser)return Promise.resolve();
+  return sb.from('listas').select('id,nome,lista_membros(uid)').order('created_at',{ascending:true}).then(function(r){
+    lst.compart=(r.data||[]).map(function(l){return {id:l.id,nome:l.nome,membros:(l.lista_membros||[]).map(function(m){return m.uid})}});
+  },function(){});
+}
+function lstCriaCompart(){
+  if(!acvUser){toast('Entre com sua conta pra criar uma lista compartilhada.');return}
+  var am=(amigos||[]).filter(function(a){return !a.pend}),naSala=typeof uidsNaSala==='function'?uidsNaSala():[];
+  var atual=lst.dono&&lst.dono.indexOf('l:')===0?(lst.compart||[]).filter(function(l){return 'l:'+l.id===lst.dono})[0]:null;
+  var m=el('div','dv-modal');m.innerHTML='<div class="dv-box" style="width:min(460px,100%)"><div class="dv-head"><b>'+(atual?'✦ Chamar amigos pra “'+DV.esc(atual.nome)+'”':'✦ Nova lista compartilhada')+'</b><button type="button" class="dv-x">'+DV.icon('x')+'</button></div><div class="dv-body">'+
+    (atual?'':'<input id="lcNome" maxlength="60" placeholder="Nome da lista (ex.: Nossa lista)" value="Nossa lista" style="width:100%;margin-bottom:10px">')+
+    '<div class="dv-hint" style="margin:0 0 8px">Todo mundo que você marcar pode ver, pôr, tirar, ordenar e sortear.</div><div class="lc-am"></div>'+
+    '<div class="acts" style="margin-top:12px;display:flex;gap:8px;justify-content:flex-end"><button type="button" class="btn-gold" id="lcOk">'+(atual?'Chamar':'Criar lista')+'</button></div></div></div>';
+  document.body.appendChild(m);DV.paint(m);var close=function(){m.remove()};m.querySelector('.dv-x').onclick=close;m.onclick=function(e){if(e.target===m)close()};
+  var box=m.querySelector('.lc-am');
+  var lista=am.filter(function(a){return !atual||atual.membros.indexOf(a.id)<0});
+  if(!lista.length)box.innerHTML='<div class="hint">'+(am.length?'Todos os seus amigos já estão nessa lista.':'Você ainda não tem amigos aceitos. Adicione na aba Amigos.')+'</div>';
+  lista.forEach(function(a){var l=el('label','lc-it');l.innerHTML='<input type="checkbox" value="'+a.id+'"'+(naSala.indexOf(a.id)>=0?' checked':'')+'> <span>'+DV.esc(a.nome||'Amigo')+(naSala.indexOf(a.id)>=0?' <small>(na sala)</small>':'')+'</span>';box.appendChild(l)});
+  m.querySelector('#lcOk').onclick=function(){
+    var ids=[].map.call(box.querySelectorAll('input:checked'),function(i){return i.value});
+    if(atual){if(!ids.length)return close();Promise.all(ids.map(function(u){return sb.rpc('adicionar_na_lista',{p_lista:atual.id,p_uid:u})})).then(function(){close();toast('Pronto ✦',1800);lstCarrega().then(lstAvisa)});return}
+    var nome=(m.querySelector('#lcNome').value||'').trim()||'Nossa lista';
+    sb.rpc('criar_lista',{p_nome:nome,p_membros:ids}).then(function(r){if(r.error){toast('Não consegui criar: '+r.error.message);return}close();lst.dono='l:'+r.data;
+      /* leva junto o que estava na sua lista pessoal? pergunta */
+      lstCarrega().then(function(){if(typeof send==='function')send({t:'lista',dono:lst.dono,escolhe:1});toast('Lista “'+nome+'” criada ✦',2200)})});
+  };
 }
 function lstAvisa(){if(typeof send==='function'&&!lst.local)send({t:'lista',dono:lst.dono})}
 function lstMsg(m){
@@ -5385,20 +5418,20 @@ function lstMelhor(nome,tipo){
   }).catch(function(){return null});
 }
 var lstTentou={};
-function lstAchaCapa(item){lstTentou[item.id]=1;return lstMelhor(item.nome,item.tipo).then(function(x){if(!x){lstDesenha();return}var inf={nome:x.nome,desc:x.desc||'',nota:x.nota||null,ano:x.ano||null,mal:x.mal||null,link:x.link||null};return lstSalva(item,{capa:x.u,info:inf})})}
+function lstAchaCapa(item){lstTentou[item.id]=1;return lstMelhor(item.nome,item.tipo).then(function(x){if(!x){lstDesenha();return}var inf={nome:x.nome,desc:x.desc||'',nota:x.nota||null,ano:x.ano||null,mal:x.mal||null,link:x.link||null};if(item.info&&item.info.ep){inf.ep=item.info.ep;inf.temp=item.info.temp||null}return lstSalva(item,{capa:x.u,info:inf})})}
 function lstSalva(it,campos){
   Object.assign(it,campos);
   if(lst.local){lstLocalSalva();lstDesenha();return Promise.resolve()}
   return sb.from('lista_obras').update(campos).eq('id',it.id).then(function(r){if(r.error)toast('Não salvou: '+r.error.message);lstDesenha();lstAvisa()});
 }
-function lstAdd(nome,tipo){
+function lstAdd(nome,tipo,visto,extra){
   nome=String(nome||'').trim().slice(0,160);if(!nome)return;
-  var dup=lst.itens.filter(function(x){return normO(x.nome)===normO(nome)})[0];if(dup){toast(nome+' já está na lista.');return}
+  var dup=lst.itens.filter(function(x){return normO(x.nome)===normO(nome)})[0];if(dup){if(visto&&!dup.visto){lstSalva(dup,{visto:true});toast(nome+' foi pra Já assistimos ✓');return}toast(nome+' já está na lista.');return}
   var ordem=lst.itens.length?Math.max.apply(null,lst.itens.map(function(x){return x.ordem||0}))+10:10;
-  var it={nome:nome,tipo:tipo,capa:null,info:null,ordem:ordem,por:me&&me.name||'',visto:false};
+  var it={nome:nome,tipo:tipo,capa:null,info:extra||null,ordem:ordem,por:me&&me.name||'',visto:!!visto};
   var depois=lstAchaCapa;
   if(lst.local){it.id='l'+Date.now();lst.itens.push(it);lstLocalSalva();lstDesenha();depois(it);return}
-  it.dono=lst.dono;
+  if(lst.dono.indexOf('l:')===0){it.dono=acvUser.id;it.lista=lst.dono.slice(2)}else it.dono=lst.dono;
   sb.from('lista_obras').insert(it).select().then(function(r){if(r.error){toast('Não consegui pôr na lista: '+r.error.message);return}var x=r.data[0];lst.itens.push(x);lstDesenha();lstAvisa();depois(x)});
 }
 function lstRemove(it){
@@ -5417,26 +5450,28 @@ function lstDesenha(erro){
   var B=$('lstBox');if(!B)return;
   var dono=lst.dono,quem=lst.local?[]:lstQuem();
   if(!B.dataset.ok){B.dataset.ok=1;
-    B.innerHTML='<div class="lst-top"><select id="lstQuem" class="hide" aria-label="De quem é a lista"></select>'+
+    B.innerHTML='<div class="lst-top"><div class="lst-qr hide" id="lstQR"><select id="lstQuem" aria-label="Qual lista"></select><button type="button" class="ghost sm icon-only" id="lstNova" data-i="user-plus" title="Lista compartilhada: criar ou chamar amigos"></button></div>'+
       '<form id="lstForm" class="lst-add"><input id="lstNome" maxlength="160" placeholder="Nome da obra" autocomplete="off"><select id="lstTipo" aria-label="Tipo"><option value="anime">Anime</option><option value="serie">Série</option><option value="filme">Filme</option></select><button type="submit" class="sm" data-i="plus">Pôr</button></form>'+
-      '<div class="lst-acoes"><button type="button" id="lstSort" class="lst-sort" data-i="shuffle">Sortear o que ver</button><div class="lst-fil"><button type="button" data-f="falta" class="on">Para ver</button><button type="button" data-f="visto">Já vimos</button></div></div></div>'+
+      '<div class="lst-acoes"><button type="button" id="lstSort" class="lst-sort" data-i="shuffle">Sortear o que ver</button><div class="lst-fil"><button type="button" data-f="falta" class="on">Para ver</button><button type="button" data-f="visto">Já assistimos</button></div></div></div>'+
       '<div class="hint lst-dica" id="lstDica"></div><ul class="lst-l" id="lstL"></ul>';
     DV.paint(B);
-    $('lstForm').onsubmit=function(e){e.preventDefault();lstAdd($('lstNome').value,$('lstTipo').value);$('lstNome').value=''};
+    $('lstForm').onsubmit=function(e){e.preventDefault();lstAdd($('lstNome').value,$('lstTipo').value,lst.filtro==='visto');$('lstNome').value=''};
     $('lstQuem').onchange=function(){lst.dono=this.value;lstCarrega();if(typeof send==='function')send({t:'lista',dono:lst.dono,escolhe:1})};
-    $('lstSort').onclick=lstSortear;
+    $('lstSort').onclick=lstSortear;$('lstNova').onclick=lstCriaCompart;
     [].forEach.call(B.querySelectorAll('.lst-fil button'),function(b){b.onclick=function(){lst.filtro=b.dataset.f;[].forEach.call(B.querySelectorAll('.lst-fil button'),function(o){o.classList.toggle('on',o===b)});lstDesenha()}});
   }
-  var sel=$('lstQuem');sel.classList.toggle('hide',quem.length<2);
-  if(quem.length>1&&sel.dataset.v!==JSON.stringify(quem)+dono){sel.dataset.v=JSON.stringify(quem)+dono;sel.innerHTML=quem.map(function(q){return '<option value="'+q.id+'"'+(q.id===dono?' selected':'')+'>'+DV.esc(q.nome)+'</option>'}).join('')}
-  var vistos=lst.filtro==='visto',L=$('lstL');L.textContent='';
+  var sel=$('lstQuem');$('lstQR').classList.toggle('hide',lst.local);
+  $('lstNova').title=dono&&dono.indexOf('l:')===0?'Chamar mais amigos pra esta lista':'Criar uma lista compartilhada com amigos';
+  if(!quem.some(function(q){return q.id===dono})&&dono)quem.push({id:dono,nome:'Lista de um amigo'});
+  if(quem.length&&sel.dataset.v!==JSON.stringify(quem)+dono){sel.dataset.v=JSON.stringify(quem)+dono;sel.innerHTML=quem.map(function(q){return '<option value="'+q.id+'"'+(q.id===dono?' selected':'')+'>'+DV.esc(q.nome)+'</option>'}).join('')}
+  var vistos=lst.filtro==='visto',L=$('lstL');L.textContent='';$('lstNome').placeholder=vistos?'Obra que vocês já assistiram':'Nome da obra';
   var its=lst.itens.filter(function(x){return !!x.visto===vistos});
   $('lstDica').textContent=erro?'Não consegui abrir a lista: '+erro:lst.carregando?'Carregando…':
     lst.local?'Você entrou como visitante: a lista fica só neste aparelho. Entre com sua conta pra montar a lista junto com os amigos.':
-    !its.length?(vistos?'Nada marcado como visto ainda.':'Coloque o nome de um filme, anime ou série. O site acha a capa sozinho ✦'):(vistos?'':'Arraste pela alça pra mudar a ordem. Toque na obra pra ver a sinopse ou trocar a capa.');
+    !its.length?(vistos?'Ponha aqui o que vocês já assistiram. Quando terminarem algo da lista, ele vem pra cá sozinho ✓':'Coloque o nome de um filme, anime ou série. O site acha a capa sozinho ✦'):(vistos?'':'Arraste pela alça pra mudar a ordem. Toque na obra pra ver a sinopse ou trocar a capa.');
   its.forEach(function(it){
     var li=el('li','lst-it'+(it.visto?' visto':''));
-    li.innerHTML=(vistos?'':'<span class="lst-h" title="Arraste pra mudar a ordem">'+DV.icon('grip-vertical')+'</span>')+'<span class="lst-c">'+lstCapaHTML(it)+'</span><span class="lst-t"><b>'+DV.esc(it.nome)+'</b><small>'+DV.esc([LST_TIPO[it.tipo]||'',it.info&&it.info.ano,it.por?'por '+it.por:''].filter(Boolean).join(' · '))+'</small></span>'+
+    li.innerHTML=(vistos?'':'<span class="lst-h" title="Arraste pra mudar a ordem">'+DV.icon('grip-vertical')+'</span>')+'<span class="lst-c">'+lstCapaHTML(it)+'</span><span class="lst-t"><b>'+DV.esc(it.nome)+'</b><small>'+DV.esc([LST_TIPO[it.tipo]||'',it.info&&it.info.ano,!it.visto&&it.info&&it.info.ep?'parou no '+(it.info.temp?'T'+it.info.temp+' ':'')+'ep '+it.info.ep:'',it.por?'por '+it.por:''].filter(Boolean).join(' · '))+'</small></span>'+
       '<button type="button" class="icbtn sm lst-v" title="'+(it.visto?'Voltar pra lista':'Marcar como visto')+'">'+DV.icon(it.visto?'rotate-ccw':'check')+'</button>';
     li.querySelector('.lst-t').onclick=li.querySelector('.lst-c').onclick=function(){lstFicha(it)};
     li.querySelector('.lst-v').onclick=function(){lstSalva(it,{visto:!it.visto})};
@@ -5511,6 +5546,46 @@ function lstRoleta(itens,g,quem){
   var close=function(){m.remove()};m.onclick=function(e){if(e.target===m)close()};
   m.querySelector('#lrOk').onclick=close;m.querySelector('#lrDe').onclick=function(){close();lstSortear()};
 }
+/* terminou de assistir uma obra que está na Lista: marca como vista sozinho (e guarda em que episódio parou) */
+var lstFim={};
+function lstObraAgora(){if(!cur||!agoraUlt)return null;return /^acervo:/.test(curUrl)&&acvById(curUrl.slice(7))?obraDe(acvById(curUrl.slice(7))):parseObra(agoraUlt)}
+function lstUltimoEp(o){
+  var ep=parseInt(o.ep,10);if(!(ep>0))return Promise.resolve(false);
+  return obraInfo(o.obra,o.temp||1).then(function(inf){
+    if(!inf)return false;
+    if(inf.tv)return fetch('https://api.tvmaze.com/shows/'+inf.tv+'/seasons').then(function(r){return r.ok?r.json():[]}).then(function(ss){
+      var t=o.temp||1,s=ss.filter(function(x){return x.number===t})[0],ult=ss.filter(function(x){return x.episodeOrder}).map(function(x){return x.number}).sort(function(a,b){return b-a})[0];
+      return !!(s&&s.episodeOrder&&ep>=s.episodeOrder&&t>=ult);
+    }).catch(function(){return false});
+    /* anime: último ep da temporada e essa é a temporada mais recente */
+    return !!(inf.eps&&ep>=inf.eps&&(!inf.fr||!inf.fr.length||inf.fr[0]===inf.mal));
+  }).catch(function(){return false});
+}
+function lstAcha(nome){var n=normO(nome);if(!n)return null;return lst.itens.filter(function(x){if(x.visto)return false;var a=normO(x.nome),b=normO(x.info&&x.info.nome||'');return a===n||b===n||(a.length>3&&(n.indexOf(a)===0||a.indexOf(n)===0))})[0]||null}
+function lstTerminou(){
+  var o=lstObraAgora();if(!o||!o.obra)return;var key=curUrl+'|'+o.temp+'|'+o.ep;if(lstFim[key])return;lstFim[key]=1;
+  var vai=function(){
+    var it=lstAcha(o.obra),semEp=o.ep==null||o.ep==='';
+    if(!it){
+      /* não estava na Lista: entra sozinho (YouTube e transmissão de tela ficam de fora) */
+      if(/youtu|twitch|vimeo/i.test(curUrl)||(cur&&(cur.tab||cur.cam)))return;
+      var nome=String(o.obra).replace(/\s+/g,' ').trim();if(nome.length<2)return;
+      if(semEp){lstAdd(nome,'filme',true);toast('✓ '+nome+' foi pra Já assistimos na Lista',3500);return}
+      obraInfo(o.obra,o.temp).then(function(inf){var tp=inf&&inf.tv&&!inf.al?'serie':'anime';
+        lstUltimoEp(o).then(function(fim){lstAdd(nome,tp,fim,fim?null:{ep:parseInt(o.ep,10),temp:o.temp||null});
+          toast(fim?'✓ Vocês terminaram '+nome+': foi pra Já assistimos':'+ '+nome+' entrou na Lista (parou no ep '+o.ep+')',3500)})});
+      return;
+    }
+    if(semEp||it.tipo==='filme'){lstSalva(it,{visto:true});toast('✓ '+it.nome+': marcado como assistido na Lista',3500);return}
+    var info=Object.assign({},it.info||{}),e=parseInt(o.ep,10);
+    if((o.temp||1)>(info.temp||1)||((o.temp||1)===(info.temp||1)&&e>(+info.ep||0))){info.ep=e;info.temp=o.temp||null}
+    lstUltimoEp(o).then(function(fim){var c={info:info};if(fim)c.visto=true;lstSalva(it,c);if(fim)toast('✓ Vocês terminaram '+it.nome+': marcado como assistido na Lista',4000)});
+  };
+  if(!lst.itens.length)lstCarrega().then(vai);else vai();
+}
+var _ended2=ended;ended=function(){_ended2();try{lstTerminou()}catch(e){}};
+/* quem fecha antes dos créditos: passou de 95% conta como visto */
+setInterval(function(){try{var v=cur&&cur.v;if(v&&v.duration>240&&isFinite(v.duration)&&v.currentTime/v.duration>.95)lstTerminou()}catch(e){}},5000);
 (function(){var b=document.querySelector('#sideTabs button[data-p="lstBox"]');if(b)b.addEventListener('click',function(){lstCarrega()})})();
 if(sb)sb.auth.onAuthStateChange(function(){lst.dono=null;if($('lstBox')&&!$('lstBox').classList.contains('hide'))lstCarrega()});
 
