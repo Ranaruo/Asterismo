@@ -25,7 +25,7 @@
   };
 
   /* ---------------- configurações ---------------- */
-  var DEF = { bg: true, espera: true, dub: true, subOn: true, ass: true, subSize: 100, som: true, sonsOn: true, sonsVol: 70, vib: true, leve: 'auto', dados: 'auto', ceu: true, vozVol: 100, micVol: 150, vozProc: 'padrao', barra: 'classica', botoes: 'lapidado', acordado: true, fundoOp: 55, mascote: true, xray: true };
+  var DEF = { bg: true, espera: true, dub: true, subOn: true, ass: true, subSize: 100, som: true, sonsOn: true, sonsVol: 70, vib: true, leve: 'auto', dados: 'auto', ceu: true, vozVol: 100, micVol: 150, vozProc: 'padrao', barra: 'classica', botoes: 'lapidado', acordado: true, fundoOp: 55, mascote: true, xray: true, frames: false };
   var cfg = {}; try { cfg = JSON.parse(lsG('divino-cfg', '{}')) || {}; } catch (e) { cfg = {}; }
   if (!('ass' in cfg) && lsG('sala-assmode', '') === 'off') cfg.ass = false;
   DV.cfg = function (k) { return k in cfg ? cfg[k] : DEF[k]; };
@@ -361,6 +361,7 @@
         el.appendChild(toggleRow('espera', 'Esperar todo mundo carregar', 'Ao pular na barra, todos pausam e voltam juntos.'));
         el.appendChild(toggleRow('dub', 'Começar no áudio dublado'));
         el.appendChild(toggleRow('subOn', 'Começar com legenda ligada'));
+        el.appendChild(toggleRow('frames', 'Reconhecer a obra pelas imagens do vídeo', 'Olha alguns quadros do episódio pra achar o anime certo. Em alguns PCs isso pode travar a página: deixe desligado se acontecer.'));
         el.appendChild(toggleRow('xray', 'Mostrar o elenco ao pausar', 'Personagens e quem faz cada um (no dublado: os dubladores brasileiros), tipo o Prime Video.'));
         el.appendChild(toggleRow('ass', 'Legenda estilizada', 'Placas, cores e fontes do tradutor. Se a tela ficar preta no seu celular, desligue.'));
         el.appendChild(rangeRow('subSize', 'Tamanho da legenda simples', '', 60, 160, '%'));

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Chamado da Bruxa · Divino Reino do Tempo</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1a1248"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Divino Reino"><link rel="icon" type="image/png" sizes="32x32" href="estrela-32.png?v=2"><link rel="icon" type="image/png" sizes="192x192" href="estrela-192.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="divino.css?v=10">
-<script src="divino.js?v=10"></script>
+<script src="divino.js?v=11"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -2809,7 +2809,12 @@ var _parseObra=parseObra;parseObra=function(t){var p=_parseObra(t),f=obraFix[nor
 /* tradução pro português (sinopses) */
 var trCache={};
 function emPt(t){t=String(t||'').trim();if(!t)return Promise.resolve('');if(trCache[t])return Promise.resolve(trCache[t]);
-  return fetch('https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=pt&dt=t&q='+encodeURIComponent(t.slice(0,1800))).then(function(r){return r.json()}).then(function(d){var x=(d&&d[0]||[]).map(function(p){return p[0]}).join('');return trCache[t]=x||t}).catch(function(){return t})}
+  /* MyMemory (aceita chamadas do navegador): em pedaços de até ~450 letras, cortando nas frases */
+  var partes=[],atual='';t.slice(0,1800).split(/(?<=[.!?])\s+|\n+/).forEach(function(f){if((atual+' '+f).length>450){if(atual)partes.push(atual);atual=f.slice(0,450)}else atual=atual?atual+' '+f:f});if(atual)partes.push(atual);
+  var out=[],ch=Promise.resolve();
+  partes.forEach(function(p){ch=ch.then(function(){return fetch('https://api.mymemory.translated.net/get?q='+encodeURIComponent(p)+'&langpair=en|pt-BR').then(function(r){return r.json()}).then(function(d){var x=d&&d.responseData&&d.responseData.translatedText;out.push(x&&!/MYMEMORY WARNING|QUERY LENGTH/i.test(x)?x:p)},function(){out.push(p)})})});
+  return ch.then(function(){var r=out.join(' ');trCache[t]=r;return r}).catch(function(){return t});
+}
 /* fila de pedidos pro AniList (ele limita ~30 por minuto): um de cada vez, com folga; erro não vira “sem capa” */
 var aniQ=Promise.resolve(),aniBuscas={};
 function aniPost(body){
@@ -4389,6 +4394,7 @@ function traceDecide(key,titulo,acvId){
 }
 setInterval(function(){
   if(!cur||!cur.el||cur.el.tagName!=='VIDEO'||cur.el.paused||document.hidden)return;
+  if(!DV.cfg('frames'))return;
   var t=cur.acv?cur.acv.titulo:(hosting&&lastMain&&lastMain.name)||'';if(!t)return;
   var v=cur.el,d=isFinite(v.duration)&&v.duration>60?v.duration:1440,c=v.currentTime;
   /* olha em 5 pontos: começo, ~20%, ~40%, ~60% e ~80% do episódio (pula abertura e encerramento) */
