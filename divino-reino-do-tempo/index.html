@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Chamado da Bruxa · Divino Reino do Tempo</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1a1248"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Divino Reino"><link rel="icon" type="image/png" sizes="32x32" href="estrela-32.png?v=2"><link rel="icon" type="image/png" sizes="192x192" href="estrela-192.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png">
 <link rel="stylesheet" href="divino.css?v=10">
-<script src="divino.js?v=12"></script>
+<script src="divino.js?v=13"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -566,6 +566,8 @@ html.mob #mgGate{display:none!important}
 @keyframes lstpop{0%{transform:scale(.85)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
 .lst-qr{display:flex;gap:6px}.lst-qr select{flex:1;min-width:0}
 .lc-am{display:flex;flex-direction:column;gap:6px;max-height:40vh;overflow:auto}.lc-it{display:flex;gap:8px;align-items:center;padding:8px 10px;border-radius:10px;background:rgba(255,255,255,.05);border:1px solid var(--panel-b);cursor:pointer}.lc-it small{opacity:.7}
+.ext-box{width:min(460px,100%)}.ext-op{display:flex;flex-direction:column;align-items:flex-start;gap:3px;width:100%;text-align:left;padding:12px 14px;margin:0 0 8px;border-radius:14px;background:rgba(255,255,255,.05);border:1px solid var(--panel-b);color:inherit}.ext-op small{opacity:.75;font-weight:400;font-size:12.5px;white-space:normal;line-height:1.35}.ext-op{white-space:normal;height:auto}.ext-op.on{border-color:var(--gold);background:rgba(246,196,83,.1)}.ext-op:hover{border-color:var(--gold)}
+.ext-fx{margin:2px 0 10px}.ext-lb{display:flex;gap:8px;align-items:center;font-size:13px;cursor:pointer}.ext-lb input{width:auto}.ext-lb small{opacity:.65}
 </style>
 </head>
 <body>
@@ -2282,10 +2284,32 @@ function openFile(f,auto){
       lb.appendChild(c);lb.appendChild(document.createTextNode(trkLabel(t)+(ok?'':' — imagem (não dá para ler)')));box.appendChild(lb);
     });
     if(!bad){
-      $('trkGo').onclick();
-      if(!$('trkGo').disabled)$('trk').classList.remove('hide');
+      var extrai=function(){$('trkGo').onclick();if(!$('trkGo').disabled)$('trk').classList.remove('hide')};
+      var semExtrair=function(){startHosting(f,pendingAlt?{dub:pendingAlt}:null)};
+      var pref=DV.cfg('extrair');
+      if(pref==='sempre')return extrai();if(pref==='nunca')return semExtrair();
+      /* próximo episódio da pasta: repete a escolha do anterior sem perguntar */
+      if(auto&&extEscolha)return extEscolha==='sim'?extrai():semExtrair();
+      extPergunta(f,au,sb,extrai,semExtrair);
     }else $('trk').classList.remove('hide');
   }).catch(function(){startHosting(f,pendingAlt?{dub:pendingAlt}:null)});
+}
+var extEscolha='';
+function extPergunta(f,au,sb,extrai,semExtrair){
+  var o=parseObra(f.name),nome=o.obra?rotulo(o):f.name;
+  var subsOk=sb.filter(function(t){return MKV.isTextSub(t.codec)}).length;
+  var det=[au.length>1?au.length+' áudios ('+au.map(function(t){return LANGS[t.lang]||t.lang||'?'}).join(', ')+')':'',subsOk?subsOk+(subsOk>1?' legendas':' legenda'):''].filter(Boolean).join(' · ');
+  var m=el('div','dv-modal');m.innerHTML='<div class="dv-box ext-box"><div class="dv-head"><b>✦ Extrair as faixas?</b><button type="button" class="dv-x" aria-label="Cancelar">'+DV.icon('x')+'</button></div><div class="dv-body">'+
+    '<p style="margin:0 0 4px"><b>'+DV.esc(nome)+'</b></p><p class="dv-hint" style="margin:0 0 12px">Esse arquivo tem '+DV.esc(det||'faixas extras')+'.</p>'+
+    '<button type="button" class="ext-op on" data-v="sim"><b>Extrair e tocar</b><small>Cada um escolhe a legenda e Legendado/Dublado. Leva alguns segundos antes de começar.</small></button>'+
+    '<button type="button" class="ext-op" data-v="nao"><b>Só tocar, sem extrair</b><small>Começa na hora, com o áudio principal do arquivo e sem as legendas de dentro dele.</small></button>'+
+    '<button type="button" class="ghost sm ext-fx">Escolher as faixas na mão</button>'+
+    '<label class="ext-lb"><input type="checkbox" id="extLembra"> Lembrar e não perguntar de novo <small>(dá pra mudar em ⚙ Vídeo e som)</small></label></div></div>';
+  document.body.appendChild(m);DV.paint(m);
+  var fim=function(v){if($('extLembra')&&$('extLembra').checked)DV.setCfg('extrair',v==='sim'?'sempre':'nunca');extEscolha=v;m.remove();if(v==='sim')extrai();else semExtrair()};
+  [].forEach.call(m.querySelectorAll('.ext-op'),function(b){b.onclick=function(){fim(b.dataset.v)}});
+  m.querySelector('.ext-fx').onclick=function(){m.remove();$('trk').classList.remove('hide')};
+  m.querySelector('.dv-x').onclick=function(){m.remove()};
 }
 $('trkCancel').onclick=function(){if($('trkGo').disabled)trkCancel=true;else trkClose()};
 $('trkPlain').onclick=function(){if($('trkGo').disabled)return;trkClose();startHosting(trkFile,pendingAlt?{dub:pendingAlt}:null)};
