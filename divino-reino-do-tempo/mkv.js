@@ -159,9 +159,13 @@
     return { track: tn.v, rel: rel, frames: frames, key: !!(flags & 0x80) };
   }
 
-  async function extract(file, info, wanted, onProgress, shouldCancel, refs) {
-    refs = refs || new Set();
+  async function extract(file, info, wanted, onProgress, shouldCancel, refs, opts) {
+    refs = refs || new Set(); opts = opts || {};
     var rd = new Rd(file), out = {}; wanted.forEach(function (n) { out[n] = []; });
+    /* limite de memória: áudio sem compressão leve (FLAC de arquivo gigante) pode passar de vários GB e derrubar a aba.
+       Passou do limite: larga os áudios (opts.soltar) e continua só com as legendas */
+    var held = 0, maxB = opts.max || 0, soltar = opts.soltar || [];
+    function conta(n) { if (!maxB) return; held += n; if (held > maxB && soltar.length) { soltar.forEach(function (t) { wanted.delete(t); out[t] = null; }); soltar = []; held = 0; out._grande = true; } }
     var scale = info.timescale / 1e6; // ticks -> ms
     var pos = info.firstCluster, segEnd = info.segEnd, lastP = -1;
     if (pos < 0) return out;
@@ -174,10 +178,11 @@
       var bl = parseBlock(d2), per = bl.frames.length;
       var isRef = refs.has(bl.track);
       bl.frames.forEach(function (fr, i) {
+        if (!out[bl.track]) return;
         var t = (ctime + bl.rel) * scale;
         var dd = dur ? dur * scale / per : 0;
         if (isRef) out[bl.track].push({ t: t + i * dd, d: dd, k: bl.key, off: off + fr.byteOffset, len: fr.length });
-        else out[bl.track].push({ t: t + i * dd, d: dd, k: bl.key, data: fr });
+        else { out[bl.track].push({ t: t + i * dd, d: dd, k: bl.key, data: fr }); conta(fr.length); }
       });
     }
     while (pos < segEnd) {
@@ -206,9 +211,10 @@
             if (blk) {
               var bl = parseBlock(gb.subarray(blk.ds, blk.de));
               if (wanted.has(bl.track)) bl.frames.forEach(function (fr, i) {
+                if (!out[bl.track]) return;
                 var per = bl.frames.length, tt = (ctime + bl.rel) * scale + i * (dur * scale / per);
                 if (refs.has(bl.track)) out[bl.track].push({ t: tt, d: dur * scale / per, k: !hasRef, off: gs + fr.byteOffset, len: fr.length });
-                else out[bl.track].push({ t: tt, d: dur * scale / per, k: !hasRef, data: new Uint8Array(fr) });
+                else { out[bl.track].push({ t: tt, d: dur * scale / per, k: !hasRef, data: new Uint8Array(fr) }); conta(fr.length); }
               });
             }
           }
@@ -219,7 +225,7 @@
       var p = Math.floor(pos / file.size * 100);
       if (onProgress && p !== lastP) { lastP = p; onProgress(p / 100); await new Promise(function (r) { setTimeout(r, 0); }); }
     }
-    Object.keys(out).forEach(function (k) { if (!refs.has(+k)) out[k].sort(function (a, b) { return a.t - b.t; }); });
+    Object.keys(out).forEach(function (k) { if (!refs.has(+k) && Array.isArray(out[k])) out[k].sort(function (a, b) { return a.t - b.t; }); });
     return out;
   }
 

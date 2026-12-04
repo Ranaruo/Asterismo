@@ -843,7 +843,7 @@ html.mob #mgGate{display:none!important}
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="config.js"></script>
-<script src="mkv.js?v=2"></script>
+<script src="mkv.js?v=3"></script>
 <script>
 (function(){
 function $(id){return document.getElementById(id)}
@@ -1928,18 +1928,22 @@ function makeHostFile(file,host,aud,startAt){
   }
   v.addEventListener('loadeddata',function(){if(!v.videoWidth&&!MOBILE)toast('O seu navegador não mostra a imagem deste arquivo (codec de vídeo, ex.: H.265 ou 10-bit). Converta para H.264 8-bit.')});
   if(startAt)v.addEventListener('loadedmetadata',function(){try{v.currentTime=startAt}catch(e){}});
-  var cap=(v.captureStream||v.mozCaptureStream).call(v);
-  var vt=cap.getVideoTracks(),at=[];
+  var at=[];
   A.forEach(function(x){at=at.concat(x.tracks)});
-  try{vt.forEach(function(t){t.contentHint='motion'})}catch(e){}
-  strStream=new MediaStream(vt.concat(at));
-  // a trilha de vídeo só existe depois que o arquivo carrega
-  v.addEventListener('loadeddata',function(){
+  strStream=new MediaStream(at);
+  /* só “filma” o vídeo pra mandar quando alguém da sala pede (captureStream em alguns PCs com Windows derruba a aba) */
+  var capFeito=false;
+  o.capturar=function(){
+    if(capFeito||v.readyState<2)return;capFeito=true;crumb('captura do vídeo pra transmitir');
     var nv=(v.captureStream||v.mozCaptureStream).call(v).getVideoTracks();
-    var haveIds={};strStream.getVideoTracks().forEach(function(t){haveIds[t.id]=1});
-    nv.forEach(function(t){if(!haveIds[t.id]){try{t.contentHint='motion'}catch(e){}strStream.addTrack(t)}});
-    Object.keys(pendingWant).forEach(function(k){delete pendingWant[k];hostConnect(k)});
+    nv.forEach(function(t){try{t.contentHint='motion'}catch(e){}strStream.addTrack(t)});
+    crumb('captura ok');
+  };
+  v.addEventListener('loadeddata',function(){
+    crumb('vídeo carregou ('+v.videoWidth+'x'+v.videoHeight+')');
+    if(Object.keys(pendingWant).length){o.capturar();Object.keys(pendingWant).forEach(function(k){delete pendingWant[k];hostConnect(k)})}
   });
+  v.addEventListener('playing',function(){crumb('tocando')},{once:true});
   o.whenReady=function(f){f()};
   o.play=function(){if(actx&&actx.state==='suspended')actx.resume();var r=v.play();if(r&&r.catch)r.catch(function(){})};
   o.pause=function(){v.pause()};
@@ -2032,7 +2036,9 @@ $('rxst').onclick=function(){if(cur&&cur.kind==='rx'&&rxHostId){cur.born=Date.no
 function sendRtc(to,k,data){send({t:'rtc',to:to,k:k,d:data})}
 function hostConnect(viewerId){
   if(!hosting||!strStream)return;
+  if(cur&&cur.capturar)cur.capturar();
   if(!strStream.getVideoTracks().length){pendingWant[viewerId]=1;return}
+  crumb('conectando com quem assiste');
   if(peersRtc[viewerId]){try{peersRtc[viewerId].close()}catch(e){}}
   var pc=new RTCPeerConnection({iceServers:ICE});peersRtc[viewerId]=pc;
   strStream.getTracks().forEach(function(t){pc.addTrack(t,strStream)});
@@ -2251,9 +2257,10 @@ var plAuto=false;
 /* o Chrome/Edge toca H.265 quando a placa de vídeo do PC ajuda (a maioria dos PCs de 2016 pra cá) */
 function hevcOk(){try{var v=document.createElement('video');return !!(v.canPlayType('video/mp4; codecs="hvc1.1.6.L120.90"')||v.canPlayType('video/mp4; codecs="hev1.1.6.L120.90"')||(window.MediaSource&&(MediaSource.isTypeSupported('video/mp4; codecs="hvc1.1.6.L120.90"')||MediaSource.isTypeSupported('video/mp4; codecs="hvc1.2.4.L120.90"'))))}catch(e){return false}}
 function openFile(f,auto){
-  plAuto=!!auto;
+  plAuto=!!auto;crumb('abrindo arquivo do PC',{arquivo:f.name,mb:Math.round(f.size/1048576)});
   if(!window.MKV||!/\.(mkv|webm|mka)$/i.test(f.name)){startHosting(f,pendingAlt?{dub:pendingAlt}:null);return}
   MKV.probe(f).then(function(info){
+    crumb('leu as faixas',{faixas:info.tracks.map(function(t){return t.type+':'+t.codec+(t.lang?':'+t.lang:'')}).join(' ')});
     var au=info.tracks.filter(function(t){return t.type===2}),sb=info.tracks.filter(function(t){return t.type===17});
     var vt=info.tracks.filter(function(t){return t.type===1})[0],bad='';
     if(vt){
@@ -2314,6 +2321,7 @@ function extPergunta(f,au,sb,extrai,semExtrair){
 $('trkCancel').onclick=function(){if($('trkGo').disabled)trkCancel=true;else trkClose()};
 $('trkPlain').onclick=function(){if($('trkGo').disabled)return;trkClose();startHosting(trkFile,pendingAlt?{dub:pendingAlt}:null)};
 $('trkGo').onclick=function(){
+  crumb('extraindo faixas');
   var info=trkInfo,f=trkFile,want=new Set(),au=info.tracks.filter(function(t){return t.type===2});
   var useAud=au.length>=2,oNum=+$('trkOrig').value,dNum=+$('trkDub').value;
   if(useAud){
@@ -2324,8 +2332,11 @@ $('trkGo').onclick=function(){
   subNums.forEach(function(n){want.add(n)});
   if(!want.size){trkClose();startHosting(f,pendingAlt?{dub:pendingAlt}:null);return}
   $('trkGo').disabled=true;trkCancel=false;$('trkBarWrap').classList.remove('hide');$('trkMsg').textContent='Lendo o vídeo… (fica tudo no seu computador)';
-  MKV.extract(f,info,want,function(p){$('trkBar').style.width=Math.round(p*100)+'%';if(plAuto||$('trk').classList.contains('hide'))strInfo('Preparando o episódio… '+Math.round(p*100)+'%')},function(){return trkCancel}).then(function(frames){
+  /* limite pros áudios na memória: ~900 MB (menos em PC com pouca RAM) */
+  var memMax=Math.min(900,(navigator.deviceMemory||8)*110)*1048576;
+  MKV.extract(f,info,want,function(p){$('trkBar').style.width=Math.round(p*100)+'%';if(plAuto||$('trk').classList.contains('hide'))strInfo('Preparando o episódio… '+Math.round(p*100)+'%')},function(){return trkCancel},null,{max:memMax,soltar:useAud?[oNum,dNum]:[]}).then(function(frames){
     var aud=null;
+    if(frames._grande){useAud=false;crumb('áudio grande demais: só legendas');toast('O áudio desse arquivo é grande demais pra separar aqui sem travar o navegador ('+(f.size/1073741824).toFixed(1)+' GB). Toquei com o áudio principal do arquivo e as legendas.',9000)}
     try{
       if(useAud){
         var tr=function(n){return info.tracks.filter(function(t){return t.num===n})[0]};
@@ -2473,6 +2484,7 @@ function assSync(x){
   if(!v||assOn||assBusy)return;
   if(x.assFail)return;
   assBusy=true;
+  crumb('legenda estilizada (libass)');
   (assLib?Promise.resolve(assLib):import('./lib/jassub/jassub.mjs').then(function(){assLib=window.JASSUB;return assLib})).then(function(J){
     return Promise.all((x.fontFiles||[]).map(function(b){return b.arrayBuffer().then(function(a){return new Uint8Array(a)})})).then(function(ff){
       if(!cur||assVideo()!==v||subSel!==x.id){assBusy=false;return}
@@ -3228,6 +3240,7 @@ function processVideo(f,prog,extraSubs){
 $('aUpIn').addEventListener('change',function(){
   var f=this.files[0];this.value='';if(!f)return;var tgt=upTarget;
   if(tgt!=='aSubs'&&/\.(avi|mov)$/i.test(f.name)&&!confirm('“'+f.name+'” pode não tocar no navegador. Enviar mesmo assim?'))return;
+  if(tgt!=='aSubs'&&f.size>4*1073741824&&!confirm('“'+f.name+'” tem '+(f.size/1073741824).toFixed(1)+' GB.\n\nO espaço grátis do acervo (Cloudflare R2) é de 10 GB no total, então esse arquivo sozinho ocupa quase tudo. E arquivos desse tamanho são grandes demais pro navegador separar áudios: ele vai só com as legendas de dentro.\n\nDica: diminua antes no HandBrake (preset “Fast 1080p30” deixa um episódio com uns 1 a 2 GB).\n\nEnviar mesmo assim?'))return;
   if(tgt==='aLeg'&&!$('aTit').value)$('aTit').value=f.name.replace(/\.[^.]+$/,'').replace(/[_.]+/g,' ').trim();
   if(tgt==='aLeg'&&!$('aEp').value){var en=fileEp(f.name);if(en)$('aEp').value=en}
   $('aErr').textContent='';$('aUpL').textContent='';$('aUpW').classList.remove('hide');$('aGo').disabled=true;
@@ -3381,7 +3394,9 @@ function mkvPrep(f,prog){
     pp.badA=allA.length&&!aus.length?' · o áudio dele ('+allA.map(function(t){return t.codec.replace(/^A_/,'')}).join(', ')+') não dá pra separar nem converter no navegador':allA.length>=2&&!pp.aO?' · não deu pra separar os áudios':'';
     var vid=info.tracks.filter(function(t){return t.type===1})[0];
     pp.hevc=!!(vid&&/HEVC/.test(vid.codec));
-    var remux=/\.mkv$/i.test(f.name)&&MKV.canRemux(info)&&(aus.length||!allA.length);
+    /* arquivo gigante (> 4 GB): só tira as legendas, sem separar áudio nem converter (não cabe na memória do navegador) */
+    var gig=f.size>4*1073741824;if(gig){pp.aO=null;pp.aD=null;pp.badA=' · arquivo grande demais pra separar áudios no navegador (enviei como está)'}
+    var remux=!gig&&/\.mkv$/i.test(f.name)&&MKV.canRemux(info)&&(aus.length||!allA.length);
     var mainA=pp.aO||aus[0]||null;
     var want=new Set(pp.subs.map(function(t){return t.num})),refs=new Set();
     if(pp.aO)aus.forEach(function(t){want.add(t.num)});
@@ -5633,6 +5648,29 @@ setInterval(function(){try{var v=cur&&cur.v;if(v&&v.duration>240&&isFinite(v.dur
 (function(){var b=document.querySelector('#sideTabs button[data-p="lstBox"]');if(b)b.addEventListener('click',function(){lstCarrega()})})();
 if(sb)sb.auth.onAuthStateChange(function(){lst.dono=null;if($('lstBox')&&!$('lstBox').classList.contains('hide'))lstCarrega()});
 
+
+/* ---------- caixa-preta: se a aba cair, na próxima vez mostra em que passo foi e manda o relatório ---------- */
+function crumbLe(){try{return JSON.parse(localStorage.getItem('divino-crumb')||'null')}catch(e){return null}}
+(function(){
+  var c=crumbLe();try{localStorage.removeItem('divino-crumb')}catch(e){}
+  if(!c||Date.now()-c.t>15*60000)return;
+  var ult=c.passos[c.passos.length-1]||{};
+  var rel={passo:ult.p,passos:c.passos.map(function(x){return x.p}).join(' → '),extra:c.extra,ua:navigator.userAgent,mem:navigator.deviceMemory||null,gpu:(function(){try{var g=document.createElement('canvas').getContext('webgl'),d=g&&g.getExtension('WEBGL_debug_renderer_info');return d?g.getParameter(d.UNMASKED_RENDERER_WEBGL):''}catch(e){return ''}})(),cfg:{ass:DV.cfg('ass'),frames:DV.cfg('frames'),xray:DV.cfg('xray'),extrair:DV.cfg('extrair')}};
+  try{if(sb)sb.from('quedas').insert({info:rel}).then(function(){},function(){})}catch(e){}
+  setTimeout(function(){
+    var dica=/libass/.test(ult.p||'')?' Desliguei a legenda estilizada pra não cair de novo (dá pra ligar em ⚙ Vídeo e som).':/extraindo/.test(ult.p||'')?' Da próxima vez, tente “Só tocar, sem extrair”.':'';
+    if(/libass/.test(ult.p||''))DV.setCfg('ass',false);
+    amzCard(DV.icon('wifi-off')+'<div><b>A página caiu da última vez</b><small>Foi no passo: '+DV.esc(ult.p||'?')+'.'+dica+' Já mandei o relatório pro dono do site.</small></div>',[['Ok','btn-gold',function(){}]],20000);
+  },2500);
+})();
+var crumbV=null;
+function crumb(p,extra){
+  try{if(!crumbV)crumbV={t:Date.now(),passos:[],extra:{}};crumbV.t=Date.now();crumbV.passos.push({p:p,s:Math.round(performance.now()/1000)});if(crumbV.passos.length>14)crumbV.passos.shift();if(extra)Object.assign(crumbV.extra,extra);localStorage.setItem('divino-crumb',JSON.stringify(crumbV))}catch(e){}
+}
+/* saída normal (fechou, recarregou, trocou de página): não é queda */
+window.addEventListener('pagehide',function(){try{localStorage.removeItem('divino-crumb')}catch(e){}});
+/* depois de 2 minutos tocando sem cair, considera estável */
+setInterval(function(){if(crumbV&&Date.now()-crumbV.t>120000){crumbV=null;try{localStorage.removeItem('divino-crumb')}catch(e){}}},30000);
 })();
 </script>
 <script>if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).catch(function(){})});</script>
