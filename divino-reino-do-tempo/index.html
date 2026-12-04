@@ -720,14 +720,14 @@ html.mob #mgGate{display:none!important}
               <label class="inl">Legenda (só sua)</label>
               <select id="subSel" title="Legenda (só para você)"><option value="">Sem legenda</option></select>
               <button class="ghost sm" id="subBtn" title="Carregar legenda (.srt .vtt .ass)" data-i="plus">Arquivo de legenda</button>
-              <button class="ghost sm" id="autoMedBtn" title="Procurar legendas e dublagem na internet" data-i="search">Procurar na internet</button>
+              <button class="ghost sm" id="autoSubBtn" title="Procurar legendas pra este vídeo" data-i="captions">Buscar legenda</button><button class="ghost sm" id="autoDubBtn" title="Ver se existe dublagem pra esta obra" data-i="mic">Buscar dublagem</button>
               <input type="file" id="subIn" accept=".srt,.vtt,.ass,.ssa" multiple class="hide">
               <select id="audSel" class="hide" title="Faixa de áudio do arquivo"></select>
             </div>
             <div class="amed hide" id="autoMedBox">
-              <div class="amed-h"><b>✦ Busca automática na internet</b><button type="button" class="ghost sm" id="autoMedRef" data-i="rotate-cw">Buscar de novo</button></div>
+              <div class="amed-h"><b id="autoMedT">✦ Busca automática na internet</b><button type="button" class="ghost sm" id="autoMedRef" data-i="rotate-cw">Buscar de novo</button></div>
               <div class="amed-dub" id="autoDubSt"></div>
-              <div class="amed-q"><input id="autoSubQ" type="text" placeholder="Refinar busca (ex.: Jujutsu Kaisen S01E01)"><button type="button" class="ghost sm" id="autoSubGo" data-i="search">Buscar</button></div>
+              <div class="amed-q" id="autoSubQBox"><input id="autoSubQ" type="text" placeholder="Refinar busca (ex.: Jujutsu Kaisen S01E01)"><button type="button" class="ghost sm" id="autoSubGo" data-i="search">Buscar</button></div>
               <div class="amed-st hint" id="autoSubSt"></div>
               <div class="amed-l" id="autoSubList"></div>
             </div>
@@ -2261,7 +2261,7 @@ function openFile(f,auto){
       var sel=$(id);sel.textContent='';
       au.forEach(function(t){var o=el('option',null,trkLabel(t)+(MKV.supportedAudio(t.codec)?'':' — formato não suportado'));o.value=t.num;if(!MKV.supportedAudio(t.codec))o.disabled=true;sel.appendChild(o)});
       var pick=null;
-      if(k===1){pick=au.filter(function(t){return (/^(por|pt)/i.test(t.lang||'')||isPt(t.name))&&/br|brazil|brasil/i.test((t.lang||'')+' '+(t.name||''))&&MKV.supportedAudio(t.codec)})[0]||au.filter(function(t){return (/^(por|pt)/i.test(t.lang||'')||isPt(t.name))&&MKV.supportedAudio(t.codec)})[0]||au.filter(function(t){return MKV.supportedAudio(t.codec)})[1]}
+      if(k===1){pick=au.filter(function(t){return (/^(por|pt)/i.test(t.lang||'')||isPt(t.name))&&/br|brazil|brasil/i.test((t.lang||'')+' '+(t.name||''))&&MKV.supportedAudio(t.codec)})[0]||au.filter(function(t){return (/^(por|pt)/i.test(t.lang||'')||isPt(t.name))&&MKV.supportedAudio(t.codec)})[0]||au.filter(function(t){return /^(eng|en)\b/i.test(t.lang||'')&&MKV.supportedAudio(t.codec)})[0]||au.filter(function(t){return MKV.supportedAudio(t.codec)})[1]}
       else pick=au.filter(function(t){return /^(jpn|ja)/.test(t.lang)&&MKV.supportedAudio(t.codec)})[0]||au.filter(function(t){return MKV.supportedAudio(t.codec)})[0];
       if(pick)sel.value=pick.num;
     });
@@ -2309,8 +2309,8 @@ $('trkGo').onclick=function(){
       addSub(x,false);if(ch)shareSub(x);
     });
     if(subNums.length){
-      var meus=subs.filter(function(x){return x.mine}),br=meus.filter(function(x){return /pt-?br|brazil|brasil/i.test(x.label)})[0]||meus.filter(function(x){return isPt(x.label)})[0];
-      var first=br||meus[0];
+      var meus=subs.filter(function(x){return x.mine}).slice().sort(function(a,b){return idiRank(b.label)-idiRank(a.label)}),br=meus.filter(function(x){return isPt(x.label)})[0];
+      var first=meus[0];
       if(first&&DV.cfg('subOn')&&(!subSel||br)){subSel=first.id;$('subSel').value=first.id}
     }
     sys('Faixas extraídas: '+(useAud?'áudio original + dublado, ':'')+subNums.length+' legenda(s).');
@@ -2388,10 +2388,12 @@ function addSub(x,announce){
 }
 /* legenda sempre ligada ao começar: escolhe a primeira, e troca pra uma em português se aparecer */
 function isPt(n){return /portugu|pt-?br|\bpor\b|brazil|brasil/i.test(n||'')}
+/* ordem preferida: português do Brasil, português, japonês, inglês */
+function idiRank(n){n=String(n||'');if(/pt-?br|brazil|brasil|pob\b/i.test(n))return 5;if(isPt(n))return 4;if(/japan|japon|jap\b|\bjpn\b|\bja\b|日本/i.test(n))return 3;if(/english|ingl|\beng\b|\ben\b/i.test(n))return 2;return 1}
 function autoSub(id,label){
   if(!DV.cfg('subOn')&&!subUserPick)return;
   var curS=subs.filter(function(y){return y.id===subSel})[0];
-  if(!subSel||(!isPt(curS&&curS.label)&&isPt(label)&&!subUserPick)){subSel=id;$('subSel').value=id}
+  if(!subSel||(!subUserPick&&idiRank(label)>idiRank(curS&&curS.label))){subSel=id;$('subSel').value=id}
 }
 var subUserPick=false;
 function clearSubs(){subs=[];subSel='';subUserPick=false;renderSubSel();clearSubTxt();embSig=''}
@@ -4925,7 +4927,8 @@ DV.on('cfg',function(k){if(k==='xray')xrayUpd()});
     if(l==='spa'||l==='es'||/spanish|espanh/.test(l))return 'spa';
     return l.slice(0,3)||'out';
   }
-  function osLangRank(c){return c==='pob'?500:c==='por'?380:c==='spa'?120:c==='eng'?100:20}
+  /* ordem: português do Brasil, português, japonês, inglês, resto (o idioma sempre manda mais que o resto) */
+  function osLangRank(c){return c==='pob'?50000:c==='por'?40000:c==='jpn'?30000:c==='eng'?20000:10000}
 
   /* calcula o hash 64-bit do OpenSubtitles para arquivos locais (só lê 64 KB do início + 64 KB do fim) */
   function calcOsHash(file){
@@ -5266,13 +5269,17 @@ DV.on('cfg',function(k){if(k==='xray')xrayUpd()});
     });
   }
 
-  function rodarBuscaAuto(manual,customQ){
+  var autoModo='';
+  function rodarBuscaAuto(manual,customQ,modo){
+    if(modo!==undefined)autoModo=modo||'';modo=autoModo;var querSub=modo!=='dub',querDub=modo!=='sub';
     if(!cur){if(manual)toast('Coloque um vídeo primeiro.');return}
     var o=xrayObra();
     var raw=(cur.acv&&cur.acv.titulo)||(hosting&&lastMain&&lastMain.name)||nowName()||'';
     if(!o&&!customQ){if(manual)toast('Esse vídeo não tem título identificável. Digite o nome na busca.');return}
     var g=++autoGen;autoBusy=true;
     var box=$('autoMedBox');if(box)box.classList.remove('hide');
+    $('autoMedT').textContent=modo==='sub'?'✦ Legendas pra este vídeo':modo==='dub'?'✦ Dublagem desta obra':'✦ Busca automática na internet';
+    ['autoSubQBox','autoSubSt','autoSubList'].forEach(function(id){$(id).classList.toggle('hide',!querSub)});$('autoDubSt').classList.toggle('hide',!querDub);
     if(!customQ&&$('autoSubQ'))$('autoSubQ').value=o?(o.obra+(o.temp?' S'+(o.temp<10?'0':'')+o.temp:'')+(o.ep!=null?' E'+(o.ep<10?'0':'')+o.ep:'')):raw;
     $('autoDubSt').innerHTML='<span class="hint">🎙 Procurando dublagem PT-BR no acervo, AniList, MyAnimeList e Dublapédia…</span>';
     $('autoSubSt').textContent='🔎 Procurando legendas em todos os cantos (hash exato, OpenSubtitles, Stremio)…';
@@ -5280,7 +5287,8 @@ DV.on('cfg',function(k){if(k==='xray')xrayUpd()});
 
     (o?obraInfo(o.obra,o.temp):Promise.resolve(null)).catch(function(){return null}).then(function(inf){
       if(g!==autoGen)return;
-      buscarDublagemWeb(o,inf).then(function(d){if(g===autoGen)renderAutoDub(d,o)});
+      if(querDub)buscarDublagemWeb(o,inf).then(function(d){if(g===autoGen){renderAutoDub(d,o);if(!querSub)autoBusy=false}});
+      if(!querSub)return;
       return buscarLegendasWeb(o,inf,raw,customQ).then(function(list){
         if(g!==autoGen)return;
         autoBusy=false;autoSubs=list;
@@ -5300,9 +5308,10 @@ DV.on('cfg',function(k){if(k==='xray')xrayUpd()});
     }).catch(function(){if(g===autoGen){autoBusy=false;$('autoSubSt').textContent='Erro ao consultar as fontes de legenda. Tente de novo.'}});
   }
 
-  if($('autoMedBtn'))$('autoMedBtn').onclick=function(){rodarBuscaAuto(true,'')};
+  if($('autoSubBtn'))$('autoSubBtn').onclick=function(){rodarBuscaAuto(true,'','sub')};
+  if($('autoDubBtn'))$('autoDubBtn').onclick=function(){rodarBuscaAuto(true,'','dub')};
   if($('autoMedRef'))$('autoMedRef').onclick=function(){rodarBuscaAuto(true,'')};
-  if($('autoSubGo'))$('autoSubGo').onclick=function(){var q=$('autoSubQ').value.trim();if(q)rodarBuscaAuto(true,q)};
+  if($('autoSubGo'))$('autoSubGo').onclick=function(){var q=$('autoSubQ').value.trim();if(q)rodarBuscaAuto(true,q,'sub')};
   if($('autoSubQ'))$('autoSubQ').addEventListener('keydown',function(e){if(e.key==='Enter')$('autoSubGo').click()});
 
   /* dispara automaticamente alguns segundos após carregar um novo vídeo */
@@ -5312,7 +5321,7 @@ DV.on('cfg',function(k){if(k==='xray')xrayUpd()});
     var sig=curUrl+'|'+chaveObra(o.obra,o.temp)+'|'+(o.ep==null?'':o.ep)+'|'+(hosting&&lastMain?lastMain.name:'');
     if(sig===autoUlt)return;
     autoUlt=sig;
-    setTimeout(function(){if(autoUlt===sig&&cur)rodarBuscaAuto(false,'')},2200);
+    setTimeout(function(){if(autoUlt===sig&&cur)rodarBuscaAuto(false,'','')},2200);
   },1200);
 })();
 
