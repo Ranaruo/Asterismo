@@ -1063,11 +1063,27 @@ function loadHls(){
 }
 var wtClient=null,wtLoadP=null,webtorLoadP=null;
 var mgSrv=lsGet('sala-mg-srv','').trim().replace(/\/+$/,'');
-var mgRoomSrv='',mgReqIdx=null;
+var mgRoomSrv='',mgReqIdx=null,mgAutoOk=false;
 var mgMode=lsGet('sala-mg-mode',mgSrv?'cloud':'p2p');
 if(mgMode!=='cloud'&&mgMode!=='p2p')mgMode='p2p';
 if(mgMode==='cloud'&&!mgSrv&&!mgRoomSrv)mgMode='p2p';
 function mgActiveSrv(){return mgRoomSrv||mgSrv}
+/* detecta automaticamente o "Iniciar Ponte Magnet.bat" rodando no PC (http://127.0.0.1:8092/url) */
+function mgDetectLocal(){
+  if(MOBILE)return Promise.resolve('');
+  return fetchTO('http://127.0.0.1:8092/url',null,1400).then(function(r){return r.ok?r.json():null}).then(function(d){
+    var u=d&&typeof d.url==='string'?d.url.trim().replace(/\/+$/,''):'';
+    if(!/^https?:\/\//i.test(u))return '';
+    var mudou=(mgSrv!==u||mgRoomSrv!==u||mgMode!=='cloud');
+    mgSrv=u;mgRoomSrv=u;mgMode='cloud';mgAutoOk=true;
+    lsSet('sala-mg-srv',mgSrv);lsSet('sala-mg-mode','cloud');
+    if($('mgSrvUrl'))$('mgSrvUrl').value=u;
+    mgModeUi();
+    if(mudou&&ch)send({t:'mgsrv',srv:u});
+    return u;
+  }).catch(function(){return ''});
+}
+setTimeout(function(){mgDetectLocal()},800);
 var WT_TRACKERS=[
   'wss://tracker.openwebtorrent.com',
   'wss://tracker.webtorrent.dev',
@@ -1382,8 +1398,8 @@ function makeMagnetP2P(magnetUri,host,info){
       var sec=Math.round((Date.now()-t0)/1000);
 
       if(!o.started){
-        if(torrent.numPeers===0&&sec>=12){
-          st.innerHTML='⏳ Sem peers WebRTC ('+sec+'s). Navegadores não conseguem conectar em seeds comuns (Nyaa/qBittorrent/uTorrent) sem um servidor ponte.<br>Use <b>🌐 Abrir no Webtor.io</b> abaixo (e transmita a aba) ou baixe e abra em <b>📁 Do meu PC</b>.';
+        if(torrent.numPeers===0&&sec>=10){
+          st.innerHTML='⏳ Aguardando a <b>Ponte Magnet</b>… Dê dois cliques em <b>Iniciar Ponte Magnet.bat</b> no seu PC — assim que abrir, o vídeo conecta e toca <b>sozinho</b> aqui!';
         }else{
           st.textContent='⏳ Buscando peers WebRTC… Conectados: '+torrent.numPeers+' · '+sec+'s';
         }
@@ -1559,39 +1575,66 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
 function makeMagnet(magnetUri,host){
   var info=parseMagnetInfo(magnetUri);
   showMagnetBox(info);
-  var srv=mgActiveSrv();
-  if((mgMode==='cloud'||mgRoomSrv)&&srv){
-    /* detecta automaticamente se é TorrServer (/echo) ou Webtor próprio */
-    var wrapper={kind:'file',isMagnet:true,ready:false,q:[],inner:null,destroyed:false,pendingSeek:null,
-      whenReady:function(f){if(!this.destroyed)(this.inner?this.inner.whenReady(f):this.q.push(f))},
-      play:function(){if(this.inner)this.inner.play();else this.q.push(function(){if(wrapper.inner)wrapper.inner.play()})},
-      pause:function(){if(this.inner)this.inner.pause()},
-      seek:function(t){if(this.inner)this.inner.seek(t);else this.pendingSeek=t},
-      time:function(){return this.inner?this.inner.time():0},
-      dur:function(){return this.inner?this.inner.dur():0},
-      setVol:function(vv,m){if(this.inner)this.inner.setVol(vv,m)},
-      setAud:function(u){if(this.inner&&this.inner.setAud)this.inner.setAud(u)},
-      unmute:function(){if(this.inner&&this.inner.unmute)this.inner.unmute()},
-      pickIdx:function(idx){if(this.inner&&this.inner.pickIdx)this.inner.pickIdx(idx);else mgReqIdx=idx},
-      destroy:function(){this.destroyed=true;if(this.inner)try{this.inner.destroy()}catch(e){}host.textContent=''}
-    };
+  var wrapper={kind:'file',isMagnet:true,ready:false,q:[],inner:null,destroyed:false,pendingSeek:null,waitIv:null,
+    whenReady:function(f){if(!this.destroyed)(this.inner?this.inner.whenReady(f):this.q.push(f))},
+    play:function(){if(this.inner)this.inner.play();else this.q.push(function(){if(wrapper.inner)wrapper.inner.play()})},
+    pause:function(){if(this.inner)this.inner.pause()},
+    seek:function(t){if(this.inner)this.inner.seek(t);else this.pendingSeek=t},
+    time:function(){return this.inner?this.inner.time():0},
+    dur:function(){return this.inner?this.inner.dur():0},
+    setVol:function(vv,m){if(this.inner)this.inner.setVol(vv,m)},
+    setAud:function(u){if(this.inner&&this.inner.setAud)this.inner.setAud(u)},
+    unmute:function(){if(this.inner&&this.inner.unmute)this.inner.unmute()},
+    pickIdx:function(idx){if(this.inner&&this.inner.pickIdx)this.inner.pickIdx(idx);else mgReqIdx=idx},
+    destroy:function(){this.destroyed=true;if(this.waitIv){clearInterval(this.waitIv);this.waitIv=null}if(this.inner)try{this.inner.destroy()}catch(e){}host.textContent=''}
+  };
+  function mount(inner){
+    if(wrapper.destroyed){try{inner.destroy()}catch(e){}return}
+    wrapper.inner=inner;wrapper.el=inner.el;wrapper.kind=inner.kind;
+    if(wrapper.pendingSeek!=null)inner.seek(wrapper.pendingSeek);
+    wrapper.q.splice(0).forEach(function(fn){inner.whenReady(fn)});
+  }
+  function bootWithSrv(srv){
+    if(wrapper.destroyed)return;
+    showMagnetBox(info);
+    if(ch)send({t:'mgsrv',srv:srv});
     fetchTO(srv+'/echo',null,4000).then(function(r){return r.ok?r.text():''}).then(function(txt){
       if(wrapper.destroyed)return;
       var isTS=/MatriX|TorrServer/i.test(txt||'');
-      wrapper.inner=isTS?makeMagnetTorrServer(magnetUri,host,info,srv):makeMagnetCloud(magnetUri,host,info,srv);
-      wrapper.el=wrapper.inner.el;wrapper.kind=wrapper.inner.kind;
-      if(wrapper.pendingSeek!=null)wrapper.inner.seek(wrapper.pendingSeek);
-      wrapper.q.splice(0).forEach(function(fn){wrapper.inner.whenReady(fn)});
+      mount(isTS?makeMagnetTorrServer(magnetUri,host,info,srv):makeMagnetCloud(magnetUri,host,info,srv));
     }).catch(function(){
       if(wrapper.destroyed)return;
-      wrapper.inner=makeMagnetTorrServer(magnetUri,host,info,srv);
-      wrapper.el=wrapper.inner.el;wrapper.kind=wrapper.inner.kind;
-      if(wrapper.pendingSeek!=null)wrapper.inner.seek(wrapper.pendingSeek);
-      wrapper.q.splice(0).forEach(function(fn){wrapper.inner.whenReady(fn)});
+      /* servidor salvo expirou (túnel antigo): tenta detectar ponte nova ou volta pro P2P */
+      mgDetectLocal().then(function(fresh){
+        if(wrapper.destroyed)return;
+        if(fresh&&fresh!==srv){bootWithSrv(fresh);return}
+        mount(makeMagnetP2P(magnetUri,host,info));
+        startWatchLocal();
+      });
     });
-    return wrapper;
   }
-  return makeMagnetP2P(magnetUri,host,info);
+  function startWatchLocal(){
+    if(MOBILE||wrapper.waitIv||wrapper.destroyed)return;
+    wrapper.waitIv=setInterval(function(){
+      if(wrapper.destroyed){clearInterval(wrapper.waitIv);wrapper.waitIv=null;return}
+      mgDetectLocal().then(function(u){
+        if(!u||wrapper.destroyed)return;
+        clearInterval(wrapper.waitIv);wrapper.waitIv=null;
+        toast('✦ Ponte Magnet detectada! Conectando vídeo automaticamente…',3000);
+        if(wrapper.inner){try{wrapper.inner.destroy()}catch(e){}wrapper.inner=null}
+        bootWithSrv(u);
+      });
+    },3000);
+  }
+  /* sempre checa a ponte local primeiro no PC — se estiver rodando, conecta 100% automático! */
+  mgDetectLocal().then(function(localSrv){
+    if(wrapper.destroyed)return;
+    var srv=localSrv||((mgMode==='cloud'||mgRoomSrv)?mgActiveSrv():'');
+    if(srv){bootWithSrv(srv);return}
+    mount(makeMagnetP2P(magnetUri,host,info));
+    startWatchLocal();
+  });
+  return wrapper;
 }
 
 function parseVideo(u){
