@@ -6440,7 +6440,7 @@ setInterval(function(){if(crumbV&&Date.now()-crumbV.t>120000){crumbV=null;try{lo
 var K='divino-addons',g=function(i){return document.getElementById(i)},list=[];
 try{list=JSON.parse(localStorage.getItem(K))||[]}catch(e){}
 function save(){try{localStorage.setItem(K,JSON.stringify(list))}catch(e){}}
-var PROXY='https://isbubvrqshptomhhypxz.supabase.co/functions/v1/addon-proxy';
+var PROXY=''; /* cole aqui o endereço do Worker, ex.: https://proxy.seunome.workers.dev */
 function direto(u){var c=new AbortController(),t=setTimeout(function(){c.abort()},15000);return fetch(u,{signal:c.signal}).then(function(r){if(!r.ok)throw Error('HTTP '+r.status);return r.json()}).finally(function(){clearTimeout(t)})}
 function get(u){return direto(u).catch(function(e){if(!PROXY||e.name!=='TypeError')throw e;return direto(PROXY+'/?u='+encodeURIComponent(u))})}
 function btn(txt,fn,box){var b=document.createElement('button');b.type='button';b.className='ghost sm';b.style.cssText='display:block;margin:4px 0;text-align:left;white-space:pre-line';b.textContent=txt;b.onclick=fn;box.appendChild(b)}
