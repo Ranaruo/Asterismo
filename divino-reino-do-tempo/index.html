@@ -4983,7 +4983,18 @@ function obraInfoRapido(obra,temp){
     fast.then(function(f){return f||obraInfo(obra,temp)})
   ]).catch(function(){return fast});
 }
+/* obra achada so no TVmaze: se for anime, usa o AniList (que tem dubladores por idioma) */
+var animeDeTv={};
 function elencoDe(inf){
+  if(!inf||inf.al||!inf.tv||!inf.nome)return elencoBase(inf);
+  var k=inf.tv;
+  if(!animeDeTv[k])animeDeTv[k]=aniPostFast({query:'query($s:String){Page(perPage:8){media(search:$s,type:ANIME,sort:SEARCH_MATCH){id idMal title{romaji english}}}}',variables:{s:inf.nome}}).then(function(d){
+    var n=normO(inf.nome);
+    return ((d&&d.data&&d.data.Page&&d.data.Page.media)||[]).filter(function(m){return normO(m.title.english)===n||normO(m.title.romaji)===n})[0]||null;
+  }).catch(function(){delete animeDeTv[k];return null});
+  return animeDeTv[k].then(function(m){if(m){inf.al=m.id;inf.mal=m.idMal}return elencoBase(inf)});
+}
+function elencoBase(inf){
   if(!inf)return Promise.resolve(null);var k=inf.al?'al'+inf.al:inf.tv?'tv'+inf.tv:'';if(!k)return Promise.resolve(null);
   if(elencoCache[k])return elencoCache[k];
   var p;
