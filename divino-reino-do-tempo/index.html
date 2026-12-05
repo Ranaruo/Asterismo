@@ -874,7 +874,7 @@ html.mob #mgGate{display:none!important}
   <h3>🎞 ADICIONAR AO ACERVO</h3>
   <div class="hint">Escolha <b>um vídeo</b> e o site faz o resto: envia pro R2 e tira de dentro dele as legendas e os áudios (original e dublado). Ou escolha <b>a pasta inteira</b> e cada vídeo vira um episódio.</div>
   <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px"><button type="button" data-up="aLeg" data-i="film">Escolher um vídeo</button><button type="button" id="aFolder" data-i="folder-open">Escolher a pasta toda</button></div>
-  <div class="urlbar" style="margin-top:10px"><input id="aFromUrl" type="url" placeholder="…ou cole o link direto do vídeo (.mp4/.mkv, Google Drive, Dropbox)"><button type="button" id="aFromGo" class="ghost" data-i="download">Guardar do link</button></div>
+  <div class="urlbar" style="margin-top:10px"><input id="aFromUrl" type="text" placeholder="…ou cole o link direto (.mp4/.mkv, Drive, Dropbox) ou magnet:?"><button type="button" id="aFromGo" class="ghost" data-i="download">Guardar do link</button></div>
   <label class="hint" style="display:flex;gap:8px;align-items:flex-start;margin-top:8px;cursor:pointer"><input type="checkbox" id="aConv" checked style="width:auto;margin-top:2px"> <span>Converter vídeos <b>x265/H.265</b> para <b>H.264</b> antes de enviar (toca em qualquer celular, tablet e PC). Feito no seu PC, leva alguns minutos por episódio.</span></label>
   <div class="row" style="display:grid;gap:10px;margin-top:10px">
     <div><label for="aTit">Título do episódio</label><input id="aTit" type="text" maxlength="160" placeholder="Ex.: O começo de tudo"></div>
@@ -3931,7 +3931,7 @@ $('acvAdd').onclick=function(){
   ['aTit','aSer','aEp','aLeg','aDub','aSubs','aAudLeg','aAudDub','aAuds'].forEach(function(i){$(i).value=''});$('aUpL').textContent='';$('aAudInfo').classList.add('hide');$('aErr').textContent='';$('aUpW').classList.add('hide');$('aUpW').classList.add('hide');$('aGo').disabled=false;$('acvM').classList.remove('hide');
 };
 $('aLeg').addEventListener('change',function(){if(!$('aTit').value){var n=decodeURIComponent(this.value.split('?')[0].split('/').pop()||'').replace(/\.[a-z0-9]+$/i,'').replace(/[_.-]+/g,' ').trim();$('aTit').value=n}});
-$('aCancel').onclick=function(){if(dirBusy&&!confirm('A pasta ainda está sendo enviada. Fechar mesmo assim? (o que já foi continua no acervo)'))return;if(upXhr&&!confirm('Cancelar o envio em andamento?'))return;if(upXhr){try{upXhr.abort()}catch(e){}upXhr=null}$('acvM').classList.add('hide')};
+$('aCancel').onclick=function(){if(dirBusy&&!confirm('A pasta ainda está sendo enviada. Fechar mesmo assim? (o que já foi continua no acervo)'))return;if(upXhr&&!confirm('Cancelar o envio em andamento?'))return;if(mgDlAbort&&!confirm('Cancelar o download do magnet em andamento?'))return;if(upXhr){try{upXhr.abort()}catch(e){}upXhr=null}if(mgDlAbort){try{mgDlAbort.abort()}catch(e){}mgDlAbort=null}$('acvM').classList.add('hide')};
 /* envio direto do PC pro R2: o Supabase gera uma autorização temporária e o navegador manda o arquivo */
 var upXhr=null,upTarget='',upLegs={};
 [].slice.call(document.querySelectorAll('[data-up]')).forEach(function(b){b.onclick=function(){if(upXhr){toast('Espere o envio atual terminar.');return}upTarget=b.dataset.up;var i=$('aUpIn');i.accept=upTarget==='aSubs'?'.srt,.vtt':'video/*,.mkv,.mp4,.webm,.m4v,.mov';i.click()}});
@@ -4046,20 +4046,184 @@ function acvInsertFrom(o,fname,serie){
     if(r.error)throw new Error(r.error.message);return acvReplaceOld(serie||null,ep,tit).then(function(){return tit});
   });
 }
-var urlBusy=false;
+var urlBusy=false,mgDlAbort=null;
 /* "guardar para assistir depois": itens temporários, perguntam no fim se excluem */
 var tempProx=false;
 function tempLe(){try{return JSON.parse(localStorage.getItem('divino-temp')||'[]')}catch(e){return []}}
 function tempGrava(l){try{localStorage.setItem('divino-temp',JSON.stringify(l))}catch(e){}}
-window.stGuardar=function(url,titulo,hdrs,extras){
+window.stGuardar=function(url,titulo,hdrs,extras,manter){
   if(urlBusy||upXhr||dirBusy){toast('Espere o envio atual terminar.');return}
   if(!acvUser){toast('Entre na sua conta (acervo → Adicionar vídeo) e toque de novo.',6000);$('logM').classList.remove('hide');return}
   if(acvUser.id!==ACV_DONO){toast('Só o dono do site pode guardar no acervo.',4000);return}
   $('acvAdd').click();var p=String(titulo||'').split(' · ');
   $('aFromUrl').value=url;$('aTit').value=String(titulo||'').slice(0,160);$('aSer').value=p.length>1?p[0]:'';var m=String(titulo||'').match(/E(\d+)/);$('aEp').value=m?m[1]:'';
-  if(/\.m3u8/i.test(url)){guardaHls(url,hdrs,extras,true);return}
-  tempProx=true;$('aFromGo').onclick();
+  if(/^magnet:\?/i.test(url)){guardaMagnet(url,extras,!manter);return}
+  if(/\.m3u8/i.test(url)){guardaHls(url,hdrs,extras,!manter);return}
+  tempProx=!manter;$('aFromGo').onclick();
 };
+function guardaMagnet(magnetUri,extras,temp){
+  if(urlBusy||upXhr||dirBusy){toast('Espere o envio atual terminar.');return}
+  if(!acvUser){acvAfter=function(){$('acvAdd').click()};$('logM').classList.remove('hide');return}
+  if(acvUser.id!==ACV_DONO){toast('Só o dono do site pode guardar no acervo.',4000);return}
+  var info=parseMagnetInfo(magnetUri),serie=$('aSer').value.trim()||null,epWant=$('aEp').value.trim();
+  var prog=function(t,p){$('aUpT').textContent=t;if(p!=null)$('aUpB').style.width=(p*100).toFixed(1)+'%'};
+  var ac=new AbortController();mgDlAbort=ac;
+  urlBusy=true;$('aGo').disabled=true;$('aFromGo').disabled=true;$('aErr').textContent='';$('aUpL').textContent='';$('aUpW').classList.remove('hide');
+  prog('Conectando na Ponte Magnet…',0);
+  function checkAbort(){if(ac.signal.aborted)throw new Error('download cancelado')}
+  function fimErro(e){
+    if(mgDlAbort===ac)mgDlAbort=null;
+    urlBusy=false;$('aGo').disabled=false;$('aFromGo').disabled=false;
+    $('aUpW').classList.add('hide');
+    $('aErr').textContent='Não consegui guardar o magnet: '+(e&&e.message?e.message:String(e));
+  }
+  function achaPonte(){
+    var testa=function(u){return fetchTO(u+'/echo',null,3500).then(function(r){if(!r.ok)throw 0;return u})};
+    var localP=MOBILE?Promise.reject():testa('http://127.0.0.1:8090');
+    return localP.catch(function(){
+      return mgDetectLocal().then(function(localSrv){
+        var srv=localSrv||mgActiveSrv();
+        if(!srv)throw new Error('ative a Ponte Magnet primeiro (aba Link → “Ativar Ponte Magnet”).');
+        var cand=(srv===window.mgLocalSrv&&!MOBILE)?'http://127.0.0.1:8090':srv;
+        return testa(cand).catch(function(){
+          if(cand!==srv)return testa(srv);
+          throw new Error('a Ponte Magnet não respondeu. Confira se ela está aberta no PC.');
+        });
+      });
+    });
+  }
+  achaPonte().then(function(base){
+    checkAbort();
+    function postTS(body){
+      return fetchTO(base+'/torrents',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body),signal:ac.signal},15000).then(function(r){
+        if(!r.ok)throw new Error('erro na ponte (HTTP '+r.status+')');
+        return r.json();
+      });
+    }
+    prog('Buscando metadados do torrent na ponte…',0);
+    var hash=info.hash||'';
+    return postTS({action:'add',link:comTrackers(magnetUri),title:info.name||'',save_to_db:false}).then(function(d){
+      if(d&&d.hash)hash=d.hash;
+      function esperar(t0){
+        checkAbort();
+        if(d&&d.file_stats&&d.file_stats.length)return Promise.resolve(d);
+        if(Date.now()-t0>120000)throw new Error('tempo esgotado esperando metadados (sem peers ou torrent parado).');
+        var sec=Math.round((Date.now()-t0)/1000);
+        prog('Buscando metadados do torrent… ('+sec+'s · peers: '+((d&&d.active_peers)||0)+')',0);
+        return new Promise(function(ok){setTimeout(ok,1000)}).then(function(){
+          checkAbort();
+          return postTS({action:'get',hash:hash}).then(function(d2){d=d2;return esperar(t0)});
+        });
+      }
+      return esperar(Date.now());
+    }).then(function(d){
+      checkAbort();
+      if(d.hash)hash=d.hash;
+      var files=d.file_stats||[];
+      var vids=files.filter(function(f){return /\.(mp4|mkv|webm|m4v|mov|avi|ogv)$/i.test(f.path||'')})
+        .sort(function(a,b){return String(a.path).localeCompare(String(b.path),undefined,{numeric:true})});
+      if(!vids.length)throw new Error('nenhum arquivo de vídeo encontrado nesse magnet.');
+      var fi=/[?&]x\.idx=(\d+)/.exec(magnetUri);
+      var fnM=/[?&]x\.fn=([^&]+)/.exec(magnetUri);
+      var fnWant='';if(fnM){try{fnWant=decodeURIComponent(fnM[1]).split(/[\\\/]/).pop().toLowerCase()}catch(e){}}
+      var semSample=vids.filter(function(x){return !/\bsample\b/i.test(x.path||'')});
+      var pool=semSample.length?semSample:vids;
+      var chosen=(fi&&vids.filter(function(x){return x.id===+fi[1]+1})[0])||null;
+      if(!chosen&&fnWant){
+        chosen=vids.filter(function(x){return String(x.path||'').split('/').pop().toLowerCase()===fnWant})[0]||null;
+      }
+      if(!chosen&&epWant&&pool.length>1){
+        chosen=pool.filter(function(x){return fileEp(String(x.path||'').split('/').pop())===String(+epWant)})[0]||null;
+      }
+      if(!chosen){
+        chosen=pool.length>1&&!epWant?pool.slice().sort(function(a,b){return (b.length||0)-(a.length||0)})[0]:pool[0];
+      }
+      var fname=String(chosen.path||info.name||'video.mp4').split('/').pop();
+      var total=chosen.length||0;
+      if(total>4*1073741824&&!confirm('“'+fname+'” tem '+(total/1073741824).toFixed(1)+' GB. Arquivos acima de 4 GB podem travar a memória do navegador. Continuar mesmo assim?')){
+        throw new Error('cancelado pelo usuário');
+      }
+      var streamUrl=base+'/stream/'+encodeURIComponent(fname)+'?link='+encodeURIComponent(hash)+'&index='+chosen.id+'&play';
+      prog('Baixando “'+fname+'” pela Ponte Magnet…',0);
+      var sfs=legendasPt(files.filter(function(f){return /\.(srt|vtt|ass|ssa)$/i.test(f.path||'')}),String(chosen.path||''),vids.length);
+      var extraFiles=[];
+      var subJobs=sfs.map(function(sf){
+        var sn=String(sf.path||'').split('/').pop();
+        var su=base+'/stream/'+encodeURIComponent(sn)+'?link='+encodeURIComponent(hash)+'&index='+sf.id+'&play';
+        return fetchTO(su,{signal:ac.signal},15000).then(function(r){return r.ok?r.blob():null}).then(function(b){
+          if(b)extraFiles.push(new File([b],sn,{type:'text/plain'}));
+        }).catch(function(){});
+      }).concat((extras||[]).map(function(ex,idx){
+        if(!ex||!ex.url)return Promise.resolve();
+        var su=ex.url;
+        return fetch(su,{signal:ac.signal}).then(function(r){if(!r.ok)throw 0;return r}).catch(function(){return fetch(proxyMediaUrl(su),{signal:ac.signal})})
+          .then(function(r){return r.ok?r.arrayBuffer():null}).then(function(ab){
+            if(!ab)return;
+            var h=new TextDecoder().decode(ab.slice(0,600)),ext=/\[Script Info\]/i.test(h)?'ass':/WEBVTT/.test(h)?'vtt':'srt';
+            var nm=(ex.lang||ex.label||('legenda-'+(idx+1))).replace(/[\\\/:*?"<>|]+/g,' ')+'.'+ext;
+            extraFiles.push(new File([ab],nm,{type:ext==='vtt'?'text/vtt':'text/plain'}));
+          }).catch(function(){});
+      }));
+      var got=0,chunks=[],len=total,t0=Date.now();
+      function baixaStream(tries){
+        checkAbort();
+        var opts={signal:ac.signal};
+        if(got>0)opts.headers={Range:'bytes='+got+'-'};
+        return fetch(streamUrl,opts).then(function(res){
+          if(!res.ok)throw new Error('a ponte recusou o stream (HTTP '+res.status+').');
+          if(got>0&&res.status!==206){got=0;chunks=[]}
+          var cl=+res.headers.get('content-length')||0;
+          if(!len&&cl)len=got+cl;
+          var rd=res.body.getReader();
+          function pump(){
+            return rd.read().then(function(x){
+              if(x.done)return;
+              chunks.push(x.value);got+=x.value.length;
+              var el=(Date.now()-t0)/1000,sp=got/Math.max(1,el);
+              var pct=len?Math.min(1,got/len):null;
+              var left=(len&&sp>0)?(len-got)/sp:0;
+              prog('Baixando magnet — '+(pct!=null?Math.round(pct*100)+'% de '+(len/1048576).toFixed(0)+' MB':(got/1048576).toFixed(1)+' MB')+' · '+(sp/1048576).toFixed(1)+' MB/s'+(left>1?' · falta '+(left>90?Math.round(left/60)+' min':Math.round(left)+' s'):''),pct);
+              return pump();
+            });
+          }
+          return pump();
+        }).then(function(){
+          if(len>0&&got<len&&tries<5){
+            prog('Conexão oscilou em '+Math.round(got/len*100)+'%, continuando…',got/len);
+            return new Promise(function(ok){setTimeout(ok,1500)}).then(function(){return baixaStream(tries+1)});
+          }
+          if(!got)throw new Error('nenhum dado chegou do torrent (sem seeders).');
+          if(len>0&&got<len*0.98)throw new Error('download incompleto ('+Math.round(got/len*100)+'%).');
+        }).catch(function(err){
+          if(ac.signal.aborted)throw err;
+          if(tries<5&&got>0){
+            prog('Reconectando download em '+(len?Math.round(got/len*100)+'%':(got/1048576).toFixed(0)+' MB')+'…',len?got/len:null);
+            return new Promise(function(ok){setTimeout(ok,2000)}).then(function(){return baixaStream(tries+1)});
+          }
+          throw err;
+        });
+      }
+      return baixaStream(0).then(function(){
+        var mime=/\.mkv$/i.test(fname)?'video/x-matroska':/\.webm$/i.test(fname)?'video/webm':'video/mp4';
+        return Promise.all(subJobs).then(function(){
+          if(hash)fetch(base+'/torrents',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'drop',hash:hash})}).catch(function(){});
+          return new File(chunks,fname,{type:mime});
+        });
+      }).then(function(file){
+        if(mgDlAbort===ac)mgDlAbort=null;
+        return processVideo(file,prog,extraFiles).then(function(o){
+          o.temp=temp;
+          return acvInsertFrom(o,fname,serie).then(function(t){return {t:t,msg:o.msg}});
+        });
+      });
+    });
+  }).then(function(r){
+    if(mgDlAbort===ac)mgDlAbort=null;
+    urlBusy=false;$('aGo').disabled=false;$('aFromGo').disabled=false;$('aFromUrl').value='';
+    prog('✓ “'+r.t+'” está no acervo'+(r.msg?' · '+r.msg:'')+'.',1);
+    acvFetch();toast('Guardado no acervo ✦');
+  }).catch(fimErro);
+}
 function guardaHls(url,hdrs,extras,temp){
   if(urlBusy||upXhr||dirBusy){toast('Espere o envio atual terminar.');return}
   var serie=$('aSer').value.trim()||null,tit=$('aTit').value.trim()||'video';
@@ -4108,9 +4272,10 @@ function tempFim(){
 }
 $('aFromGo').onclick=function(){
   var raw=$('aFromUrl').value.trim();$('aErr').textContent='';
-  if(!raw){$('aErr').textContent='Cole o link direto do vídeo.';return}
-  if(/^magnet:|\.torrent(\?|$)/i.test(raw)){$('aErr').textContent='Magnet e torrent não são aceitos. Use o link direto do arquivo de vídeo.';return}
-  if(!/^https?:\/\//i.test(raw)){$('aErr').textContent='O link precisa começar com https://';return}
+  if(!raw){$('aErr').textContent='Cole o link direto do vídeo ou magnet:?';return}
+  if(/\.torrent(\?|$)/i.test(raw)){$('aErr').textContent='Arquivo .torrent não é aceito direto; use o link magnet:?';return}
+  if(/^magnet:\?/i.test(raw)){var tpM=tempProx;tempProx=false;guardaMagnet(raw,[],tpM);return}
+  if(!/^https?:\/\//i.test(raw)){$('aErr').textContent='O link precisa começar com https:// ou magnet:?';return}
   if(urlBusy||upXhr||dirBusy){toast('Espere o envio atual terminar.');return}
   if(!acvUser){acvAfter=function(){$('acvAdd').click()};$('logM').classList.remove('hide');return}
   if(/\.m3u8/i.test(raw)){var tp=tempProx;tempProx=false;guardaHls(raw,null,[],tp);return}
@@ -6802,8 +6967,10 @@ function play(s,titulo){
   window.stPendingSubs=[];
  }
  window.stUrl=u;g('url').value=u;g('urlGo').click()}
+function ehMagnetStream(s){return !!(s&&(/^magnet:\?/i.test(s.url||'')||(!s.url&&/^([a-f0-9]{40}|[a-z2-7]{32})$/i.test(String(s.infoHash||'').trim()))))}
+function magnetDeStream(s,titulo){if(/^magnet:\?/i.test(s.url||''))return s.url;var m='magnet:?xt=urn:btih:'+encodeURIComponent(String(s.infoHash||'').trim())+'&dn='+encodeURIComponent(titulo||'video');(s.sources||[]).forEach(function(x){if(/^tracker:/.test(x))m+='&tr='+encodeURIComponent(x.slice(8))});if(Number.isInteger(s.fileIdx))m+='&x.idx='+s.fileIdx;var fn=s.behaviorHints&&s.behaviorHints.filename;if(fn)m+='&x.fn='+encodeURIComponent(String(fn).slice(0,220));return m}
 function streams(type,id){marcaAnime(type,id);var R=g('adRes');msg('');var as=list.filter(function(a){return has(a,'stream',type)});if(!as.length)return msg('Nenhum addon instalado fornece streams desse tipo.');
- as.forEach(function(a){get(a.base+'/stream/'+type+'/'+encodeURIComponent(id)+'.json').then(function(d){if(!(d.streams||[]).length)btn(a.m.name+': nada encontrado',null,R);(d.streams||[]).forEach(function(s){btn('▶ '+a.m.name+' · '+(s.name||'')+'\n'+(s.title||s.description||''),function(){play(s)},R)})}).catch(function(e){btn(a.m.name+': erro ('+e.message+')',null,R)})})}
+ as.forEach(function(a){get(a.base+'/stream/'+type+'/'+encodeURIComponent(id)+'.json').then(function(d){if(!(d.streams||[]).length)btn(a.m.name+': nada encontrado',null,R);(d.streams||[]).forEach(function(s){btn('▶ '+a.m.name+' · '+(s.name||'')+'\n'+(s.title||s.description||''),function(){play(s)},R);var isMg=ehMagnetStream(s),tit=String(s.title||s.description||s.name||id).split('\n')[0].trim(),su=isMg?magnetDeStream(s,tit):(s.url||'');if(isMg||(/^https?:/i.test(su)&&!/127\.0\.0\.1|localhost/i.test(su))){btn(isMg?'🧲 Guardar no acervo':'⬇ Guardar no acervo',function(){var bh=s.behaviorHints||{};window.stGuardar&&window.stGuardar(su,tit,bh.proxyHeaders&&bh.proxyHeaders.request,s.subtitles,true)},R)}})}).catch(function(e){btn(a.m.name+': erro ('+e.message+')',null,R)})})}
 function open(type,it){if(type!=='series')return streams(type,it.id);var a=list.find(function(a){return has(a,'meta',type)});if(!a)return msg('Sem addon de metadados: digite o ID:temporada:episódio.');
  msg('Carregando episódios…');get(a.base+'/meta/series/'+encodeURIComponent(it.id)+'.json').then(function(d){msg('');(d.meta.videos||[]).forEach(function(v){btn('T'+v.season+' E'+(v.episode||v.number)+' · '+(v.title||v.name||''),function(){streams(type,v.id)},g('adRes'))})}).catch(function(e){msg('Erro: '+e.message)})}
 function tipos(){var S=g('adType');list.forEach(function(a){(a.m.types||[]).forEach(function(t){if(![].some.call(S.options,function(o){return o.value===t}))S.add(new Option(t,t))})})}
@@ -6879,7 +7046,7 @@ function opcoes(a,type,id,box,titulo){marcaAnime(type,id);box.textContent='Procu
  var barra=el('div'),lista=el('div');barra.style.cssText='display:flex;gap:6px;overflow-x:auto;padding:6px 0';var barra2=el('div');barra2.style.cssText=barra.style.cssText;box.appendChild(barra);box.appendChild(barra2);box.appendChild(lista);
  function mostra(f){fonteSel=f;barra.textContent='';[''].concat(nomes).forEach(function(nm){var c=el('button',nm===f?'btn-gold sm':'ghost sm',nm||'Todas');c.type='button';c.style.cssText='flex:none;width:auto';c.onclick=function(){mostra(nm)};barra.appendChild(c)});
  barra2.textContent='';[['multi','🎧 Multi áudio'],['rapida','⚡ Carrega melhor'],['baixa','⬇ Baixáveis']].forEach(function(p){var c=el('button',p[0]===ordemSel?'btn-gold sm':'ghost sm',p[1]);c.type='button';c.style.cssText='flex:none;width:auto';c.onclick=function(){ordemSel=p[0];try{localStorage.setItem('sala-ordem-fontes',p[0])}catch(e){}mostra(fonteSel)};barra2.appendChild(c)});
- lista.textContent='';var baixavel=function(o){var u=o.s.url;return /^https?:/i.test(u||'')&&!/127\.0\.0\.1|localhost/i.test(u)};var guarda=function(o){var u=o.s.url;if(!baixavel(o))return;var g2=el('button','ghost sm','⬇ Guardar para assistir depois');g2.type='button';g2.onclick=function(){fechaObra();var bh=o.s.behaviorHints||{};window.stGuardar(u,titulo,bh.proxyHeaders&&bh.proxyHeaders.request,o.s.subtitles)};lista.appendChild(g2)};var ord=ordena(todas.filter(function(o){return (!f||nomeAddon(o.a)===f)&&(ordemSel!=='baixa'||baixavel(o))}));if(!ord.length&&ordemSel==='baixa')lista.appendChild(el('div','hint','Nenhuma fonte baixável aqui: só torrent/magnet. Tente outro addon ou volte para outra aba.'));aquece(ord[0]);ord.forEach(function(o,n){var b=el('button','ghost sm st-op',(n===0&&ord.length>1&&ordemSel==='rapida'?'⚡ Provável mais rápida\n':'')+'▶ '+nomeAddon(o.a)+' · '+((o.s.name||'')+'\n'+(o.s.title||o.s.description||'')).replace(/mico.?le[aã]o( dublado)?/gi,'Acervo Digital'));b.type='button';b.onclick=function(){reserva=ord.slice(n+1).map(function(y){return {s:y.s,t:titulo}}).filter(function(y){return y.s.url||y.s.infoHash}).slice(0,4);play(o.s,titulo)};lista.appendChild(b);guarda(o)})}
+ lista.textContent='';var baixavel=function(o){if(ehMagnetStream(o.s))return true;var u=o.s.url;return /^https?:/i.test(u||'')&&!/127\.0\.0\.1|localhost/i.test(u)};var guarda=function(o){if(!baixavel(o))return;var isMg=ehMagnetStream(o.s),u=isMg?magnetDeStream(o.s,titulo):o.s.url;var row=el('div','');row.style.cssText='display:flex;gap:6px;flex-wrap:wrap;margin:2px 0 8px';var g2=el('button','ghost sm',isMg?'🧲 Guardar no acervo':'⬇ Guardar no acervo');g2.type='button';g2.style.cssText='flex:1';g2.onclick=function(){fechaObra();var bh=o.s.behaviorHints||{};window.stGuardar(u,titulo,bh.proxyHeaders&&bh.proxyHeaders.request,o.s.subtitles,true)};row.appendChild(g2);if(isMg){var k=el('button','ghost sm','📋 Copiar magnet');k.type='button';k.onclick=function(){navigator.clipboard.writeText(u).then(function(){k.textContent='✓ Copiado'}).catch(function(){window.prompt('Copie o link magnet:',u)})};row.appendChild(k)}lista.appendChild(row)};var ord=ordena(todas.filter(function(o){return (!f||nomeAddon(o.a)===f)&&(ordemSel!=='baixa'||baixavel(o))}));if(!ord.length&&ordemSel==='baixa')lista.appendChild(el('div','hint','Nenhuma fonte baixável encontrada aqui.'));aquece(ord[0]);ord.forEach(function(o,n){var b=el('button','ghost sm st-op',(n===0&&ord.length>1&&ordemSel==='rapida'?'⚡ Provável mais rápida\n':'')+'▶ '+nomeAddon(o.a)+' · '+((o.s.name||'')+'\n'+(o.s.title||o.s.description||'')).replace(/mico.?le[aã]o( dublado)?/gi,'Acervo Digital'));b.type='button';b.onclick=function(){reserva=ord.slice(n+1).map(function(y){return {s:y.s,t:titulo}}).filter(function(y){return y.s.url||y.s.infoHash}).slice(0,4);play(o.s,titulo)};lista.appendChild(b);guarda(o)})}
  mostra(nomes.indexOf(fonteSel)>-1?fonteSel:'')})}
 /* cor da obra: tirada da capa; se a imagem não permitir leitura, deriva do nome */
 function cores(nome,url,cb){var h=0;for(var i=0;i<nome.length;i++)h=(h*31+nome.charCodeAt(i))%360;cb(h,(h+60)%360);if(!url)return;
