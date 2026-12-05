@@ -1430,6 +1430,7 @@ function makeMagnetP2P(magnetUri,host,info){
   host.appendChild(st);
   function run(f){if(!o.destroyed)(o.ready?f():o.q.push(f))}
   o.whenReady=run;
+  o.baixado=function(){var t=o.torrent;return Promise.resolve(t?{bytes:t.downloaded||0,vel:t.downloadSpeed||0,peers:t.numPeers||0}:null)};
 
   var v=document.createElement('video');
   v.playsInline=true;v.preload='auto';
@@ -1711,6 +1712,7 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
     return fetchTO(srv+'/torrents',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)},12000).then(function(r){if(!r.ok)throw new Error('HTTP '+r.status);return r.json()});
   }
 
+  o.baixado=function(){return o.mgHash?postTS({action:'get',hash:o.mgHash}).then(function(d){return {bytes:d.bytes_read_useful_data||d.loaded_size||d.preloaded_bytes||0,vel:d.download_speed||0,peers:d.active_peers||0}}):Promise.resolve(null)};
   var pollIv=null,started=false,t0=Date.now();
   function onStat(d){
     if(o.destroyed||gen!==loadGen||!d)return;
@@ -2053,6 +2055,32 @@ function makeMagnet(magnetUri,host){
   });
   return wrapper;
 }
+
+/* barra de espera: estimativa até o vídeo ter o começo carregado */
+(function(){
+  var alvo=null,max=0,base=null,t0=0,box=null,ocupado=false;
+  function some(){if(box){box.remove();box=null}}
+  setInterval(function(){
+    var c=cur,m=c&&c.isMagnet?(c.inner||c):null;
+    if(!m){alvo=null;some();return}
+    var v=m.el,chave=v||m;
+    if(chave!==alvo){alvo=chave;max=0;base=null;t0=Date.now();some()}
+    if(v&&v.readyState>=3){some();max=0;base=null;t0=Date.now();return}
+    if(ocupado)return;ocupado=true;
+    (m.baixado?m.baixado():Promise.resolve(null)).catch(function(){return null}).then(function(d){
+      ocupado=false;if(cur!==c||(v&&v.readyState>=3))return;
+      var buf=0;if(v)for(var i=0;i<v.buffered.length;i++)if(v.buffered.start(i)<=v.currentTime+1)buf=Math.max(buf,v.buffered.end(i)-v.currentTime);
+      var p=buf/8;
+      if(d){if(base===null)base=v&&v.currentTime>1?d.bytes:0;p=Math.max(p,(d.bytes-base)/8388608)}
+      max=Math.max(max,Math.min(99,Math.round(p*100)));
+      if(!box){box=document.createElement('div');box.style.cssText='position:absolute;left:12px;right:12px;bottom:70px;z-index:8;background:rgba(8,7,30,.92);border:1px solid rgba(244,213,141,.35);border-radius:12px;padding:8px 12px;font-size:13px;color:#fff;pointer-events:none';box.innerHTML='<span></span><progress max="100" style="width:100%;display:block;margin-top:4px"></progress>';$('host').appendChild(box)}
+      else if(!box.isConnected)$('host').appendChild(box);
+      var s=Math.round((Date.now()-t0)/1000),txt='Carregando: '+max+'% (estimativa) · '+s+'s';
+      if(d){txt+=' · '+Math.round(d.vel/1024)+' KB/s · peers: '+d.peers;if(s>20&&!d.bytes)txt+=' · sem dados, tente outra fonte'}
+      box.firstChild.textContent=txt;box.lastChild.value=max;
+    });
+  },1000);
+})();
 
 function parseVideo(u){
   u=(u||'').trim();if(!u)return null;
@@ -6375,10 +6403,12 @@ function card(a,type,it){var b=el('button','st-card');b.type='button';
  b.onclick=function(){detalhe(a,type,it)};g('stGrid').appendChild(b);
  if(type!=='series'){var n=ger;fila.push(function(){if(n!==ger)return Promise.resolve();return info(a,type,it.id).then(function(i){c.r=Object.assign({},base,i.r);selos(tg,c.r,true);filtra()})});roda()}
  filtra()}
+function nota(s){var t=[s.name,s.title,s.description].join(' '),seeds=+((t.match(/(?:👤|seeds?:?)\s*(\d+)/i)||[])[1]||0),gb=+((t.match(/([\d.]+)\s*GB/i)||[])[1]||0);
+ return (s.url?10000:0)+Math.min(seeds,500)*10-gb*100-(/2160p|\b4k\b/i.test(t)?2000:0)}
 function opcoes(a,type,id,box){box.textContent='Procurando fontes…';info(a,type,id).then(function(i){box.textContent='';
  if(i.osub)box.appendChild(el('div','hint','Há legenda em português no OpenSubtitles (pode não estar sincronizada com todas as fontes).'));
  if(!i.op.length)box.appendChild(el('div','hint',i.falhou?'O addon não respondeu. Feche e tente de novo.':'Nenhuma fonte encontrada.'));
- i.op.forEach(function(o){var b=el('button','ghost sm st-op','▶ '+nomeAddon(o.a)+' · '+((o.s.name||'')+'\n'+(o.s.title||o.s.description||'')).replace(/mico.?le[aã]o( dublado)?/gi,'Acervo Digital'));b.type='button';var tg=el('div','st-tags');selos(tg,o.r,true);b.appendChild(tg);b.onclick=function(){play(o.s)};box.appendChild(b)})})}
+ i.op.slice().sort(function(x,y){return nota(y.s)-nota(x.s)}).forEach(function(o,n){var b=el('button','ghost sm st-op',(n===0&&i.op.length>1?'⚡ Provável mais rápida\n':'')+'▶ '+nomeAddon(o.a)+' · '+((o.s.name||'')+'\n'+(o.s.title||o.s.description||'')).replace(/mico.?le[aã]o( dublado)?/gi,'Acervo Digital'));b.type='button';var tg=el('div','st-tags');selos(tg,o.r,true);b.appendChild(tg);b.onclick=function(){play(o.s)};box.appendChild(b)})})}
 function detalhe(a,type,it){var D=g('stDet');D.textContent='';D.classList.remove('hide');
  var x=el('button','ghost sm','✕ Fechar');x.type='button';x.onclick=function(){D.classList.add('hide')};D.appendChild(x);D.appendChild(el('h3','',it.name));
  if(it.description)D.appendChild(el('div','hint',it.description));var box=el('div');D.appendChild(box);D.scrollIntoView({block:'nearest'});
