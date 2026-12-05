@@ -6638,6 +6638,18 @@ function aba(net){tv.className=net?'ghost sm':'btn-gold sm';tn.className=net?'bt
 tv.onclick=function(){aba(false)};tn.onclick=function(){aba(true)};aba(false);
 })();
 </script>
+<script>
+/* no fim da rolagem da aba Streaming, a roda do mouse continua rolando a página */
+(function(){var p=document.getElementById('pStr');if(!p)return;
+function pode(e,d){var o=getComputedStyle(e).overflowY;if(o!=='auto'&&o!=='scroll')return false;return d<0?e.scrollTop>0:e.scrollTop+e.clientHeight<e.scrollHeight-1}
+p.addEventListener('wheel',function(ev){var d=ev.deltaY;if(!d||ev.ctrlKey||ev.target.tagName==='SELECT')return;
+ var e=ev.target,dentro=true;
+ for(;e&&e!==document.body&&e!==document.documentElement;e=e.parentElement){if(pode(e,d)){if(dentro)return;break}if(e===p)dentro=false}
+ if(ev.deltaMode===1)d*=40;else if(ev.deltaMode===2)d*=innerHeight;
+ ev.preventDefault();
+ if(e&&e!==document.body&&e!==document.documentElement)e.scrollTop+=d;else window.scrollBy({top:d,behavior:'instant'})
+},{passive:false})})();
+</script>
 </body>
 </html>
 
