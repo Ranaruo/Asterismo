@@ -652,6 +652,7 @@ html.mob #mgGate{display:none!important}
         <div class="card">
           <div class="tabs" id="srcTabs">
             <button data-p="pAcv" class="on" data-i="film">Acervo</button>
+            <button data-p="pCat" data-i="film">Domínio público</button>
             <button data-p="pLink" data-i="link">Link</button>
             <button data-p="pPc" data-i="folder-open">Do meu PC</button>
             <button data-p="pTab" data-i="monitor">Tela / câmera</button>
@@ -662,6 +663,12 @@ html.mob #mgGate{display:none!important}
           <div class="pane" id="pAcv">
             <div class="urlbar"><input id="acvQ" type="text" placeholder="Procurar no acervo…"><button class="gold" id="acvAdd" data-i="plus">Adicionar vídeo</button></div>
             <div id="acvList" class="acvlist"><div class="hint">Abrindo o acervo…</div></div>
+          </div>
+          <div class="pane hide" id="pCat">
+            <div class="urlbar"><input id="catQ" type="search" placeholder="Pesquisar filme em domínio público…"><button type="button" class="gold" id="catGo">Pesquisar</button></div>
+            <div class="hint" id="catSt"></div>
+            <div id="catGrid"></div>
+            <div id="catDet"></div>
           </div>
           <div class="pane hide" id="pLink">
             <div class="urlbar"><input id="url" type="text" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" inputmode="url" placeholder="Cole aqui: YouTube, Spotify, .mp4 ou magnet:?"><button id="urlGo">▶ Pôr na sala</button></div>
@@ -6329,6 +6336,28 @@ var g=function(i){return document.getElementById(i)},tv=g('tabVid'),tn=g('tabNet
 function aba(net){tv.className=net?'ghost sm':'btn-gold sm';tn.className=net?'btn-gold sm':'ghost sm';g('vidAud').style.display=net?'none':'';
 [g('autoDubQ').parentNode,g('autoDubSt'),g('autoDubList')].forEach(function(e){e.style.display=net?'':'none'})}
 tv.onclick=function(){aba(false)};tn.onclick=function(){aba(true)};aba(false);
+})();
+</script>
+<style>
+#catGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;max-height:520px;overflow:auto;margin-top:10px}
+#catGrid button{display:block;padding:8px;text-align:left;background:rgba(255,255,255,.05);color:var(--text);border-radius:12px;white-space:normal}
+#catGrid img,#catDet img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;display:block;margin-bottom:6px}
+#catDet{margin-top:12px}#catDet img{max-width:150px}
+.catTag{display:inline-block;font-size:11px;border:1px solid var(--gold);color:var(--gold);border-radius:99px;padding:1px 8px;margin:4px 4px 0 0}
+</style>
+<script>
+(function(){
+var B='https://caching.stremio.net/publicdomainmovies.now.sh',g=function(i){return document.getElementById(i)},n=0,loaded=false;
+function get(p){return fetch(B+p).then(function(r){if(!r.ok)throw 0;return r.json()})}
+function el(t,txt,box,cls){var e=document.createElement(t);if(txt)e.textContent=txt;if(cls)e.className=cls;box.appendChild(e);return e}
+function img(m,box){if(!/^https:/.test(m.poster||''))return;var i=el('img','',box);i.loading='lazy';i.alt=m.name;i.src=m.poster}
+function tags(t,box){var d=/dublad|dual/i.test(t),l=/legendad|subbed|pt-?br sub/i.test(t);el('span',d?'Dublado / dual':'Dublagem: não informada',box,'catTag');el('span',l?'Legendado':'Legenda: não informada',box,'catTag')}
+function det(m){var D=g('catDet');D.textContent='';img(m,D);el('h3',m.name+(m.releaseInfo?' ('+m.releaseInfo+')':''),D);el('div',m.description||'',D,'hint');var S=el('div','Procurando versões…',D);
+get('/stream/movie/'+encodeURIComponent(m.id)+'.json').then(function(d){S.textContent='';if(!(d.streams||[]).length)S.textContent='Nenhuma versão encontrada.';(d.streams||[]).forEach(function(x){if(!x.infoHash)return;var r=el('div','',S),b=el('button','▶ '+(x.name||'')+' '+(x.title||''),r,'ghost sm');b.type='button';tags((x.name||'')+' '+(x.title||''),r);b.onclick=function(){g('url').value='magnet:?xt=urn:btih:'+x.infoHash+(Number.isInteger(x.fileIdx)?'&x.idx='+x.fileIdx:'');g('urlGo').click()}})}).catch(function(){S.textContent='Não foi possível carregar as versões.'});D.scrollIntoView({block:'nearest'})}
+function load(){var q=g('catQ').value.trim(),my=++n;loaded=true;g('catSt').textContent='Carregando…';g('catGrid').textContent='';g('catDet').textContent='';
+get('/catalog/movie/publicdomainmovies'+(q?'/search='+encodeURIComponent(q):'')+'.json').then(function(d){if(my!==n)return;var L=d.metas||[];g('catSt').textContent=L.length?L.length+' obras':'Nada encontrado.';L.forEach(function(m){var b=el('button','',g('catGrid'));b.type='button';img(m,b);el('div',m.name,b);el('div',m.releaseInfo||'',b,'hint');b.onclick=function(){det(m)}})}).catch(function(){if(my===n){loaded=false;g('catSt').textContent='Não foi possível abrir o catálogo.'}})}
+g('catGo').onclick=load;g('catQ').onkeydown=function(e){if(e.key==='Enter')load()};
+document.querySelector('#srcTabs button[data-p="pCat"]').addEventListener('click',function(){if(!loaded)load()});
 })();
 </script>
 </body>
