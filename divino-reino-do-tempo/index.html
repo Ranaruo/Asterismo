@@ -2781,7 +2781,7 @@ $('tabBtn').onclick=function(){
   if(!navigator.mediaDevices||!navigator.mediaDevices.getDisplayMedia){toast('Isso só funciona no Chrome ou Edge do computador.');return}
   if(!window.RTCPeerConnection){toast('Seu navegador não suporta transmissão.');return}
   var ccx=null;try{if(window.CaptureController)ccx=new CaptureController()}catch(e){}
-  var opt={video:{frameRate:{ideal:30},height:{ideal:1080}},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false},preferCurrentTab:false,selfBrowserSurface:'exclude',surfaceSwitching:'include',systemAudio:'include'};if(ccx)opt.controller=ccx;
+  var opt={video:{frameRate:{ideal:30},height:{ideal:1080},displaySurface:'window'},audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,restrictOwnAudio:true},windowAudio:'window',preferCurrentTab:false,selfBrowserSurface:'exclude',surfaceSwitching:'include',systemAudio:'include'};if(ccx)opt.controller=ccx;
   navigator.mediaDevices.getDisplayMedia(opt).then(function(ms){
     /* continua aqui na Sala em vez de pular pra aba escolhida */
     try{if(ccx&&ms.getVideoTracks()[0].getSettings().displaySurface!=='monitor')ccx.setFocusBehavior('no-focus-change')}catch(e){}
