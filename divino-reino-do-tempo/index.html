@@ -2058,6 +2058,7 @@ function makeMagnet(magnetUri,host){
     if(wrapper.destroyed){try{inner.destroy()}catch(e){}return}
     wrapper.inner=inner;wrapper.kind=inner.kind;
     /* o <video> é criado depois: ler sempre o atual, senão a sala e o botão não o enxergam */
+    Object.defineProperty(wrapper,'ready',{configurable:true,get:function(){return !!(wrapper.inner&&wrapper.inner.ready)}});
     Object.defineProperty(wrapper,'el',{configurable:true,get:function(){return wrapper.inner?wrapper.inner.el:null}});
     if(wrapper.pendingSeek!=null)inner.seek(wrapper.pendingSeek);
     wrapper.q.splice(0).forEach(function(fn){inner.whenReady(fn)});
