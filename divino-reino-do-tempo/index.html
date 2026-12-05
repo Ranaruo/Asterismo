@@ -3188,6 +3188,27 @@ function assSync(x){
     });
   }).catch(function(e){console.warn('ass',e);x.assFail=true;assBusy=false});
 }
+/* o computador lê a legenda de dentro do vídeo e manda as falas prontas pro celular/tablet da sala */
+function juntaFalas(m){
+  if(!/^int:/.test(m.id||'')||!Array.isArray(m.cues))return;
+  var x=subs.filter(function(y){return y.id===m.id})[0],novo=!x;
+  if(novo)x={id:m.id,label:String(m.label||'Legenda (do vídeo)'),cues:[],mine:false};
+  var tem=falas(x),n=0;m.cues.forEach(function(c){if(c&&!tem[c[0]+'|'+c[2]]){tem[c[0]+'|'+c[2]]=1;x.cues.push(c);n++}});
+  if(n)x.cues.sort(function(a,b){return a[0]-b[0]});
+  if(novo&&n)addSub(x,false);
+}
+var enviadas={},envioSala='';
+setInterval(function(){
+  if(MOBILE||!ch||!cur)return;
+  var p=peers();if(p.length<2)return;
+  var sala=p.join();if(sala!==envioSala){envioSala=sala;enviadas={}}
+  var t=cur.time();
+  subs.filter(function(x){return /^int:/.test(x.id)}).forEach(function(x){
+    var ja=enviadas[x.id]||(enviadas[x.id]={}),lote=[],len=0;
+    for(var i=0;i<x.cues.length&&len<30000;i++){var c=x.cues[i],k=c[0]+'|'+c[2];if(!ja[k]&&c[1]>t-10&&c[0]<t+180){ja[k]=1;lote.push(c);len+=JSON.stringify(c).length}}
+    if(lote.length)send({t:'subx',id:x.id,label:x.label,cues:lote});
+  });
+},4000);
 function clearSubTxt(){$('subtxt').textContent='';$('subtop').textContent='';$('subtxt').setAttribute('data-t','');}
 function bgr2rgb(h){h=('000000'+h).slice(-6);return '#'+h.slice(4,6)+h.slice(2,4)+h.slice(0,2)}
 // transforma o texto (com marcas <i>, {\i1}, \an8 etc.) em linhas de trechos estilizados
@@ -3230,9 +3251,11 @@ setInterval(function(){
   if(!cur||!subSel){assSync(null);if(box.firstChild||top.firstChild)clearSubTxt();return}
   var x=null;for(var i=0;i<subs.length;i++)if(subs[i].id===subSel){x=subs[i];break}
   if(!x){clearSubTxt();return}
-  assSync(x);if(assOn&&assOn.sub===x.id){if(box.firstChild||top.firstChild)clearSubTxt();return}
+  assSync(x);var des=assOn&&assOn.sub===x.id?assOn:null;
+  /* reserva: com a estilizada ligada, mostra em texto simples só a fala que ela ainda não recebeu */
+  if(des&&!des.tem){if(box.firstChild||top.firstChild)clearSubTxt();return}
   var t=cur.time(),act=[],k;
-  for(k=0;k<x.cues.length;k++){var c=x.cues[k];if(t>=c[0]&&t<=c[1])act.push(c[2]);else if(c[0]>t+60&&x.cues[0][0]<=c[0])break}
+  for(k=0;k<x.cues.length;k++){var c=x.cues[k];if(t>=c[0]&&t<=c[1]){if(!des||!des.tem[c[0]+'|'+c[2]])act.push(c[2])}else if(c[0]>t+60&&x.cues[0][0]<=c[0])break}
   var sig=act.join('\u0001');
   if(box.getAttribute('data-t')!==sig){
     box.setAttribute('data-t',sig);box.textContent='';top.textContent='';
@@ -3315,6 +3338,7 @@ function onMsg(m){
   else if(m.t==='vote'){var pp=polls[m.id];if(pp&&m.i>=0&&m.i<pp.o.length&&!(pp.fim&&Date.now()>pp.fim+3000)&&!pp.fechada&&(pp.troca||pp.v[m.from]==null)){pp.v[m.from]=m.i;pollDraw(m.id)}}
   else if(m.t==='pollfim'){var pq=polls[m.id];if(pq&&pq.dono===m.from){pq.fechada=true;pollDraw(m.id)}}
   else if(m.t==='chat'){chatLine(m.name||'?',m.text,false,m.from);plim();if(/^\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}]*$/u.test(m.text||''))floatEmo(m.text)}
+  else if(m.t==='subx'){if(MOBILE&&(!m.to||m.to===me.id))juntaFalas(m)}
   else if(m.t==='sub'){
     if(m.to&&m.to!==me.id)return;
     if(!m.id||!m.cues)return;
