@@ -1211,6 +1211,14 @@ function makeFile(url,host){
   else startDirect(url);
 
   host.appendChild(v);
+  if(/\.mkv(\?|#|$)/i.test(unwrapProxiedUrl(url))||/\.mkv$/i.test(fileLabel(url))){
+    var genL=loadGen,vivoL=function(){return !o.destroyed&&genL===loadGen};
+    v.addEventListener('playing',function(){
+      var tentar=function(src){return fetch(src,{headers:{Range:'bytes=0-1'}}).then(function(r){var m=/\/(\d+)\s*$/.exec(r.headers.get('Content-Range')||'');if(r.status!==206||!m)throw 0;return {u:src,n:+m[1]}})};
+      var direto=curSrc;
+      tentar(direto).catch(function(){if(isProxiedUrl(direto))throw 0;return tentar(proxyMediaUrl(direto))}).then(function(a){if(vivoL())legendaInterna(a.u,a.n,'int:url:'+genL,function(){return v},vivoL)}).catch(function(){});
+    },{once:true});
+  }
   v.addEventListener('ended',function(){ended()});
   v.addEventListener('waiting',function(){if(!o.destroyed&&cur&&cur.el===v&&!v.seeking)onStall()});
   var retries=0;
@@ -2145,6 +2153,12 @@ function legendaInterna(url,tam,id,video,vivo){
     toast('Lendo a legenda de dentro do vídeo…',4000);
     var x={id:id,label:'🎞 '+(pts[0]?'Português':(t.lang||'Legenda'))+' (do vídeo)'+(t.name?' – '+t.name:''),cues:[],mine:false},vistos={},posto=false,todos=[],vistosF={};
     if(/ASS|SSA/.test(t.codec)){x.fontFiles=[];x.assVer=0}
+    if(x.fontFiles)setTimeout(async function(){
+      var fl=(info.attachments||[]).filter(MKV.isFont).slice(0,40),fontes=[];
+      for(var fi=0;fi<fl.length&&vivo();fi++){try{var r=await fetch(url,{headers:{Range:'bytes='+fl[fi].off+'-'+(fl[fi].off+fl[fi].len-1)}});if(r.status===206)fontes.push(await r.blob());else if(r.body)r.body.cancel()}catch(e){}}
+      if(!vivo()||!fontes.length)return;
+      x.fontFiles=fontes;if(assOn&&assOn.sub===x.id){try{assOn.inst.destroy()}catch(e){}assOn=null}
+    },5000);
     var inicio=info.firstCluster,primeiro=info.firstCluster,falhas=0,indice=null;
     while(vivo()){
       var pular=null,desde=null,n=0;

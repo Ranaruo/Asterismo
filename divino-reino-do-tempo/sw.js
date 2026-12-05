@@ -1,7 +1,7 @@
 /* Divino Reino do Tempo — service worker: deixa instalar como app e carrega rápido em internet lenta.
    Páginas (HTML) sempre vêm da internet (nada de versão velha presa).
    Arquivos fixos (scripts, estilos, ícones, motor de legenda) ficam guardados e são atualizados em segundo plano. */
-const CACHE = 'divino-v42';
+const CACHE = 'divino-v43';
 const ICONS = ['estrela-32.png', 'estrela-192.png', 'estrela-512.png', 'app-192-maskable.png', 'app-512-maskable.png', 'apple-touch-icon.png'];
 self.addEventListener('install', (e) => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then((c) => c.addAll(ICONS)).catch(() => {})); });
 self.addEventListener('activate', (e) => { e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())); });
