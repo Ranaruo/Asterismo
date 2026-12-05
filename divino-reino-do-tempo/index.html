@@ -1145,13 +1145,13 @@ function makeFile(url,host){
     var dubIdx=-1,origIdx=-1;
     for(var j=0;j<tracks.length;j++){
       var lb=(tracks[j].lang||'')+' '+(tracks[j].name||'');
-      if(dubIdx<0&&/(^|[^a-z])(por|pt|pt[ ._-]?br|pob)([^a-z]|$)|dublado|portugu/i.test(lb))dubIdx=j;
+      if(dubIdx<0&&/brazil|brasil|(^|[^a-z])(por|pt|pt[ ._-]?br|ptbr|pob|bra)([^a-z]|$)|dublado|portugu|🇧🇷|🇵🇹/i.test(lb))dubIdx=j;
       else if(origIdx<0)origIdx=j;
     }
     if(dubIdx>=0&&origIdx>=0){
       var noDub=(autoIdx>=0?autoIdx:hl.audioTrack)===dubIdx;
       var rotB=function(){$('bLang').innerHTML=DV.icon('headphones')+'<span>'+(noDub?'Dublado':'Legendado')+'</span>';$('bLang').title='Trocar o áudio (só para você)'};
-      setAlt(true);rotB();hlsTroca=true;
+      window.mgRot=function(){noDub=hl?hl.audioTrack===dubIdx:noDub;rotB()};setAlt(true);rotB();hlsTroca=true;
       window.mgTroca=function(){
         if(!hl)return;
         noDub=!noDub;
@@ -1178,6 +1178,7 @@ function makeFile(url,host){
       hl=new H({enableWorker:true,lowLatencyMode:false,startLevel:-1});
       hl.on(H.Events.MANIFEST_PARSED,function(){setupHlsAudio();if(want)o.play()});
       hl.on(H.Events.AUDIO_TRACKS_UPDATED,function(){setupHlsAudio()});
+      hl.on(H.Events.AUDIO_TRACK_SWITCHED,function(){if(hlsTroca&&window.mgTroca&&window.mgRot)window.mgRot()});
       hl.on(H.Events.ERROR,function(e,d){
         if(!d.fatal||o.destroyed)return;
         if(d.type===H.ErrorTypes.MEDIA_ERROR){hl.recoverMediaError();return}
@@ -1914,9 +1915,9 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
       pref.some(function(re){auto=L.filter(function(f){return re.test(f.lang||'')||re.test(f.title||'')})[0]||null;return !!auto});
       if(!auto)auto=L[0]||null;
       if(auto)setTimeout(function(){var b=box.children[L.indexOf(auto)+1];if(o.destroyed||o.mgIdx!==idx||!b)return;b.click()},0);
-      var dub=L.filter(function(f){return /^(por|pt)/i.test(f.lang)})[0],outro=L.filter(function(f){return f!==dub&&/^(jpn|ja)/i.test(f.lang)})[0]||L.filter(function(f){return f!==dub})[0];
-      if(dub&&outro){var noDub=false,rotB=function(){$('bLang').innerHTML=DV.icon('headphones')+'<span>'+(noDub?'Dublado':'Legendado')+'</span>';$('bLang').title='Trocar o áudio (só para você)'};
-        setAlt(true);rotB();
+      var ehPt=function(f){return /brazil|brasil|(^|[^a-z])(por|pt|pt[ ._-]?br|ptbr|pob|bra)([^a-z]|$)|dublado|portugu|🇧🇷|🇵🇹/i.test((f.lang||'')+' '+(f.title||''))},dub=(auto&&ehPt(auto)?auto:L.filter(ehPt)[0]),outro=L.filter(function(f){return f!==dub&&/^(jpn|ja)/i.test(f.lang)})[0]||L.filter(function(f){return f!==dub})[0];
+      if(dub&&outro){var noDub=auto===dub,rotB=function(){$('bLang').innerHTML=DV.icon('headphones')+'<span>'+(noDub?'Dublado':'Legendado')+'</span>';$('bLang').title='Trocar o áudio (só para você)'};
+        window.mgRot=rotB;setTimeout(function(){[].filter.call(box.children,function(c){return c.tagName==='BUTTON'}).forEach(function(c,i){var f=L[i?i-1:0];c.addEventListener('click',function(){noDub=!!f&&ehPt(f);rotB()})})},0);setAlt(true);rotB();
         window.mgTroca=function(){noDub=!noDub;var alvo=noDub?dub:outro,n=L.indexOf(alvo)+1;if(box.children[n])box.children[n].click();rotB()};}
       var N={por:'Português',jpn:'Japonês',eng:'Inglês',spa:'Espanhol',fre:'Francês',ger:'Alemão',ita:'Italiano',kor:'Coreano',chi:'Chinês'};
       L.forEach(function(f){bt((N[f.lang]||f.lang||('Faixa '+(f.a+1)))+(f.title?' · '+f.title:'')+' ('+f.codec+')',function(){window.mgIdioma=idiCod(f.lang)||idiCod(f.title)||f.lang;if(window.mgElAuto)window.mgElAuto();auOn(idx,f.a)})});
@@ -2829,6 +2830,7 @@ function extrairAudioSob(){
 function setAlt(v){altAvail=!!v;updLang()}
 function updLang(){
   var b=$('bLang');b.classList.toggle('hide',!altAvail);
+  if(altAvail&&window.mgTroca&&window.mgRot){window.mgRot();return}
   var sh=innerWidth<700,nm=origIdioma&&NOME_IDI[lang==='dub'?dubIdioma:origIdioma];
   b.innerHTML=DV.icon('headphones')+'<span>'+(nm?(sh?nm.slice(0,3):'Áudio: '+nm):(lang==='dub'?(sh?'Dub':'Dublado'):(sh?'Leg':'Legendado')))+'</span>';
   if(nm)b.title='Trocar pro áudio em '+NOME_IDI[lang==='dub'?origIdioma:dubIdioma];
