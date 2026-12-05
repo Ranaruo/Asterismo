@@ -1644,6 +1644,8 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
     var vids=files.filter(function(f){return /\.(mp4|mkv|webm|m4v|mov|avi|ogv)$/i.test(f.path||'')}).sort(function(a,b){return String(a.path).localeCompare(String(b.path),undefined,{numeric:true})});
     var sfs=files.filter(function(f){return /\.(srt|vtt|ass|ssa)$/i.test(f.path||'')});
     /* carrega legendas que vieram dentro do torrent direto da ponte */
+    /* legendas só depois que o vídeo começa (ou em 15 s), pra não disputar o início */
+    var legFeito=false,legendas=function(){if(legFeito||o.destroyed||gen!==loadGen)return;legFeito=true;
     sfs.slice(0,10).forEach(function(sf){
       var sn=String(sf.path||'').split('/').pop();
       fetchTO(srv+'/stream/'+encodeURIComponent(sn)+'?link='+encodeURIComponent(o.mgHash)+'&index='+sf.id+'&play',null,10000)
@@ -1654,6 +1656,8 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
           if(cues.length)addSub({id:'ts:'+o.mgHash+':'+sf.id,label:'🧲 '+sn.replace(/\.(srt|vtt|ass|ssa)$/i,''),cues:cues,mine:false,ass:/\.(ass|ssa)$/i.test(sn)?txt:null},false);
         }).catch(function(){});
     });
+    };
+    host.addEventListener('playing',legendas,{capture:true,once:true});setTimeout(legendas,15000);
     if(!vids.length){st.textContent='⚠ Nenhum arquivo de vídeo encontrado neste torrent.';return}
     o.mgFiles=vids;
     var chosen=(mgReqIdx!=null&&vids.filter(function(x){return x.id===mgReqIdx})[0])||vids[0];
