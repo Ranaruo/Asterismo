@@ -1390,7 +1390,7 @@ function makeMagnetCloud(magnetUri,host,info,srvUrl){
 /* baixa em 6 partes ao mesmo tempo (pedidos Range), em ordem; se a ponte não aceitar, cai no download simples */
 function mgParalelo(url,total,prog,parou){
   if(!total)return Promise.reject(new Error('sem tamanho'));
-  var T=8*1048576,n=Math.ceil(total/T),parts=new Array(n),prox=0,feito=0,falhou=false;
+  var T=4*1048576,n=Math.ceil(total/T),parts=new Array(n),prox=0,feito=0,falhou=false;
   function mostra(){prog((feito/total*100).toFixed(1)+'% · '+(feito/1048576).toFixed(1)+' de '+(total/1048576).toFixed(0)+' MB')}
   function parte(i,tent){
     var meu=0;
@@ -1413,7 +1413,7 @@ function mgParalelo(url,total,prog,parou){
     if(prox>=n)return Promise.resolve();
     return parte(prox++,0).then(fila);
   }
-  var w=[];for(var k=0;k<6;k++)w.push(fila());
+  var w=[];for(var k=0;k<16;k++)w.push(fila());
   return Promise.all(w).then(function(){return new Blob(parts)},function(e){falhou=true;throw e});
 }
 /* streaming acima de 4 GB: escolhe o áudio fixo (só funciona se o navegador expuser v.audioTracks) */
