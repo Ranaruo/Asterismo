@@ -1772,7 +1772,9 @@ function legendaInterna(url,tam,id,video,vivo){
     var rot=function(t){return (t.lang||'')+' '+(t.name||'')};
     var br=function(t){return /pt-?br|brazil|brasil|\bpob\b/i.test(rot(t))?1:0};
     var pts=subsT.filter(function(t){return br(t)||/^(por|pt)\b/i.test(t.lang||'')||isPt(t.name)}).sort(function(a,b){return br(b)-br(a)||(/sign|forced|for[cç]ad/i.test(a.name)?1:0)-(/sign|forced|for[cç]ad/i.test(b.name)?1:0)});
-    var t=pts[0];if(!t||info.firstCluster<0)return;
+    var t=pts[0];
+    if(!t||info.firstCluster<0){toast('Legenda do vídeo: nenhuma faixa de texto em português. Faixas: '+(info.tracks.filter(function(y){return y.type===17}).map(function(y){return (y.lang||'?')+' '+y.codec.replace('S_','')}).join(', ')||'nenhuma'),12000);return}
+    toast('Lendo a legenda de dentro do vídeo…',4000);
     var x={id:id,label:'🎞 Português (do vídeo)'+(t.name?' – '+t.name:''),cues:[],mine:false},vistos={},posto=false;
     var inicio=info.firstCluster,primeiro=info.firstCluster;
     while(vivo()){
@@ -1802,7 +1804,7 @@ function legendaInterna(url,tam,id,video,vivo){
       inicio=pular>0?await acharCluster(Math.max(primeiro,Math.floor(tam*pular))):primeiro;
       if(inicio<0)inicio=primeiro;
     }
-  })().catch(function(e){if(vivo())console.warn('legenda interna:',e.message)});
+  })().catch(function(e){if(vivo()){console.warn('legenda interna:',e.message);toast('Não consegui ler a legenda do vídeo: '+e.message,12000)}});
 }
 
 /* mais trackers = mais peers encontrados logo no inicio */
@@ -5386,6 +5388,7 @@ DV.on('cfg',function(k){if(k==='xray')xrayUpd()});
         var id='web:'+it.key+(sfx||'');
         var lbl='🌐 '+it.langLabel+(sfx?'→PT-BR':'')+(it.exact?' ★':'')+' · '+it.name.replace(/\.(srt|vtt|ass|ssa)$/i,'').slice(0,42);
         var obj={id:id,label:lbl,cues:finalCues,mine:true,ass:finalAss};
+        if(silencioso&&(subUserPick||subs.some(function(s){return /^int:/.test(s.id)}))){addSub(obj,false);return}
         addSub(obj,true);subSel=obj.id;$('subSel').value=obj.id;subUserPick=!silencioso;clearSubTxt();
         if(ch&&!silencioso)shareSub(obj);
         renderAutoSubList();
@@ -5778,7 +5781,9 @@ DV.on('cfg',function(k){if(k==='xray')xrayUpd()});
         /* se não há nenhuma legenda em português carregada ainda, aplica a melhor PT-BR automaticamente! */
         var jaTemPt=subs.some(function(s){return isPt(s.label)});
         if(!manual&&!jaTemPt&&pts.length&&DV.cfg('subOn')){
-          aplicarLegendaWeb(pts[0],true,false).catch(function(){});
+          /* magnet .mkv na ponte: dá 30 s pra legenda de dentro do vídeo aparecer antes de usar a da internet */
+          var daNet=function(){if(g===autoGen&&!subs.some(function(s){return /^int:/.test(s.id)}))aplicarLegendaWeb(pts[0],true,false).catch(function(){})};
+          if(cur&&cur.isMagnet&&cur.inner&&cur.inner.isTorrServer)setTimeout(daNet,30000);else daNet();
         }
       });
     }).catch(function(){if(g===autoGen){autoBusy=false;$('autoSubSt').textContent='Erro ao consultar as fontes de legenda. Tente de novo.'}});
