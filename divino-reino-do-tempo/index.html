@@ -1408,6 +1408,16 @@ function makeMagnetP2P(magnetUri,host,info){
     if(o.destroyed||gen!==loadGen)return;
     allFiles.forEach(function(f){if(f!==file&&typeof f.deselect==='function')try{f.deselect()}catch(e){}});
     if(typeof file.select==='function')try{file.select()}catch(e){}
+    /* baixa apenas as legendas em português deste vídeo */
+    var vids=allFiles.filter(function(f){return /\.(mp4|webm|m4v|mov|mkv|ogv)$/i.test(f.name)});
+    legendasPt(allFiles.filter(function(f){return /\.(srt|vtt|ass|ssa)$/i.test(f.name)}),file.path||file.name,vids.length).forEach(function(sf){
+      sf.getBuffer(function(er,buf){
+        if(er||!buf||o.destroyed)return;
+        var txt=decodeText(buf.buffer?buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.byteLength):buf);
+        var cues=parseSubs(txt,sf.name);
+        if(cues.length)addSub({id:'mg:'+sf.name,label:'🧲 '+sf.name.replace(/\.(srt|vtt|ass|ssa)$/i,''),cues:cues,mine:false,ass:/\.(ass|ssa)$/i.test(sf.name)?txt:null},false);
+      });
+    });
     if(o.blobUrl){try{URL.revokeObjectURL(o.blobUrl)}catch(e){}o.blobUrl=null}
     o.ready=false;
     nowLabel=file.name.replace(/\.[^.]+$/,'');ui();
@@ -1472,15 +1482,6 @@ function makeMagnetP2P(magnetUri,host,info){
       var files=torrent.files||[];
       var vidFiles=files.filter(function(f){return /\.(mp4|webm|m4v|mov|mkv|ogv)$/i.test(f.name)}).sort(function(a,b){return a.name.localeCompare(b.name,undefined,{numeric:true})});
       var subFiles=files.filter(function(f){return /\.(srt|vtt|ass|ssa)$/i.test(f.name)});
-      /* carrega legendas que já vieram dentro do torrent */
-      subFiles.slice(0,8).forEach(function(sf){
-        sf.getBuffer(function(er,buf){
-          if(er||!buf||o.destroyed)return;
-          var txt=decodeText(buf.buffer?buf.buffer.slice(buf.byteOffset,buf.byteOffset+buf.byteLength):buf);
-          var cues=parseSubs(txt,sf.name);
-          if(cues.length)addSub({id:'mg:'+sf.name,label:'🧲 '+sf.name.replace(/\.(srt|vtt|ass|ssa)$/i,''),cues:cues,mine:false,ass:/\.(ass|ssa)$/i.test(sf.name)?txt:null},false);
-        });
-      });
       if(!vidFiles.length){
         st.textContent='⚠ Nenhum arquivo de vídeo compatível encontrado neste magnet.';
         return;
@@ -1645,8 +1646,9 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
     var sfs=files.filter(function(f){return /\.(srt|vtt|ass|ssa)$/i.test(f.path||'')});
     /* carrega legendas que vieram dentro do torrent direto da ponte */
     /* legendas só depois que o vídeo começa (ou em 15 s), pra não disputar o início */
-    var legFeito=false,legendas=function(){if(legFeito||o.destroyed||gen!==loadGen)return;legFeito=true;
-    sfs.slice(0,10).forEach(function(sf){
+    var legFeitas={},legendas=function(){if(o.destroyed||gen!==loadGen||o.mgIdx==null||legFeitas[o.mgIdx])return;legFeitas[o.mgIdx]=true;
+    var vid=vids.filter(function(x){return x.id===o.mgIdx})[0];if(!vid)return;
+    legendasPt(sfs,String(vid.path||''),vids.length).forEach(function(sf){
       var sn=String(sf.path||'').split('/').pop();
       fetchTO(srv+'/stream/'+encodeURIComponent(sn)+'?link='+encodeURIComponent(o.mgHash)+'&index='+sf.id+'&play',null,10000)
         .then(function(r){return r.ok?r.arrayBuffer():null})
@@ -1657,7 +1659,7 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
         }).catch(function(){});
     });
     };
-    host.addEventListener('playing',legendas,{capture:true,once:true});setTimeout(legendas,15000);
+    host.addEventListener('playing',legendas,{capture:true});setTimeout(legendas,15000);
     if(!vids.length){st.textContent='⚠ Nenhum arquivo de vídeo encontrado neste torrent.';return}
     o.mgFiles=vids;
     var chosen=(mgReqIdx!=null&&vids.filter(function(x){return x.id===mgReqIdx})[0])||vids[0];
@@ -1717,6 +1719,18 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
     host.textContent='';
   };
   return o;
+}
+
+/* só legendas em português (PT-BR primeiro) e só as do vídeo escolhido */
+function legendasPt(subs,videoPath,qtdVideos){
+  var nome=function(f){return String(f.path||f.name||'')};
+  var base=function(p){return p.split('/').pop().replace(/\.[^.]+$/,'').toLowerCase()};
+  var epDe=function(p){var m=p.split('/').pop().match(/s(\d{1,2})[ ._-]*e(\d{1,3})|(?:\s-\s|\bep?\.?\s?)(\d{1,3})\b/i);return m?(m[3]?'1x'+(+m[3]):(+m[1])+'x'+(+m[2])):''};
+  var vb=base(videoPath),ve=epDe(videoPath);
+  var doVideo=subs.filter(function(f){return qtdVideos<2||nome(f).toLowerCase().indexOf(vb)>=0||(ve&&epDe(nome(f))===ve)});
+  var br=/(^|[^a-z])(pt[ ._-]?br|pob|brazilian|brasil)([^a-z]|$)/i,pt=/(^|[^a-z])(pt|por|portugu[eê]s[a-z]*)([^a-z]|$)/i;
+  var peso=function(f){var r=nome(f).slice(-120);return br.test(r)?2:pt.test(r)?1:0};
+  return doVideo.filter(peso).sort(function(a,b){return peso(b)-peso(a)}).slice(0,2);
 }
 
 /* mais trackers = mais peers encontrados logo no inicio */
@@ -5108,6 +5122,13 @@ DV.on('cfg',function(k){if(k==='xray')xrayUpd()});
     }).catch(function(){return null});
   }
 
+  /* mesmo título de verdade: "Naruto" não é "Naruto Shippuden" */
+  function mesmaObra(cand,nomes){
+    var limpa=function(t){return normO(String(t||'').replace(/\([^)]*\)/g,' ')).replace(/^(the|a|o) /,'').replace(/ /g,'')};
+    var c=limpa(cand);
+    return !!c&&nomes.some(function(n){return limpa(n)===c});
+  }
+
   /* resolve IMDb ID por múltiplas fontes: TVmaze + Cinemeta (séries e filmes) */
   function findImdb(o,inf){
     var key=chaveObra((inf&&inf.nome)||o.obra,o.temp)+'|'+(o.ep!=null?'s':'m');
@@ -5118,11 +5139,11 @@ DV.on('cfg',function(k){if(k==='xray')xrayUpd()});
     var q0=nomes[0],alvo=normO(q0);
     var ps=[];
     if(inf&&inf.tv)ps.push(fetch('https://api.tvmaze.com/shows/'+inf.tv).then(function(r){return r.ok?r.json():null}).then(function(d){return d&&d.externals&&d.externals.imdb?{id:d.externals.imdb,tipo:'series'}:null}).catch(function(){return null}));
-    ps.push(fetch('https://api.tvmaze.com/singlesearch/shows?q='+encodeURIComponent(q0)).then(function(r){return r.ok?r.json():null}).then(function(d){return d&&d.externals&&d.externals.imdb?{id:d.externals.imdb,tipo:'series'}:null}).catch(function(){return null}));
+    ps.push(fetch('https://api.tvmaze.com/singlesearch/shows?q='+encodeURIComponent(q0)).then(function(r){return r.ok?r.json():null}).then(function(d){return d&&d.externals&&d.externals.imdb&&mesmaObra(d.name,nomes)?{id:d.externals.imdb,tipo:'series'}:null}).catch(function(){return null}));
     ['series','movie'].forEach(function(tp){
       ps.push(fetch('https://v3-cinemeta.strem.io/catalog/'+tp+'/top/search='+encodeURIComponent(q0)+'.json').then(function(r){return r.ok?r.json():null}).then(function(d){
         var ms=(d&&d.metas)||[];if(!ms.length)return null;
-        var hit=ms.filter(function(m){var n=normO(m.name);return n===alvo||n.indexOf(alvo)===0||alvo.indexOf(n)===0})[0]||ms[0];
+        var hit=ms.filter(function(m){return mesmaObra(m.name,nomes)})[0];
         return hit&&/^tt\d+$/.test(hit.id)?{id:hit.id,tipo:tp}:null;
       }).catch(function(){return null}));
     });
@@ -5341,8 +5362,9 @@ DV.on('cfg',function(k){if(k==='xray')xrayUpd()});
 
   /* Procura dublagens e fontes de áudio do que está transmitindo na ordem: 1º Português, 2º Japonês, 3º Inglês */
   function buscarDublagemWeb(o,inf,customQ){
-    var baseObra=customQ?String(customQ).replace(/\bS\d+\s*E\d+\b|\bE[Pp]?\.?\s*\d+\b/gi,' ').trim():((o&&o.obra)||(inf&&inf.nome)||'');
     var parsedQ=customQ?parseObra(customQ):null;
+    var baseObra=parsedQ?parsedQ.obra:((o&&o.obra)||(inf&&inf.nome)||'');
+    var nomesObra=[baseObra,inf&&inf.nome,inf&&inf.romaji].filter(Boolean);
     var epAlvo=(parsedQ&&parsedQ.ep!=null)?parsedQ.ep:(o&&o.ep!=null?o.ep:null);
     var tempAlvo=(parsedQ&&parsedQ.temp!=null)?parsedQ.temp:(o&&o.temp!=null?o.temp:null);
     var qBusca=(customQ||(baseObra+(tempAlvo?' S'+(tempAlvo<10?'0':'')+tempAlvo:'')+(epAlvo!=null?' E'+(epAlvo<10?'0':'')+epAlvo:''))).trim();
@@ -5433,11 +5455,11 @@ DV.on('cfg',function(k){if(k==='xray')xrayUpd()});
 
     /* 2) Outras versões do mesmo episódio no Acervo da sala */
     if(baseObra&&acv&&acv.length){
-      var ko=normO(baseObra);
       acv.forEach(function(a){
         if(!a)return;
         var oa=obraDe(a);
-        if(normO(oa.obra)!==ko)return;
+        if(!mesmaObra(oa.obra,nomesObra))return;
+        if((tempAlvo||1)!==(oa.temp||1))return;
         if(epAlvo!=null&&oa.ep!=null&&String(oa.ep)!==String(epAlvo))return;
         var hasDub=!!(a.url_dub||a.aud_dub||(a.audios&&a.audios.length>1)||/dublado|\bdub\b/i.test(a.titulo||''));
         if(hasDub&&!(cur&&cur.acv&&a.id===cur.acv.id)){
@@ -5505,11 +5527,11 @@ DV.on('cfg',function(k){if(k==='xray')xrayUpd()});
     }).catch(function(){}):Promise.resolve();
 
     /* 4) Dublapédia PT-BR (confirma estúdio, elenco e existência da dublagem brasileira) */
-    var pDubla=fetch('https://dublagem.fandom.com/api.php?action=query&list=search&srsearch='+encodeURIComponent(q)+'&srlimit=4&format=json&origin=*')
-      .then(function(r){return r.ok?r.json():null})
-      .then(function(d){
-        var list=(d&&d.query&&d.query.search)||[],alvo=normO(q);
-        var hit=list.filter(function(x){var n=normO(x.title);return n===alvo||n.indexOf(alvo)===0||alvo.indexOf(n)===0})[0];
+    var pDubla=Promise.all(nomesObra.map(function(n){return fetch('https://dublagem.fandom.com/api.php?action=query&list=search&srsearch='+encodeURIComponent(n)+'&srlimit=10&format=json&origin=*')
+      .then(function(r){return r.ok?r.json():null}).catch(function(){return null})}))
+      .then(function(ds){
+        var list=[].concat.apply([],ds.map(function(d){return (d&&d.query&&d.query.search)||[]}));
+        var hit=list.filter(function(x){return mesmaObra(x.title,nomesObra)})[0];
         if(!hit)return;
         var u='https://dublagem.fandom.com/wiki/'+encodeURIComponent(hit.title.replace(/ /g,'_'));
         return fetch('https://dublagem.fandom.com/api.php?action=query&prop=extracts&exintro=1&explaintext=1&titles='+encodeURIComponent(hit.title)+'&format=json&origin=*')
@@ -5544,7 +5566,7 @@ DV.on('cfg',function(k){if(k==='xray')xrayUpd()});
       {lang:'en',suf:'english dub',lbl:'Buscar episódio dublado em Inglês (EN)'}
     ];
     termosWeb.forEach(function(tw){
-      var fullQ=(qBusca+' '+tw.suf).trim();
+      var fullQ=('"'+q+'"'+qBusca.slice(qBusca.search(/\sS\d+|\sE\d+|$/i))+' '+tw.suf).trim();
       pushOp({
         lang:tw.lang,
         titulo:DUB_INFO[tw.lang].nome+' · '+tw.lbl,
@@ -5553,6 +5575,17 @@ DV.on('cfg',function(k){if(k==='xray')xrayUpd()});
         bonus:0,
         url:'https://www.google.com/search?q='+encodeURIComponent(fullQ)
       });
+    });
+
+    /* mais fontes em português, com o nome exato entre aspas */
+    var nq=encodeURIComponent('"'+q+'" dublado'),n0=encodeURIComponent(q);
+    [['YouTube','https://www.youtube.com/results?search_query='+nq+(epAlvo!=null?'+epis%C3%B3dio+'+epAlvo:'')],
+     ['JustWatch BR','https://www.justwatch.com/br/busca?q='+n0],
+     ['Crunchyroll','https://www.crunchyroll.com/pt-br/search?q='+n0],
+     ['Internet Archive','https://archive.org/search?query='+nq],
+     ['Dublapédia (busca)','https://dublagem.fandom.com/pt-br/wiki/Especial:Pesquisar?query='+n0]
+    ].forEach(function(f){
+      pushOp({lang:'pt',titulo:'🇧🇷 Procurar “'+q+'” em '+f[0],desc:'Confira se há áudio PT-BR.',fonte:'Busca Web',bonus:5,url:f[1]});
     });
 
     return Promise.all([pElenco,pDubla]).then(function(){
