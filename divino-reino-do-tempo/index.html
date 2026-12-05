@@ -6524,10 +6524,16 @@ function aquece(o){var s=o&&o.s;if(!window.mgAquece||!s||s.url||!s.infoHash)retu
 /* animação oriental: tipo/ID de anime, ou gênero Animação feito no Japão, China ou Coreia (Cinemeta) */
 function marcaAnime(type,id){window.stAnime=type==='anime'||/^(kitsu|mal|anilist|anidb):/i.test(id);var tt=/^tt\d+/.exec(id);if(window.stAnime||!tt)return;var pedido=window.stAnimeId=id;
  get('https://v3-cinemeta.strem.io/meta/'+(type==='series'?'series':'movie')+'/'+tt[0]+'.json').then(function(d){var m=d.meta||{};if(window.stAnimeId===pedido)window.stAnime=[].concat(m.genres||m.genre||[]).some(function(x){return /anim/i.test(x)})&&/japan|china|korea|taiwan|hong kong/i.test(String(m.country||''))}).catch(function(){})}
+var fonteSel='';
 function opcoes(a,type,id,box){marcaAnime(type,id);box.textContent='Procurando fontes…';info(a,type,id).then(function(i){box.textContent='';
  if(i.osub)box.appendChild(el('div','hint','Há legenda em português no OpenSubtitles (pode não estar sincronizada com todas as fontes).'));
  if(!i.op.length)box.appendChild(el('div','hint',i.falhou?'O addon não respondeu. Feche e tente de novo.':'Nenhuma fonte encontrada.'));
- var ord=i.op.slice().sort(function(x,y){return nota(y.s)-nota(x.s)});aquece(ord[0]);ord.forEach(function(o,n){var b=el('button','ghost sm st-op',(n===0&&i.op.length>1?'⚡ Provável mais rápida\n':'')+'▶ '+nomeAddon(o.a)+' · '+((o.s.name||'')+'\n'+(o.s.title||o.s.description||'')).replace(/mico.?le[aã]o( dublado)?/gi,'Acervo Digital'));b.type='button';b.onclick=function(){reserva=ord.slice(n+1).map(function(y){return y.s}).filter(function(y){return y.url||y.infoHash}).slice(0,4);play(o.s)};box.appendChild(b)})})}
+ var todas=i.op.slice().sort(function(x,y){return nota(y.s)-nota(x.s)});if(!todas.length)return;
+ var nomes=todas.map(function(o){return nomeAddon(o.a)}).filter(function(v,k,v2){return v2.indexOf(v)===k}).sort();
+ var barra=el('div'),lista=el('div');barra.style.cssText='display:flex;gap:6px;overflow-x:auto;padding:6px 0';box.appendChild(barra);box.appendChild(lista);
+ function mostra(f){fonteSel=f;barra.textContent='';[''].concat(nomes).forEach(function(nm){var c=el('button',nm===f?'btn-gold sm':'ghost sm',nm||'Todas');c.type='button';c.style.cssText='flex:none;width:auto';c.onclick=function(){mostra(nm)};barra.appendChild(c)});
+ lista.textContent='';var ord=todas.filter(function(o){return !f||nomeAddon(o.a)===f});aquece(ord[0]);ord.forEach(function(o,n){var b=el('button','ghost sm st-op',(n===0&&i.op.length>1?'⚡ Provável mais rápida\n':'')+'▶ '+nomeAddon(o.a)+' · '+((o.s.name||'')+'\n'+(o.s.title||o.s.description||'')).replace(/mico.?le[aã]o( dublado)?/gi,'Acervo Digital'));b.type='button';b.onclick=function(){reserva=ord.slice(n+1).map(function(y){return y.s}).filter(function(y){return y.url||y.infoHash}).slice(0,4);play(o.s)};lista.appendChild(b)})}
+ mostra(nomes.indexOf(fonteSel)>-1?fonteSel:'')})}
 /* cor da obra: tirada da capa; se a imagem não permitir leitura, deriva do nome */
 function cores(nome,url,cb){var h=0;for(var i=0;i<nome.length;i++)h=(h*31+nome.charCodeAt(i))%360;cb(h,(h+60)%360);if(!url)return;
  var im=new Image();im.crossOrigin='anonymous';im.onload=function(){try{var c=document.createElement('canvas');c.width=c.height=24;var x=c.getContext('2d');x.drawImage(im,0,0,24,24);var d=x.getImageData(0,0,24,24).data,B=[];for(var i=0;i<12;i++)B[i]=0;
