@@ -6226,6 +6226,9 @@ g('adGo').onclick=function(){var q=g('adQ').value.trim(),type=g('adType').value;
  get(a.base+'/catalog/'+type+'/'+encodeURIComponent(c.id)+'/search='+encodeURIComponent(q)+'.json').then(function(d){(d.metas||[]).slice(0,15).forEach(function(it){btn(it.name+(it.releaseInfo?' ('+it.releaseInfo+')':''),function(){open(type,it)},g('adRes'))})}).catch(function(e){btn(a.m.name+': erro ('+e.message+')',null,g('adRes'))})})});
  if(!n)msg('Nenhum addon instalado tem busca. Instale um de catálogo ou digite o ID.')};
 draw();
+/* Cinemeta vem instalado: sem ele a busca de títulos não funciona */
+var CM=store[0][2],cb=CM.split('/manifest.json')[0];
+if(!list.some(function(x){return x.base===cb}))get(CM).then(function(m){if(!list.some(function(x){return x.base===cb})){list.push({base:cb,m:m});save();draw()}}).catch(function(){});
 })();
 </script>
 </body>
