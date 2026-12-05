@@ -692,6 +692,8 @@ html.mob #mgGate{display:none!important}
           <div class="card" id="adBox" style="padding:12px;margin-top:10px;background:rgba(255,255,255,.04)">
  <b style="color:var(--gold)">🧩 Addons</b>
  <div class="urlbar" style="margin-top:8px"><input id="adUrl" type="url" placeholder="URL do manifest.json do addon"><button type="button" class="ghost sm" id="adAdd">Instalar</button></div>
+ <div class="urlbar" style="margin-top:8px"><input id="adFind" type="text" placeholder="Procurar addons (ex.: filmes, catálogo)"></div>
+ <div id="adStore"></div>
  <div id="adList"></div>
  <div class="urlbar" style="margin-top:8px"><input id="adQ" type="text" placeholder="Buscar título, ou ID (ex.: tt0000000 ou tt0000000:1:2)"><button type="button" class="ghost sm" id="adGo">Buscar</button></div>
  <select id="adType"><option value="movie">Filme</option><option value="series">Série</option></select>
@@ -6205,6 +6207,9 @@ function btn(txt,fn,box){var b=document.createElement('button');b.type='button';
 function msg(t){g('adRes').textContent=t}
 function has(a,res,type){return (a.m.resources||[]).some(function(r){var n=r.name||r,t=r.types||a.m.types||[];return n===res&&t.indexOf(type)>-1})}
 function draw(){var L=g('adList');L.textContent='';list.forEach(function(a,i){btn('✕ '+a.m.name,function(){list.splice(i,1);save();draw()},L)})}
+var store=[['Cinemeta','catálogo, busca e episódios de filmes e séries','https://v3-cinemeta.strem.io/manifest.json'],['Public Domain Movies','filmes em domínio público, catálogo e streams','https://caching.stremio.net/publicdomainmovies.now.sh/manifest.json'],['WatchHub','mostra em quais serviços oficiais assistir','https://watchhub.strem.io/manifest.json']];
+function shop(){var B=g('adStore'),q=g('adFind').value.trim().toLowerCase();B.textContent='';store.filter(function(x){return (x[0]+' '+x[1]).toLowerCase().indexOf(q)>-1}).forEach(function(x){btn('＋ '+x[0]+' · '+x[1],function(){g('adUrl').value=x[2];g('adAdd').click()},B)});if(!B.firstChild)B.textContent='Nada na lista. Você ainda pode colar o link.'}
+g('adFind').oninput=shop;shop();
 g('adAdd').onclick=function(){var u=g('adUrl').value.trim().replace(/^stremio:/i,'https:');if(!/^(https:|http:\/\/(127\.0\.0\.1|localhost)).*\/manifest\.json/i.test(u))return msg('Use uma URL https que termine em manifest.json');
  get(u).then(function(m){if(!m.name||!m.resources)throw Error('manifest inválido');var base=u.split('/manifest.json')[0];list=list.filter(function(a){return a.base!==base});list.push({base:base,m:m});save();draw();g('adUrl').value='';msg('Addon instalado: '+m.name)}).catch(function(e){msg('Não instalou: '+e.message)})};
 function play(s){var u=s.url||(s.ytId?'https://www.youtube.com/watch?v='+encodeURIComponent(s.ytId):'');
