@@ -1640,14 +1640,16 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
     v.addEventListener('canplay',unlock,{once:true});
     if(!silent&&ch)send({t:'mgfile',idx:f.id});
   }
-  var au=null,auHl=null,auIv=null,vv=80,vm=false,auReq=0;
+  var auAj=0,auSk=0,au=null,auHl=null,auIv=null,vv=80,vm=false,auReq=0;
   function auOff(){auReq++;if(auIv){clearInterval(auIv);auIv=null}if(auHl){try{auHl.destroy()}catch(e){}auHl=null}if(au){au.pause();au.removeAttribute('src');au=null}if(v){v.volume=Math.max(0,Math.min(1,vv/100));v.muted=vm||am}}
   function auSync(){
     if(!au||!v)return;
-    var t=v.currentTime,ok=au.duration>t+0.3;
+    var t=Math.max(0,v.currentTime+auAj),ok=au.duration>t+0.3;
     if(!ok){au.pause();v.muted=vm||am;return}
-    v.muted=true;au.volume=Math.max(0,Math.min(1,vv/100));au.muted=vm||am;au.playbackRate=v.playbackRate;
-    if(Math.abs(au.currentTime-t)>0.3&&!au.seeking)au.currentTime=t;
+    v.muted=true;au.volume=Math.max(0,Math.min(1,vv/100));au.muted=vm||am;
+    var d=au.currentTime-t;
+    if(Math.abs(d)>0.35&&!au.seeking&&Date.now()-auSk>1500){auSk=Date.now();au.currentTime=t+(v.paused?0:0.08)}
+    au.playbackRate=v.playbackRate*(Math.abs(d)>0.04&&Math.abs(d)<=0.35?(d>0?0.95:1.05):1);
     if(v.paused||v.seeking||v.readyState<3)au.pause();else if(au.paused){var p=au.play();if(p&&p.catch)p.catch(function(){})}
   }
   function auOn(idx,a){
@@ -1655,7 +1657,7 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
     fetchTO(srv+'/audio?link='+encodeURIComponent(o.mgHash)+'&index='+idx+'&a='+a,null,70000).then(function(r){return r.json()}).then(function(d){
       if(req!==auReq||o.destroyed)return;if(!d.url)throw new Error(d.error);
       var el2=document.createElement('audio');el2.preload='auto';
-      function go(){if(req!==auReq)return;au=el2;auIv=setInterval(auSync,400)}
+      function go(){if(req!==auReq)return;au=el2;auIv=setInterval(auSync,200)}
       if(el2.canPlayType('application/vnd.apple.mpegurl')){el2.src=srv+d.url;go()}
       else loadHls().then(function(H){if(req!==auReq)return;auHl=new H({startPosition:0,maxBufferLength:60});auHl.loadSource(srv+d.url);auHl.attachMedia(el2);go()});
     }).catch(function(){toast('Não consegui preparar esse áudio.',5000)});
@@ -1666,6 +1668,9 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
       if(o.destroyed||o.mgIdx!==idx)return;box.textContent='';
       function bt(txt,fn){var b=el('button','ghost sm',txt);b.type='button';b.onclick=function(){[].forEach.call(box.children,function(c){c.className='ghost sm'});b.className='btn-gold sm';fn()};box.appendChild(b);return b}
       bt('Original do arquivo',auOff).className='btn-gold sm';
+      var aj=el('div','hint');function rot(){tx.textContent=' Ajuste: '+auAj.toFixed(1)+' s '}
+      var tx=el('span');[['Áudio atrasado',0.1],['Áudio adiantado',-0.1]].forEach(function(p,n){var b=el('button','ghost sm',p[0]);b.type='button';b.onclick=function(){auAj=Math.round((auAj+p[1])*10)/10;rot()};aj.appendChild(b);if(!n)aj.appendChild(tx)});rot();
+      setTimeout(function(){if(box.parentNode)box.appendChild(aj)},0);
       var N={por:'Português',jpn:'Japonês',eng:'Inglês',spa:'Espanhol',fre:'Francês',ger:'Alemão',ita:'Italiano',kor:'Coreano',chi:'Chinês'};
       L.forEach(function(f){bt((N[f.lang]||f.lang||('Faixa '+(f.a+1)))+(f.title?' · '+f.title:'')+' ('+f.codec+')',function(){auOn(idx,f.a)})});
     }).catch(function(){if(!o.destroyed)box.textContent='Não consegui ler os áudios. Atualize o motor.'});
