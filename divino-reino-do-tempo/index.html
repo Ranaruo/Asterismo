@@ -1669,7 +1669,7 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
     fetchTO(srv+'/faixas?link='+encodeURIComponent(o.mgHash)+'&index='+idx,null,65000).then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(L){
       if(o.destroyed||o.mgIdx!==idx)return;box.textContent='';
       function bt(txt,fn){var b=el('button','ghost sm',txt);b.type='button';b.onclick=function(){[].forEach.call(box.children,function(c){c.className='ghost sm'});b.className='btn-gold sm';fn()};box.appendChild(b);return b}
-      var l0=(L[0]&&L[0].lang)||'';window.mgIdioma=l0;
+      var l0=(L[0]&&(idiCod(L[0].lang)||idiCod(L[0].title)))||'';window.mgIdioma=l0;
       bt('Original do arquivo',function(){window.mgIdioma=l0;auOff()}).className='btn-gold sm';
       var aj=el('div','hint');function rot(){tx.textContent=' Ajuste: '+auAj.toFixed(1)+' s '}
       var tx=el('span');[['Áudio atrasado',0.1],['Áudio adiantado',-0.1]].forEach(function(p,n){var b=el('button','ghost sm',p[0]);b.type='button';b.onclick=function(){auAj=Math.round((auAj+p[1])*10)/10;rot()};aj.appendChild(b);if(!n)aj.appendChild(tx)});rot();
@@ -1679,7 +1679,7 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
         setAlt(true);rotB();
         window.mgTroca=function(){noDub=!noDub;var alvo=noDub?dub:outro,n=L.indexOf(alvo)+1;if(box.children[n])box.children[n].click();rotB()};}
       var N={por:'Português',jpn:'Japonês',eng:'Inglês',spa:'Espanhol',fre:'Francês',ger:'Alemão',ita:'Italiano',kor:'Coreano',chi:'Chinês'};
-      L.forEach(function(f){bt((N[f.lang]||f.lang||('Faixa '+(f.a+1)))+(f.title?' · '+f.title:'')+' ('+f.codec+')',function(){window.mgIdioma=f.lang;auOn(idx,f.a)})});
+      L.forEach(function(f){bt((N[f.lang]||f.lang||('Faixa '+(f.a+1)))+(f.title?' · '+f.title:'')+' ('+f.codec+')',function(){window.mgIdioma=idiCod(f.lang)||idiCod(f.title)||f.lang;if(window.mgElAuto)window.mgElAuto();auOn(idx,f.a)})});
     }).catch(function(){if(!o.destroyed)box.textContent='Não consegui ler os áudios. Atualize o motor.'});
   }
 
@@ -5032,7 +5032,7 @@ function elencoIdioma(inf,E,lg){
       E.lista.forEach(function(c){var v=m[nomeChave(c.perso)];if(!v)return;Object.keys(v).forEach(function(l){if(!c.vas[l])c.vas[l]=Object.assign({outra:outra},v[l])})});
     }).then(prox);
   }
-  return prox().then(function(){E.feito[lg]=1;return E});
+  return prox().then(function(){if(E.lista.some(function(c){return c.vas[lg]}))E.feito[lg]=1;return E});
 }
 function xrayObra(){
   if(!cur)return null;var t=nowName();if(!t)return null;
@@ -5110,6 +5110,7 @@ function tokensPersonagem(c){
 }
 
 function filtrarElencoEpSync(E,o,meta){
+  if(E&&E.lista)return {lista:E.lista.slice().sort(function(a,b){return (b.principal?1:0)-(a.principal?1:0)}),modo:'all'};
   if(!E||!E.lista||!E.lista.length)return {lista:[],modo:'all'};
   if(!o||o.ep==null||o.ep===''){
     var pr0=E.lista.filter(function(c){return c.principal});
@@ -5159,7 +5160,7 @@ function filtrarElencoEpSync(E,o,meta){
 
 function xrayDesenha(x,E,inf,o,lg,listaUso,modo){
   var baseTit=E.anime?(lg==='ja'?'Dubladores originais':'Dubladores '+(IDI_NOME[lg]||'')):'Elenco';
-  var tagEp=(o&&o.ep!=null&&o.ep!=='')?(modo==='ep'?' · Ep '+o.ep:' · Principais'):'';
+  var tagEp=(o&&o.ep!=null&&o.ep!=='')?(modo==='ep'?' · Ep '+o.ep:' · Temporada'):'';
   var tit=baseTit+tagEp;
   var arr=listaUso||E.lista;
   var h='<div class="xr-h"><b>'+DV.icon('users')+tit+'</b><span>'+DV.esc(inf&&inf.nome||o.obra)+'</span></div><div class="xr-l">';
@@ -5212,9 +5213,10 @@ DV.on('cfg',function(k){if(k==='xray')xrayUpd()});
     ['it','🇮🇹 Italiano'],
     ['zh','🇨🇳 Chinês']
   ];
-  var elPick=lsGet('sala-el-lang','auto'),elScope=lsGet('sala-el-scope','ep'),elUlt='',elGen=0;
-  if(elScope!=='ep'&&elScope!=='all')elScope='ep';
+  var elPick=lsGet('sala-el-lang','auto'),elScope='all',elUlt='',elGen=0;
+  elScope='all';if($('elScopeSeg'))$('elScopeSeg').style.display='none';
 
+  window.mgElAuto=function(){elPick='auto';lsSet('sala-el-lang',elPick);renderLangBtns();elUlt='';setTimeout(function(){elTabUpd(true)},50)};
   function renderScopeBtns(){
     var seg=$('elScopeSeg');if(!seg)return;
     [].forEach.call(seg.querySelectorAll('button[data-sc]'),function(b){b.classList.toggle('on',b.dataset.sc===elScope)});
