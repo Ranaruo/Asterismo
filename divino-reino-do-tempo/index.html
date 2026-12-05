@@ -1161,6 +1161,7 @@ function mgDetectLocal(){
     if(!/^https?:\/\//i.test(u))return '';
     return fetchTO(u+'/echo',null,4000).then(function(r2){
       if(!r2.ok)return '';
+      window.mgLocalSrv=u;
       var mudou=(mgSrv!==u||mgRoomSrv!==u||mgMode!=='cloud'||!mgReadyGate);
       mgSrv=u;mgRoomSrv=u;mgMode='cloud';mgAutoOk=true;mgReadyGate=true;
       lsSet('sala-mg-srv',mgSrv);lsSet('sala-mg-mode2','cloud');
@@ -1935,7 +1936,7 @@ function makeMagnet(magnetUri,host){
     fetchTO(srv+'/echo',null,4000).then(function(r){return r.ok?r.text():''}).then(function(txt){
       if(wrapper.destroyed)return;
       var isTS=/MatriX|TorrServer/i.test(txt||'');
-      mount(isTS?makeMagnetTorrServer(magnetUri,host,info,srv):makeMagnetCloud(magnetUri,host,info,srv));
+      mount(isTS?makeMagnetTorrServer(magnetUri,host,info,srv===window.mgLocalSrv?'http://127.0.0.1:8090':srv):makeMagnetCloud(magnetUri,host,info,srv));
     }).catch(function(){
       if(wrapper.destroyed)return;
       /* servidor salvo expirou (túnel antigo): tenta detectar ponte nova ou volta pro P2P */
