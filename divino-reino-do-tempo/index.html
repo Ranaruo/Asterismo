@@ -1672,7 +1672,7 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
     st.textContent='⏳ Abrindo “'+fname+'” via Ponte TorrServer…';st.classList.remove('hide');
     o.ready=false;
     ensureVideo(streamUrl);
-    (function(meu){var feito=false;function ja(){if(feito||o.destroyed||v!==meu)return;feito=true;listarAudios(f.id)}meu.addEventListener('playing',function(){setTimeout(ja,2500)},{once:true});setTimeout(ja,30000)})(v);
+    (function(meu){var feito=false;function ja(){if(feito||o.destroyed||v!==meu)return;feito=true;listarAudios(f.id)}meu.addEventListener('playing',function(){setTimeout(ja,8000)},{once:true})})(v);
     if(/\.mkv$/i.test(fname)&&f.length){
       var meu=v,sid='int:'+o.mgHash+':'+f.id;
       meu.addEventListener('playing',function(){legendaInterna(streamUrl,f.length,sid,function(){return meu},function(){return !o.destroyed&&gen===loadGen&&v===meu})},{once:true});
@@ -1770,7 +1770,7 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
         }).catch(function(){});
     });
     };
-    host.addEventListener('playing',function(){setTimeout(legendas,1500)},{capture:true,once:true});setTimeout(legendas,30000);
+    host.addEventListener('playing',function(){setTimeout(legendas,5000)},{capture:true,once:true});setTimeout(legendas,120000);
     if(!vids.length){st.textContent='⚠ Nenhum arquivo de vídeo encontrado neste torrent.';return}
     o.mgFiles=vids;
     var fi=/[?&]x\.idx=(\d+)/.exec(magnetUri);
@@ -2002,6 +2002,7 @@ function comTrackers(u){
   return u;
 }
 
+window.mgAquece=function(u){var srv=mgActiveSrv();if(!srv)return;fetch(srv+'/torrents',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'add',link:comTrackers(u),save_to_db:false})}).catch(function(){})};
 function makeMagnet(magnetUri,host){
   var info=parseMagnetInfo(magnetUri);
   showMagnetBox(info);
@@ -2085,13 +2086,13 @@ function makeMagnet(magnetUri,host){
 
 /* barra de espera: estimativa até o vídeo ter o começo carregado */
 (function(){
-  var alvo=null,max=0,base=null,t0=0,box=null,ocupado=false;
+  var alvo=null,max=0,base=null,t0=0,box=null,ocupado=false,ultimo=-1,parado=0;
   function some(){if(box){box.remove();box=null}}
   setInterval(function(){
     var c=cur,m=c&&c.isMagnet?(c.inner||c):null;
     if(!m){alvo=null;some();return}
     var v=m.el,chave=v||m;
-    if(chave!==alvo){alvo=chave;max=0;base=null;t0=Date.now();some()}
+    if(chave!==alvo){alvo=chave;max=0;base=null;t0=Date.now();ultimo=-1;parado=Date.now();some()}
     if(v&&v.readyState>=3){some();max=0;base=null;t0=Date.now();return}
     if(ocupado)return;ocupado=true;
     (m.baixado?m.baixado():Promise.resolve(null)).catch(function(){return null}).then(function(d){
@@ -2100,11 +2101,15 @@ function makeMagnet(magnetUri,host){
       var p=buf/8;
       if(d){if(base===null)base=v&&v.currentTime>1?d.bytes:0;p=Math.max(p,(d.bytes-base)/8388608)}
       max=Math.max(max,Math.min(99,Math.round(p*100)));
-      if(!box){box=document.createElement('div');box.style.cssText='position:absolute;left:12px;right:12px;bottom:70px;z-index:8;background:rgba(8,7,30,.92);border:1px solid rgba(244,213,141,.35);border-radius:12px;padding:8px 12px;font-size:13px;color:#fff;pointer-events:none';box.innerHTML='<span></span><progress max="100" style="width:100%;display:block;margin-top:4px"></progress>';$('host').appendChild(box)}
+      if(!box){box=document.createElement('div');box.style.cssText='position:absolute;left:12px;right:12px;bottom:70px;z-index:8;background:rgba(8,7,30,.92);border:1px solid rgba(244,213,141,.35);border-radius:12px;padding:8px 12px;font-size:13px;color:#fff;';box.innerHTML='<span></span><progress max="100" style="width:100%;display:block;margin-top:4px"></progress><button type="button" class="ghost sm" style="margin-top:6px">⏭ Tentar outra fonte</button>';box.lastChild.onclick=function(){window.stProxima&&window.stProxima()};$('host').appendChild(box)}
       else if(!box.isConnected)$('host').appendChild(box);
       var s=Math.round((Date.now()-t0)/1000),txt='Carregando: '+max+'% (estimativa) · '+s+'s';
       if(d){txt+=' · '+Math.round(d.vel/1024)+' KB/s · peers: '+d.peers;if(s>20&&!d.bytes)txt+=' · sem dados, tente outra fonte'}
-      box.firstChild.textContent=txt;box.lastChild.value=max;
+      box.firstChild.textContent=txt;box.children[1].value=max;
+      var tem=!!(window.stTemProxima&&window.stTemProxima());box.lastChild.style.display=tem?'':'none';
+      var agora=d?d.bytes:Math.round(buf*10);if(agora>ultimo+(d?65536:0)){ultimo=agora;parado=Date.now()}
+      /* só com a ponte/P2P respondendo e nada chegando há 40 s, antes do vídeo começar */
+      if(tem&&d&&Date.now()-parado>40000&&!(v&&v.currentTime>1)){toast('Essa fonte não respondeu. Tentando a próxima…',4000);parado=Date.now();window.stProxima()}
     });
   },1000);
 })();
@@ -6430,12 +6435,20 @@ function card(a,type,it){var b=el('button','st-card');b.type='button';
  b.onclick=function(){detalhe(a,type,it)};g('stGrid').appendChild(b);
  if(type!=='series'){var n=ger;fila.push(function(){if(n!==ger)return Promise.resolve();return info(a,type,it.id).then(function(i){c.r=Object.assign({},base,i.r);selos(tg,c.r,true);filtra()})});roda()}
  filtra()}
-function nota(s){var t=[s.name,s.title,s.description].join(' '),seeds=+((t.match(/(?:👤|seeds?:?)\s*(\d+)/i)||[])[1]||0),gb=+((t.match(/([\d.]+)\s*GB/i)||[])[1]||0);
- return (s.url?10000:0)+Math.min(seeds,500)*10-gb*100-(/2160p|\b4k\b/i.test(t)?2000:0)}
+function nota(s){var t=[s.name,s.title,s.description,s.url,s.behaviorHints&&s.behaviorHints.filename].join(' '),m=t.match(/(?:👤|seeds?:?|seeders?:?)\s*(\d+)/i),seeds=m?+m[1]:null,gb=+((t.match(/([\d.]+)\s*GB/i)||[])[1]||0);
+ var n=(s.url?10000:0)+(seeds===null?0:seeds?Math.min(seeds,200)*10:-5000);
+ if(gb)n-=gb<=2.5?gb*100:250+(gb-2.5)*500;
+ if(/2160p|\b4k\b|remux/i.test(t))n-=4000;if(/x265|h\.?265|hevc|10.?bit/i.test(t))n-=2500;if(/\.mkv\b/i.test(t))n-=600;if(/\.mp4\b|x264|h\.?264/i.test(t))n+=600;if(/720p/i.test(t))n+=400;else if(/1080p/i.test(t))n+=200;return n}
+/* fila de fontes: se a escolhida não receber nada, passa pra próxima */
+var reserva=[];
+window.stProxima=function(){var s=reserva.shift();if(!s)return false;play(s);return true};
+window.stTemProxima=function(){return reserva.length>0};
+/* adianta na ponte a busca dos dados da melhor fonte enquanto a pessoa escolhe */
+function aquece(o){var s=o&&o.s;if(!window.mgAquece||!s||s.url||!s.infoHash)return;var u='magnet:?xt=urn:btih:'+s.infoHash;(s.sources||[]).forEach(function(x){if(/^tracker:/.test(x))u+='&tr='+encodeURIComponent(x.slice(8))});window.mgAquece(u)}
 function opcoes(a,type,id,box){box.textContent='Procurando fontes…';info(a,type,id).then(function(i){box.textContent='';
  if(i.osub)box.appendChild(el('div','hint','Há legenda em português no OpenSubtitles (pode não estar sincronizada com todas as fontes).'));
  if(!i.op.length)box.appendChild(el('div','hint',i.falhou?'O addon não respondeu. Feche e tente de novo.':'Nenhuma fonte encontrada.'));
- i.op.slice().sort(function(x,y){return nota(y.s)-nota(x.s)}).forEach(function(o,n){var b=el('button','ghost sm st-op',(n===0&&i.op.length>1?'⚡ Provável mais rápida\n':'')+'▶ '+nomeAddon(o.a)+' · '+((o.s.name||'')+'\n'+(o.s.title||o.s.description||'')).replace(/mico.?le[aã]o( dublado)?/gi,'Acervo Digital'));b.type='button';var tg=el('div','st-tags');selos(tg,o.r,true);b.appendChild(tg);b.onclick=function(){play(o.s)};box.appendChild(b)})})}
+ var ord=i.op.slice().sort(function(x,y){return nota(y.s)-nota(x.s)});aquece(ord[0]);ord.forEach(function(o,n){var b=el('button','ghost sm st-op',(n===0&&i.op.length>1?'⚡ Provável mais rápida\n':'')+'▶ '+nomeAddon(o.a)+' · '+((o.s.name||'')+'\n'+(o.s.title||o.s.description||'')).replace(/mico.?le[aã]o( dublado)?/gi,'Acervo Digital'));b.type='button';var tg=el('div','st-tags');selos(tg,o.r,true);b.appendChild(tg);b.onclick=function(){reserva=ord.slice(n+1).map(function(y){return y.s}).filter(function(y){return y.url||y.infoHash}).slice(0,4);play(o.s)};box.appendChild(b)})})}
 /* cor da obra: tirada da capa; se a imagem não permitir leitura, deriva do nome */
 function cores(nome,url,cb){var h=0;for(var i=0;i<nome.length;i++)h=(h*31+nome.charCodeAt(i))%360;cb(h,(h+60)%360);if(!url)return;
  var im=new Image();im.crossOrigin='anonymous';im.onload=function(){try{var c=document.createElement('canvas');c.width=c.height=24;var x=c.getContext('2d');x.drawImage(im,0,0,24,24);var d=x.getImageData(0,0,24,24).data,B=[];for(var i=0;i<12;i++)B[i]=0;
