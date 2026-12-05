@@ -2146,7 +2146,8 @@ function legendaInterna(url,tam,id,video,vivo){
     var subsT=info.tracks.filter(function(t){return t.type===17&&!t.enc&&MKV.isTextSub(t.codec)});
     var rot=function(t){return (t.lang||'')+' '+(t.name||'')};
     var br=function(t){return /pt-?br|brazil|brasil|\bpob\b/i.test(rot(t))?1:0};
-    var pts=subsT.filter(function(t){return br(t)||/^(por|pt)\b/i.test(t.lang||'')||isPt(t.name)}).sort(function(a,b){return br(b)-br(a)||(/sign|forced|for[cç]ad/i.test(a.name)?1:0)-(/sign|forced|for[cç]ad/i.test(b.name)?1:0)});
+    var peso=function(t){var n=rot(t),so=/sign|placa|forced|for[cç]ad/i.test(n)&&!/full|complet|di[aá]log|\+|&| e /i.test(n);return (so?0:1000)+(/ASS|SSA/.test(t.codec)?100:0)+(/sign|placa|typeset|full|complet|estiliz|styled/i.test(n)?10:0)+(br(t)?5:0)};
+    var pts=subsT.filter(function(t){return br(t)||/^(por|pt)\b/i.test(t.lang||'')||isPt(t.name)}).sort(function(a,b){return peso(b)-peso(a)});
     var t=pts[0]||subsT.filter(function(y){return /ASS|SSA/.test(y.codec)})[0];
     if(!t||info.firstCluster<0){toast('Legenda do vídeo: nenhuma faixa de texto em português. Faixas: '+(info.tracks.filter(function(y){return y.type===17}).map(function(y){return (y.lang||'?')+' '+y.codec.replace('S_','')}).join(', ')||'nenhuma'),12000);return}
     toast('Lendo a legenda de dentro do vídeo…',4000);
@@ -3111,10 +3112,13 @@ function addSub(x,announce){
 function isPt(n){return /portugu|pt-?br|\bpor\b|brazil|brasil/i.test(n||'')}
 /* ordem preferida: português do Brasil, português, japonês, inglês */
 function idiRank(n){n=String(n||'');if(/pt-?br|brazil|brasil|pob\b/i.test(n))return 5;if(isPt(n))return 4;if(/japan|japon|jap\b|\bjpn\b|\bja\b|日本/i.test(n))return 3;if(/english|ingl|\beng\b|\ben\b/i.test(n))return 2;return 1}
+/* entre legendas da mesma língua: completa antes de só placas, estilizada antes de simples, e com mais placas posicionadas */
+function estiloRank(x){if(!x)return -1;var n=x.label||'',so=/sign|placa|forced|for[cç]ad/i.test(n)&&!/full|complet|di[aá]log|\+|&| e /i.test(n),placas=x.ass?(x.ass.match(/\\(pos|move)\(/g)||[]).length:0;return (so?0:100000)+(x.ass?10000:0)+Math.min(placas,9999)}
 function autoSub(id,label){
   if(!DV.cfg('subOn')&&!subUserPick)return;
   var curS=subs.filter(function(y){return y.id===subSel})[0];
-  if(!subSel||(!subUserPick&&idiRank(label)>idiRank(curS&&curS.label))){subSel=id;$('subSel').value=id}
+  var novaS=subs.filter(function(y){return y.id===id})[0];
+  if(!subSel||(!subUserPick&&(idiRank(label)>idiRank(curS&&curS.label)||(idiRank(label)===idiRank(curS&&curS.label)&&estiloRank(novaS)>estiloRank(curS))))){subSel=id;$('subSel').value=id}
 }
 var subUserPick=false;
 function clearSubs(){subs=[];subSel='';subUserPick=false;renderSubSel();clearSubTxt();embSig=''}
