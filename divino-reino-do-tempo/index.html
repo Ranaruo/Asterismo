@@ -181,6 +181,14 @@ body.pfsOn .wrap{z-index:200}
 .tabs button{background:rgba(255,255,255,.05);border:1px solid var(--panel-b);border-radius:99px;padding:8px 14px;font-size:13px;font-weight:600;color:var(--soft)}
 .tabs button.on{background:linear-gradient(135deg,rgba(var(--a1rgb),.55),rgba(var(--a2rgb),.45));color:#fff;border-color:rgba(var(--lilacrgb),.6);box-shadow:0 0 16px rgba(var(--vrgb),.35)}
 .pane{display:flex;flex-direction:column;gap:10px}
+.st-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;max-height:560px;overflow:auto}
+.st-card{display:flex;flex-direction:column;gap:5px;text-align:left;padding:6px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:inherit;cursor:pointer;min-width:0}
+.st-capa{aspect-ratio:2/3;width:100%;object-fit:cover;border-radius:7px;background:rgba(255,255,255,.08)}
+.st-card b{font-size:13px;line-height:1.25;overflow-wrap:anywhere}
+.st-tags,.st-filtros{display:flex;flex-wrap:wrap;gap:4px}
+.st-tags span{font-size:10px;padding:2px 6px;border-radius:99px;border:1px solid rgba(255,255,255,.22)}
+#stDet{border:1px solid rgba(255,255,255,.15);border-radius:10px;padding:10px;max-height:380px;overflow:auto}
+.st-op{display:block;width:100%;text-align:left;margin:5px 0;white-space:pre-line;overflow-wrap:anywhere}
 .urlbar{display:flex;gap:8px}
 .urlbar input{flex:1;min-width:0}
 .srcs{display:flex;gap:8px;flex-wrap:wrap}
@@ -652,6 +660,7 @@ html.mob #mgGate{display:none!important}
         <div class="card">
           <div class="tabs" id="srcTabs">
             <button data-p="pAcv" class="on" data-i="film">Acervo</button>
+            <button data-p="pStr" id="tabStr" data-i="film">Streaming</button>
             <button data-p="pLink" data-i="link">Link</button>
             <button data-p="pPc" data-i="folder-open">Do meu PC</button>
             <button data-p="pTab" data-i="monitor">Tela / câmera</button>
@@ -662,6 +671,15 @@ html.mob #mgGate{display:none!important}
           <div class="pane" id="pAcv">
             <div class="urlbar"><input id="acvQ" type="text" placeholder="Procurar no acervo…"><button class="gold" id="acvAdd" data-i="plus">Adicionar vídeo</button></div>
             <div id="acvList" class="acvlist"><div class="hint">Abrindo o acervo…</div></div>
+          </div>
+          <div class="pane hide" id="pStr">
+            <div class="urlbar"><select id="stCat" aria-label="Addon e catálogo" style="flex:1;min-width:0"></select></div>
+            <div class="urlbar"><input id="stQ" type="search" placeholder="Pesquisar filme ou série…"><button type="button" class="gold" id="stGo">Buscar</button></div>
+            <div class="st-filtros" id="stFil"></div>
+            <div class="hint" id="stMsg"></div>
+            <div id="stDet" class="hide"></div>
+            <div id="stGrid" class="st-grid"></div>
+            <button type="button" class="ghost sm hide" id="stMais">Carregar mais</button>
           </div>
           <div class="pane hide" id="pLink">
             <div class="urlbar"><input id="url" type="text" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" inputmode="url" placeholder="Cole aqui: YouTube, Spotify, .mp4 ou magnet:?"><button id="urlGo">▶ Pôr na sala</button></div>
@@ -6297,7 +6315,7 @@ function get(u){var c=new AbortController(),t=setTimeout(function(){c.abort()},1
 function btn(txt,fn,box){var b=document.createElement('button');b.type='button';b.className='ghost sm';b.style.cssText='display:block;margin:4px 0;text-align:left;white-space:pre-line';b.textContent=txt;b.onclick=fn;box.appendChild(b)}
 function msg(t){g('adRes').textContent=t}
 function has(a,res,type){return (a.m.resources||[]).some(function(r){var n=r.name||r,t=r.types||a.m.types||[];return n===res&&t.indexOf(type)>-1})}
-function draw(){if(window.adTipos)adTipos();var L=g('adList');L.textContent='';list.forEach(function(a,i){btn('✕ '+a.m.name,function(){list.splice(i,1);save();draw()},L)})}
+function draw(){if(window.adTipos){adTipos();monta()}var L=g('adList');L.textContent='';list.forEach(function(a,i){btn('✕ '+a.m.name,function(){list.splice(i,1);save();draw()},L)})}
 var MICO='https://27a5b2bfe3c0-stremio-brazilian-addon.baby-beamup.club/manifest.json';
 var store=[['Mico-Leão Dublado','filmes dublados em português (torrent)',MICO],['Cinemeta','catálogo, busca e episódios de filmes e séries','https://v3-cinemeta.strem.io/manifest.json'],['Public Domain Movies','filmes em domínio público, catálogo e streams','https://caching.stremio.net/publicdomainmovies.now.sh/manifest.json'],['WatchHub','mostra em quais serviços oficiais assistir','https://watchhub.strem.io/manifest.json']];
 function shop(){var B=g('adStore'),q=g('adFind').value.trim().toLowerCase();B.textContent='';store.filter(function(x){return (x[0]+' '+x[1]).toLowerCase().indexOf(q)>-1}).forEach(function(x){btn('＋ '+x[0]+' · '+x[1],function(){g('adUrl').value=x[2];g('adAdd').click()},B)});if(!B.firstChild)B.textContent='Nada na lista. Você ainda pode colar o link.'}
@@ -6319,6 +6337,73 @@ g('adGo').onclick=function(){var q=g('adQ').value.trim(),type=g('adType').value;
  msg('');var n=0;list.forEach(function(a){(a.m.catalogs||[]).forEach(function(c){if(c.type!==type||!((c.extra||[]).some(function(x){return x.name==='search'})||(c.extraSupported||[]).indexOf('search')>-1))return;n++;
  get(a.base+'/catalog/'+type+'/'+encodeURIComponent(c.id)+'/search='+encodeURIComponent(q)+'.json').then(function(d){(d.metas||[]).slice(0,15).forEach(function(it){btn(it.name+(it.releaseInfo?' ('+it.releaseInfo+')':''),function(){open(type,it)},g('adRes'))})}).catch(function(e){btn(a.m.name+': erro ('+e.message+')',null,g('adRes'))})})});
  if(!n)msg('Nenhum addon instalado tem busca. Instale um de catálogo ou digite o ID.')};
+/* ===== aba Streaming ===== */
+var PDM=store[2][2],OSUB='https://opensubtitles-v3.strem.io';
+var TAGS=[['dub','Dublado PT'],['leg','Legenda PT'],['apt','Áudio português'],['aja','Áudio japonês'],['aen','Áudio inglês']];
+var filtro={},cards=[],cache={},fila=[],ativos=0,ger=0,skip=0,vistos={},cats=[],assin='';
+function el(t,c,x){var e=document.createElement(t);if(c)e.className=c;if(x)e.textContent=x;return e}
+/* Só marca o que o addon informa. Trechos sobre legenda são separados antes de procurar o áudio. */
+function idiomas(st){var r={},t=[st.name,st.title,st.description,st.behaviorHints&&st.behaviorHints.filename].filter(Boolean).join('\n').toLowerCase();
+ var reSub=/(legendas?|legendado|subtitles?|subbed|subs?\b|\bleg\b)[ :.\-]*(em |in )?(pt[ -]?br|portugu[eê]s|portuguese|por\b|pob\b|english|ingl[eê]s|eng\b|japanese|japon[eê]s|jpn\b)?|(pt[ -]?br|portuguese|english|eng|japanese)[ .\-]*(subtitles?|subbed|subs?\b)/g;
+ var trechos=t.match(reSub)||[],a=t.replace(reSub,' ');
+ trechos.forEach(function(x){if(/pt|portu|por\b|pob|legendad/.test(x))r.leg=1});
+ if(/dublado|dublagem|\bdub(bed)?[ .\-]*(pt|por)/.test(a))r.dub=r.apt=1;
+ if(/portugu[eê]s|portuguese|pt[ -]br|🇧🇷|🇵🇹/.test(a))r.apt=1;
+ if(/japanese|japon[eê]s|\bjpn\b|\bjap\b|🇯🇵/.test(a))r.aja=1;
+ if(/english|ingl[eê]s|\beng\b|🇺🇸|🇬🇧/.test(a))r.aen=1;
+ (st.subtitles||[]).forEach(function(x){if(/^(pt|por|pob)/i.test(x.lang||''))r.leg=1});
+ return r}
+function selos(box,r,pronto){box.textContent='';TAGS.forEach(function(t){if(r[t[0]])box.appendChild(el('span','',t[1]))});if(!box.firstChild)box.appendChild(el('span','',pronto?'Idioma não informado':'Verificando…'))}
+function info(a,type,id){var k=a.base+'|'+type+'|'+id;if(cache[k])return cache[k];
+ var p1=has(a,'stream',type)?[a]:list.filter(function(x){return has(x,'stream',type)});
+ var ps=p1.map(function(x){return get(x.base+'/stream/'+type+'/'+encodeURIComponent(id)+'.json').then(function(d){return (d.streams||[]).map(function(s){var r=idiomas(s);if(/dublado/i.test(x.m.name))r.dub=r.apt=1;return {s:s,a:x,r:r}})}).catch(function(){return null})});
+ var sub=/^tt\d+/.test(id)?get(OSUB+'/subtitles/'+type+'/'+encodeURIComponent(id)+'.json').then(function(d){return (d.subtitles||[]).some(function(x){return /^(por|pob|pt)/i.test(x.lang||'')})}).catch(function(){return false}):Promise.resolve(false);
+ return cache[k]=Promise.all([Promise.all(ps),sub]).then(function(v){var op=[],r={},falhou=false;v[0].forEach(function(l){if(l)op=op.concat(l);else falhou=true});op.forEach(function(o){Object.assign(r,o.r)});if(v[1])r.leg=1;if(falhou)delete cache[k];return {op:op,r:r,osub:v[1],falhou:falhou}})}
+function roda(){while(ativos<4&&fila.length){ativos++;fila.shift()().finally(function(){ativos--;roda()})}}
+function passa(c){return TAGS.every(function(t){return !filtro[t[0]]||c.r[t[0]]})}
+function filtra(){cards.forEach(function(c){c.el.style.display=passa(c)?'':'none'})}
+TAGS.forEach(function(t){var b=el('button','ghost sm',t[1]);b.type='button';b.onclick=function(){filtro[t[0]]=!filtro[t[0]];b.className=filtro[t[0]]?'btn-gold sm':'ghost sm';filtra()};g('stFil').appendChild(b)});
+function card(a,type,it){var b=el('button','st-card');b.type='button';
+ var im=el('img','st-capa');im.loading='lazy';im.alt='';if(it.poster)im.src=it.poster;b.appendChild(im);
+ b.appendChild(el('b','',it.name+(it.releaseInfo||it.year?' ('+(it.releaseInfo||it.year)+')':'')));
+ var tg=el('div','st-tags');b.appendChild(tg);var base=/dublado/i.test(a.m.name)?{dub:1,apt:1}:{};var c={el:b,r:base};cards.push(c);selos(tg,base,type==='series');
+ b.onclick=function(){detalhe(a,type,it)};g('stGrid').appendChild(b);
+ if(type!=='series'){var n=ger;fila.push(function(){if(n!==ger)return Promise.resolve();return info(a,type,it.id).then(function(i){c.r=Object.assign({},base,i.r);selos(tg,c.r,true);filtra()})});roda()}
+ filtra()}
+function opcoes(a,type,id,box){box.textContent='Procurando fontes…';info(a,type,id).then(function(i){box.textContent='';
+ if(i.osub)box.appendChild(el('div','hint','Há legenda em português no OpenSubtitles (pode não estar sincronizada com todas as fontes).'));
+ if(!i.op.length)box.appendChild(el('div','hint',i.falhou?'O addon não respondeu. Feche e tente de novo.':'Nenhuma fonte encontrada.'));
+ i.op.forEach(function(o){var b=el('button','ghost sm st-op','▶ '+o.a.m.name+' · '+(o.s.name||'')+'\n'+(o.s.title||o.s.description||''));b.type='button';var tg=el('div','st-tags');selos(tg,o.r,true);b.appendChild(tg);b.onclick=function(){play(o.s)};box.appendChild(b)})})}
+function detalhe(a,type,it){var D=g('stDet');D.textContent='';D.classList.remove('hide');
+ var x=el('button','ghost sm','✕ Fechar');x.type='button';x.onclick=function(){D.classList.add('hide')};D.appendChild(x);D.appendChild(el('h3','',it.name));
+ if(it.description)D.appendChild(el('div','hint',it.description));var box=el('div');D.appendChild(box);D.scrollIntoView({block:'nearest'});
+ if(type!=='series')return opcoes(a,type,it.id,box);
+ var m=has(a,'meta',type)?a:list.find(function(y){return has(y,'meta',type)});if(!m){box.textContent='Nenhum addon instalado lista os episódios.';return}
+ box.textContent='Carregando episódios…';get(m.base+'/meta/series/'+encodeURIComponent(it.id)+'.json').then(function(d){box.textContent='';var fontes=el('div');
+  (d.meta.videos||[]).forEach(function(v){var b=el('button','ghost sm st-op','T'+v.season+' E'+(v.episode||v.number)+' · '+(v.title||v.name||''));b.type='button';b.onclick=function(){b.after(fontes);opcoes(a,type,v.id,fontes)};box.appendChild(b)})}).catch(function(e){box.textContent='Erro: '+e.message})}
+function temBusca(c){return (c.extra||[]).some(function(x){return x.name==='search'})||(c.extraSupported||[]).indexOf('search')>-1}
+function carrega(novo){var o=cats[g('stCat').value];if(!o)return;
+ if(novo){ger++;skip=0;vistos={};cards=[];fila=[];g('stGrid').textContent='';g('stDet').classList.add('hide')}
+ var n=ger,q=g('stQ').value.trim(),busca=q&&temBusca(o.c),pula=(o.c.extra||[]).some(function(x){return x.name==='skip'})||(o.c.extraSupported||[]).indexOf('skip')>-1;
+ var ex=[];if(busca)ex.push('search='+encodeURIComponent(q));if(skip)ex.push('skip='+skip);
+ g('stMsg').textContent='Carregando…';g('stMais').classList.add('hide');
+ get(o.a.base+'/catalog/'+o.c.type+'/'+encodeURIComponent(o.c.id)+(ex.length?'/'+ex.join('&'):'')+'.json').then(function(d){if(n!==ger)return;var ms=d.metas||[],novos=0;skip+=ms.length;
+  ms.forEach(function(it){if(vistos[it.id])return;vistos[it.id]=1;novos++;if(q&&!busca&&(it.name||'').toLowerCase().indexOf(q.toLowerCase())<0)return;card(o.a,o.c.type,it)});
+  g('stMsg').textContent=cards.length?(q&&!busca?'Este catálogo não tem busca: filtrei só os títulos carregados.':''):'Nada encontrado.';
+  g('stMais').classList.toggle('hide',!(pula&&novos))}).catch(function(e){if(n===ger){g('stMsg').textContent='Não carregou: '+e.message;if(skip)g('stMais').classList.remove('hide')}})}
+function monta(){var S=g('stCat'),ant=cats[S.value],novas=[];
+ list.forEach(function(a){if(!list.some(function(x){return has(x,'stream','movie')||has(x,'stream','series')}))return;(a.m.catalogs||[]).forEach(function(c){if((c.type!=='movie'&&c.type!=='series')||(c.extra||[]).some(function(x){return x.isRequired})||(c.extraRequired||[]).length)return;novas.push({a:a,c:c})})});
+ var ass=novas.map(function(o){return o.a.base+o.c.type+o.c.id}).join();if(ass===assin)return;assin=ass;cats=novas;S.textContent='';
+ var sel=-1;cats.forEach(function(o,i){S.add(new Option(o.a.m.name+' · '+(o.c.name||o.c.id)+(o.c.type==='series'?' (séries)':' (filmes)'),i));if(ant&&o.a.base===ant.a.base&&o.c.id===ant.c.id&&o.c.type===ant.c.type)sel=i});
+ if(sel<0){sel=cats.findIndex(function(o){return o.a.base===MICO.split('/manifest.json')[0]});ant=null}
+ if(sel<0)sel=0;S.value=sel;if(!cats.length){ger++;cards=[];g('stGrid').textContent='';g('stMsg').textContent='Instale um addon com catálogo na aba Link.'}else if(!ant&&!g('pStr').classList.contains('hide'))carrega(true);else if(!ant)g('stGrid').textContent=''}
+g('stCat').onchange=function(){carrega(true)};g('stGo').onclick=function(){carrega(true)};g('stMais').onclick=function(){carrega(false)};
+g('stQ').onkeydown=function(e){if(e.key==='Enter'){e.preventDefault();carrega(true)}};
+g('tabStr').addEventListener('click',function(){monta();if(!g('stGrid').firstChild)carrega(true)});
+/* Public Domain Movies vem instalado */
+var pb=PDM.split('/manifest.json')[0];
+if(!list.some(function(x){return x.base===pb}))get(PDM).then(function(m){if(!list.some(function(x){return x.base===pb})){list.push({base:pb,m:m});save();draw()}}).catch(function(){});
+monta();
 window.adTipos=tipos;tipos();
 /* Mico-Leão vem instalado */
 var mb=MICO.split('/manifest.json')[0];
