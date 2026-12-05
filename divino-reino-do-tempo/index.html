@@ -1617,13 +1617,14 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
   function pickFile(f,silent){
     if(o.destroyed||gen!==loadGen||!f)return;
     auOff();window.mgTroca=null;setAlt(false);o.mgIdx=f.id;
-    listarAudios(f.id);
+    if($('vidAud'))$('vidAud').textContent='Os áudios aparecem depois que o vídeo começar…';
     var fname=String(f.path||info.name||'Vídeo').split('/').pop();
     nowLabel=rotulo(parseObra(fname));ui();
     var streamUrl=srv+'/stream/'+encodeURIComponent(fname)+'?link='+encodeURIComponent(o.mgHash)+'&index='+f.id+'&play';
     st.textContent='⏳ Abrindo “'+fname+'” via Ponte TorrServer…';st.classList.remove('hide');
     o.ready=false;
     ensureVideo(streamUrl);
+    (function(meu){var feito=false;function ja(){if(feito||o.destroyed||v!==meu)return;feito=true;listarAudios(f.id)}meu.addEventListener('playing',function(){setTimeout(ja,2500)},{once:true});setTimeout(ja,30000)})(v);
     if(/\.mkv$/i.test(fname)&&f.length){
       var meu=v,sid='int:'+o.mgHash+':'+f.id;
       meu.addEventListener('playing',function(){legendaInterna(streamUrl,f.length,sid,function(){return meu},function(){return !o.destroyed&&gen===loadGen&&v===meu})},{once:true});
@@ -1719,7 +1720,7 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
         }).catch(function(){});
     });
     };
-    host.addEventListener('playing',legendas,{capture:true});setTimeout(legendas,15000);
+    host.addEventListener('playing',function(){setTimeout(legendas,1500)},{capture:true,once:true});setTimeout(legendas,30000);
     if(!vids.length){st.textContent='⚠ Nenhum arquivo de vídeo encontrado neste torrent.';return}
     o.mgFiles=vids;
     var fi=/[?&]x\.idx=(\d+)/.exec(magnetUri);
@@ -3160,6 +3161,8 @@ function fs(){
     if(r&&r.then)r.then(function(){try{screen.orientation.lock('landscape').catch(function(){})}catch(e){}},function(){pfs(st)});
   }else pfs(st);
 }
+var capaAntes=null;
+document.addEventListener('fullscreenchange',function(){if(MOBILE){var c=$('stage').classList;if(document.fullscreenElement){capaAntes=c.contains('cover');c.add('cover')}else if(capaAntes!==null){c.toggle('cover',capaAntes);capaAntes=null}}});
 document.addEventListener('fullscreenchange',function(){if(!document.fullscreenElement){try{screen.orientation.unlock()}catch(e){}}fsState();setTimeout(function(){window.dispatchEvent(new Event('resize'))},200)});
 $('bFull').onclick=fs;
 $('cfgBtn').onclick=$('cfgBtn2').onclick=function(){DV.openSettings()};
