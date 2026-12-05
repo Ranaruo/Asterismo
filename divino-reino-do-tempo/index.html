@@ -1718,11 +1718,12 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
     if(!silent&&ch)send({t:'mgfile',idx:f.id});
   }
   var auAj=0,auSk=0,au=null,auHl=null,auIv=null,vv=80,vm=false,auReq=0;
-  function auOff(){auReq++;if(auIv){clearInterval(auIv);auIv=null}if(auHl){try{auHl.destroy()}catch(e){}auHl=null}if(au){au.pause();au.removeAttribute('src');au=null}if(v){v.volume=Math.max(0,Math.min(1,vv/100));v.muted=vm||am}}
+  function auOff(){window.auPrep=false;auReq++;if(auIv){clearInterval(auIv);auIv=null}if(auHl){try{auHl.destroy()}catch(e){}auHl=null}if(au){au.pause();au.removeAttribute('src');au=null}if(v){v.volume=Math.max(0,Math.min(1,vv/100));v.muted=vm||am}}
   function auSync(){
     if(!au||!v)return;
     var t=Math.max(0,v.currentTime+auAj),sk=au.seekable,fim=sk.length?sk.end(sk.length-1):0,ok=au.readyState>0&&fim>t+1;
     if(!ok){au.pause();v.muted=vm||am;return}
+    window.auPrep=false;
     v.muted=true;au.volume=Math.max(0,Math.min(1,vv/100));au.muted=vm||am;
     var d=au.currentTime-t;
     if(Math.abs(d)>1){v.muted=vm||am;au.muted=true;if(!au.seeking&&Date.now()-auSk>1500){auSk=Date.now();au.currentTime=t}if(au.paused&&!v.paused){var q=au.play();if(q&&q.catch)q.catch(function(){})}return}
@@ -1731,13 +1732,13 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
     if(v.paused||v.seeking||v.readyState<3)au.pause();else if(au.paused){var p=au.play();if(p&&p.catch)p.catch(function(){})}
   }
   function auOn(idx,a){
-    auOff();var req=auReq;toast('Preparando o áudio… o som original continua até ficar pronto.',4000);
+    auOff();var req=auReq;window.auPrep=true;esperaAudio();toast('Preparando o áudio… o som original continua até ficar pronto.',4000);
     fetchTO(srv+'/audio?link='+encodeURIComponent(o.mgHash)+'&index='+idx+'&a='+a,null,70000).then(function(r){return r.json()}).then(function(d){
       if(req!==auReq||o.destroyed)return;if(!d.url)throw new Error(d.error);
       var el2=document.createElement('audio');el2.preload='auto';
       function go(){if(req!==auReq)return;au=el2;auIv=setInterval(auSync,200)}
       loadHls().then(function(H){if(req!==auReq)return;if(!H.isSupported()){el2.src=srv+d.url;go();return}auHl=new H({startPosition:v?v.currentTime:0,maxBufferLength:60,liveSyncDurationCount:1e6,liveMaxLatencyDurationCount:2e6});auHl.loadSource(srv+d.url);auHl.attachMedia(el2);go()});
-    }).catch(function(){toast('Não consegui preparar esse áudio.',5000)});
+    }).catch(function(){if(req===auReq)window.auPrep=false;toast('Não consegui preparar esse áudio.',5000)});
   }
   function listarAudios(idx){
     var box=$('vidAud');if(!box)return;box.textContent='Lendo os áudios do arquivo…';
@@ -2240,17 +2241,19 @@ function holdStart(all){
 var holdGrace=0;
 function holdEnd(){hold.on=false;hold.peers={};holdGrace=Date.now()+4000;if(want&&cur){cur.play()}ui()}
 var stallT=null;
+/* trocando de áudio: pausa a sala até a faixa nova ficar pronta */
+function esperaAudio(){if(!DV.cfg('espera')||!want||!ch||!cur)return;cur.pause();if(!hold.on)stallGo();else{hold.self=false;hold.t0=Date.now();send({t:'buf',on:1,time:cur.time()})}}
 function onStall(){if(!DV.cfg('espera')||!want||hold.on||!ch||!cur||cur.kind!=='file'||Date.now()<holdGrace)return;var v=cur.el;clearTimeout(stallT);stallT=setTimeout(function(){if(!cur||cur.el!==v||!want||hold.on||v.paused||v.readyState>=3)return;stallGo()},1500)}
 function stallGo(){hold.on=true;hold.t0=Date.now();hold.self=false;hold.told=false;send({t:'buf',on:1,time:cur.time()})}
 setInterval(function(){
   if(!hold.on)return;
   var v=cur&&cur.el;if(!v||!want){hold.on=false;hold.peers={};return}
   var pr=peers();Object.keys(hold.peers).forEach(function(id){if(pr.indexOf(id)<0)delete hold.peers[id]});
-  var readyNow=(!cur.isMagnet||cur.ready)&&v.readyState>=3&&!v.seeking;
+  var readyNow=(!cur.isMagnet||cur.ready)&&v.readyState>=3&&!v.seeking&&!window.auPrep;
   if(!hold.self&&readyNow){hold.self=true;send({t:'buf',on:0,time:cur.time()})}
   var waitN=Object.keys(hold.peers).length;
   if(!hold.told&&Date.now()-hold.t0>800&&(waitN||!hold.self)){hold.told=true;toast(hold.self?'⏳ Esperando o vídeo dos outros carregar…':'⏳ Carregando… os outros esperam você.',2500)}
-  var maxWait=cur.isMagnet?45000:12000;
+  var maxWait=cur.isMagnet?900000:12000; /* magnet: espera todo mundo por até 15 min */
   if(Date.now()-hold.t0>maxWait){hold.peers={};hold.self=true}
   if(hold.self&&!Object.keys(hold.peers).length)holdEnd();
 },200);
