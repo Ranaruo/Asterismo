@@ -3716,8 +3716,8 @@ function acvSubs(a){
     if(!L||!L.url)return;
     var src=L.ass||L.url;
     fetch(src).then(function(r){if(!r.ok)throw 0;return r.arrayBuffer()}).then(function(buf){
-      var txt=decodeText(buf),cues=parseSubs(txt,L.ass?'x.ass':src.split('?')[0]);if(!cues.length)return;
-      addSub({id:'acv:'+a.id+':'+k,label:L.nome||('Legenda '+(k+1)),cues:cues,mine:false,ass:L.ass?txt:null,fonts:L.fonts||[]},false);
+      var txt=decodeText(buf),isAss=!!L.ass||/\[Script Info\]|\[V4\+? Styles\]|^Dialogue:/im.test(txt),cues=parseSubs(txt,isAss?'x.ass':src.split('?')[0]);if(!cues.length)return;
+      addSub({id:'acv:'+a.id+':'+k,label:L.nome||('Legenda '+(k+1)),cues:cues,mine:false,ass:isAss?txt:null,fonts:L.fonts||[]},false);
       autoSub('acv:'+a.id+':'+k,L.nome||'');
     }).catch(function(){sys('⚠ Não consegui baixar a legenda “'+(L.nome||L.url)+'”. Confira se o link está público e se o CORS do balde está liberado.')});
   });

@@ -28,6 +28,8 @@
   var DEF = { bg: true, espera: true, dub: true, subOn: true, ass: true, subSize: 100, som: true, sonsOn: true, sonsVol: 70, vib: true, leve: 'auto', dados: 'auto', ceu: true, vozVol: 100, micVol: 150, vozProc: 'padrao', barra: 'classica', botoes: 'lapidado', acordado: true, fundoOp: 55, mascote: true, xray: true, frames: false, extrair: 'perguntar' };
   var cfg = {}; try { cfg = JSON.parse(lsG('divino-cfg', '{}')) || {}; } catch (e) { cfg = {}; }
   if (!('ass' in cfg) && lsG('sala-assmode', '') === 'off') cfg.ass = false;
+  /* religa uma vez a legenda estilizada em aparelhos onde ficou desligada */
+  if (!lsG('divino-ass-religada', '')) { if (cfg.ass === false) { cfg.ass = true; lsS('divino-cfg', JSON.stringify(cfg)); } lsS('divino-ass-religada', '1'); }
   DV.cfg = function (k) { return k in cfg ? cfg[k] : DEF[k]; };
   DV.setCfg = function (k, v) { cfg[k] = v; lsS('divino-cfg', JSON.stringify(cfg)); applyPerf(); DV.fire('cfg', k, v); };
   var nc = navigator.connection || {};
