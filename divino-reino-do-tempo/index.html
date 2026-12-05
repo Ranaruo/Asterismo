@@ -1211,6 +1211,14 @@ function makeFile(url,host){
   else startDirect(url);
 
   host.appendChild(v);
+  if(/\.mkv(\?|#|$)/i.test(unwrapProxiedUrl(url))||/\.mkv$/i.test(fileLabel(url))){
+    var genL=loadGen,vivoL=function(){return !o.destroyed&&genL===loadGen};
+    v.addEventListener('playing',function(){
+      var tentar=function(src){return fetch(src,{headers:{Range:'bytes=0-1'}}).then(function(r){var m=/\/(\d+)\s*$/.exec(r.headers.get('Content-Range')||'');if(r.status!==206||!m)throw 0;return {u:src,n:+m[1]}})};
+      var direto=curSrc;
+      tentar(direto).catch(function(){if(isProxiedUrl(direto))throw 0;return tentar(proxyMediaUrl(direto))}).then(function(a){if(vivoL())legendaInterna(a.u,a.n,'int:url:'+genL,function(){return v},vivoL)}).catch(function(){});
+    },{once:true});
+  }
   v.addEventListener('ended',function(){ended()});
   v.addEventListener('waiting',function(){if(!o.destroyed&&cur&&cur.el===v&&!v.seeking)onStall()});
   var retries=0;
@@ -2139,10 +2147,15 @@ function legendaInterna(url,tam,id,video,vivo){
     var rot=function(t){return (t.lang||'')+' '+(t.name||'')};
     var br=function(t){return /pt-?br|brazil|brasil|\bpob\b/i.test(rot(t))?1:0};
     var pts=subsT.filter(function(t){return br(t)||/^(por|pt)\b/i.test(t.lang||'')||isPt(t.name)}).sort(function(a,b){return br(b)-br(a)||(/sign|forced|for[cç]ad/i.test(a.name)?1:0)-(/sign|forced|for[cç]ad/i.test(b.name)?1:0)});
-    var t=pts[0];
+    var t=pts[0]||subsT.filter(function(y){return /ASS|SSA/.test(y.codec)})[0];
     if(!t||info.firstCluster<0){toast('Legenda do vídeo: nenhuma faixa de texto em português. Faixas: '+(info.tracks.filter(function(y){return y.type===17}).map(function(y){return (y.lang||'?')+' '+y.codec.replace('S_','')}).join(', ')||'nenhuma'),12000);return}
     toast('Lendo a legenda de dentro do vídeo…',4000);
-    var x={id:id,label:'🎞 Português (do vídeo)'+(t.name?' – '+t.name:''),cues:[],mine:false},vistos={},posto=false;
+    var x={id:id,label:'🎞 '+(pts[0]?'Português':(t.lang||'Legenda'))+' (do vídeo)'+(t.name?' – '+t.name:''),cues:[],mine:false},vistos={},posto=false,todos=[],vistosF={};
+    if(/ASS|SSA/.test(t.codec)){
+      var fontes=[],fl=(info.attachments||[]).filter(MKV.isFont).slice(0,40);
+      for(var fi=0;fi<fl.length;fi++){try{fontes.push(new Blob([await arq.slice(fl[fi].off,fl[fi].off+fl[fi].len).arrayBuffer()]))}catch(e){if(!vivo())throw e;cache=[]}}
+      x.fontFiles=fontes;x.assVer=0;
+    }
     var inicio=info.firstCluster,primeiro=info.firstCluster,falhas=0,indice=null;
     while(vivo()){
       var pular=null,desde=null,n=0;
@@ -2150,7 +2163,9 @@ function legendaInterna(url,tam,id,video,vivo){
       try{
         await MKV.extract(arq,info,new Set([t.num]),null,function(){return !vivo()},null,{parcial:async function(out,seg){
           if(desde==null)desde=seg;
-          MKV.subToCues(t,out[t.num].splice(0)).forEach(function(c){var k=c[0]+'|'+c[2];if(!vistos[k]){vistos[k]=1;x.cues.push(c);n++}});
+          var novos=out[t.num].splice(0),mudou=false;
+          if(x.fontFiles){novos.forEach(function(f){var k=f.t+'|'+f.data.length+'|'+f.data[0]+'|'+f.data[1];if(!vistosF[k]){vistosF[k]=1;todos.push({t:f.t,d:f.d,data:f.data.slice()});mudou=true}});if(mudou){x.ass=MKV.subToAss(t,todos);x.assVer++}}
+          MKV.subToCues(t,novos).forEach(function(c){var k=c[0]+'|'+c[2];if(!vistos[k]){vistos[k]=1;x.cues.push(c);n++}});
           if(n){n=0;x.cues.sort(function(a,b){return a[0]-b[0]});if(!posto){posto=true;addSub(x,false);if(!subUserPick&&DV.cfg('subOn')){subSel=x.id;$('subSel').value=x.id;clearSubTxt()}}}
           for(;;){
             if(!vivo())throw new Error('cancelado');
@@ -3144,6 +3159,7 @@ function assVideo(){var v=cur&&cur.el;return v&&v.tagName==='VIDEO'&&!v.srcObjec
 function assSync(x){
   var v=x&&x.ass&&assMode()?assVideo():null;
   if(assOn&&(!v||assOn.sub!==x.id||assOn.v!==v)){try{assOn.inst.destroy()}catch(e){}assOn=null}
+  if(assOn&&assOn.ver!==x.assVer&&Date.now()-assOn.at>3000){var ai=assOn,nv=x.assVer,txt=x.ass;ai.ver=nv;ai.at=Date.now();Promise.resolve(ai.inst.ready).then(function(){if(assOn===ai)return ai.inst.renderer.setTrack(txt)}).catch(function(e){console.warn('ass',e)})}
   if(!v||assOn||assBusy)return;
   if(x.assFail)return;
   assBusy=true;
@@ -3156,7 +3172,7 @@ function assSync(x){
         workerUrl:base+(ANDROID?'jassub-worker-2d.mjs?v=1':'jassub-worker.mjs?v=2'),wasmUrl:base+'jassub-worker.wasm',modernWasmUrl:base+'jassub-worker-modern.wasm',
         wasmWorkerUrl:base+'jassub-worker.js',modernWasmWorkerUrl:base+'jassub-worker-modern.js',
         availableFonts:{'liberation sans':base+'default.woff2'},defaultFont:'liberation sans',queryFonts:'local',maxRenderHeight:(IOS||lowEnd)?720:0,prescaleFactor:(IOS||lowEnd)?0.8:1});
-      assOn={inst:inst,sub:x.id,v:v};assBusy=false;
+      assOn={inst:inst,sub:x.id,v:v,ver:x.assVer,at:Date.now()};assBusy=false;
       if(inst.ready&&inst.ready.catch)inst.ready.catch(function(e){console.warn('ass',e);x.assFail=true;if(assOn&&assOn.inst===inst){try{inst.destroy()}catch(_){}assOn=null}});
     });
   }).catch(function(e){console.warn('ass',e);x.assFail=true;assBusy=false});
