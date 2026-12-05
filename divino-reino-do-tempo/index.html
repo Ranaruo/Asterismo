@@ -6370,10 +6370,14 @@ function lstAcha(nome){var n=normO(nome);if(!n)return null;return lst.itens.filt
 function lstDoSt(st,nome){return lst.itens.filter(function(x){return (x.info&&x.info.st&&x.info.st.it.id===st.it.id)||normO(x.nome)===normO(nome||st.it.name)})[0]}
 window.stLista={
   carrega:function(){return Promise.resolve(lstCarrega()).then(function(){return lst.itens})},
-  tem:function(st){return !!lstDoSt(st)},
+  tem:function(st){var x=lstDoSt(st);return !!(x&&x.info&&x.info.st)},
   alterna:function(st){return this.carrega().then(function(){
     var x=lstDoSt(st);
-    if(x){lstRemove(x);return false}
+    if(x){var inf=Object.assign({},x.info||{}),on=!inf.st;
+      if(!on&&inf.st.novo){lstRemove(x);return false}
+      /* item que já estava na Lista: só marca ou desmarca, nunca apaga */
+      if(on)inf.st=st;else delete inf.st;x.info=inf;lstSalva(x,{info:inf});return on}
+    st.novo=true;
     lstAdd(st.it.name,st.type==='movie'?'filme':st.type==='anime'?'anime':'serie',false,{st:st});return true})}
 };
 function lstTerminou(){
