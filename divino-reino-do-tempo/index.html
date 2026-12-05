@@ -1409,6 +1409,25 @@ function mgParalelo(url,total,prog,parou){
   var w=[];for(var k=0;k<6;k++)w.push(fila());
   return Promise.all(w).then(function(){return new Blob(parts)},function(e){falhou=true;throw e});
 }
+/* streaming acima de 4 GB: escolhe o áudio fixo (só funciona se o navegador expuser v.audioTracks) */
+function mgAudioFixo(host,v,size){
+  if(!v||!(size>4*1073741824))return;
+  v.addEventListener('loadedmetadata',function(){
+    var at=v.audioTracks;
+    if(!at){toast('Pra escolher o áudio nesse arquivo, ative chrome://flags/#enable-experimental-web-platform-features e reinicie o navegador.',9000);return}
+    if(at.length<2)return;
+    var L=[].slice.call(at),nome=function(a){return ((a.language||'')+' '+(a.label||'')).toLowerCase()};
+    function usar(n){for(var i=0;i<at.length;i++)at[i].enabled=(i===n)}
+    var ordem=[/\b(por|pt)\b|portugu|dublado/,/\b(jpn|ja)\b|japan|japon/,/\b(eng|en)\b|english|ingl/],ini=0;
+    for(var k=0;k<ordem.length;k++){var x=-1;L.forEach(function(a,i){if(x<0&&ordem[k].test(nome(a)))x=i});if(x>=0){ini=x;break}}
+    usar(ini);
+    var old=host.querySelector('.mg-fixo');if(old)old.remove();
+    var box=el('div','mg-fixo');box.style.cssText='position:absolute;top:12px;right:12px;z-index:9;background:rgba(8,7,30,.95);color:#fff;border:1px solid rgba(244,213,141,.35);padding:10px;border-radius:12px;display:flex;flex-direction:column;gap:6px;font-size:13px';
+    box.appendChild(el('b',null,'Escolha o áudio fixo'));
+    L.forEach(function(a,i){var b=el('button',null,(a.label||a.language||('Faixa '+(i+1)))+(i===ini?' ✓':''));b.type='button';b.onclick=function(){usar(i);box.remove()};box.appendChild(b)});
+    host.appendChild(box);
+  },{once:true});
+}
 var mgAuto=false,mgForca=false;
 function mgBotaoAudios(host,name,getBlob,size){
   var old=host.querySelector('.mg-aud');if(old)old.remove();
@@ -1483,6 +1502,7 @@ function makeMagnetP2P(magnetUri,host,info){
       });
     }
 
+    mgAudioFixo(host,v,file.length);
     mgBotaoAudios(host,file.name,function(prog){
       return new Promise(function(res,rej){
         var iv=setInterval(function(){if(o.destroyed){clearInterval(iv);return}prog(((file.progress||0)*100).toFixed(1)+'% · '+((file.downloaded||0)/1048576).toFixed(1)+' de '+(file.length/1048576).toFixed(0)+' MB')},1000);
@@ -1657,6 +1677,7 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
     st.textContent='⏳ Abrindo “'+fname+'” via Ponte TorrServer…';st.classList.remove('hide');
     o.ready=false;
     ensureVideo(streamUrl);
+    mgAudioFixo(host,v,f.length||0);
     mgBotaoAudios(host,fname,function(prog){
       if((f.length||0)>16*1073741824)return Promise.reject(new Error('arquivo acima de 16 GB não cabe no navegador'));
       /* para o player pra banda ir toda pro download */
