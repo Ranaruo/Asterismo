@@ -675,8 +675,8 @@ html.mob #mgGate{display:none!important}
               <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:4px">
                 <div style="font-weight:600;color:var(--gold)" id="mgTitle">🧲 Link magnético</div>
                 <div class="dv-seg" id="mgModeSeg" style="padding:2px">
-                  <button type="button" data-mg="p2p" class="on" title="Conecta direto P2P no navegador (WebRTC)">⚡ P2P Direto</button>
-                  <button type="button" data-mg="cloud" title="Usa seu próprio servidor Webtor ou TorrServer (toca qualquer torrent comum e .mkv)">☁️ Servidor próprio</button>
+                  <button type="button" data-mg="p2p" title="Conecta direto P2P no navegador (WebRTC)">⚡ P2P Direto</button>
+                  <button type="button" data-mg="cloud" class="on" title="Usa seu próprio servidor Webtor ou TorrServer (toca qualquer torrent comum e .mkv)">☁️ Servidor próprio</button>
                 </div>
               </div>
               <div class="hint" id="mgInfo" style="word-break:break-word"></div>
@@ -1128,9 +1128,8 @@ function loadHls(){
 var wtClient=null,wtLoadP=null,webtorLoadP=null;
 var mgSrv=lsGet('sala-mg-srv','').trim().replace(/\/+$/,'');
 var mgRoomSrv='',mgReqIdx=null,mgAutoOk=false,mgReadyGate=false,mgBootIv=null;
-var mgMode=lsGet('sala-mg-mode',mgSrv?'cloud':'p2p');
+var mgMode=lsGet('sala-mg-mode2','cloud');
 if(mgMode!=='cloud'&&mgMode!=='p2p')mgMode='p2p';
-if(mgMode==='cloud'&&!mgSrv&&!mgRoomSrv)mgMode='p2p';
 function mgActiveSrv(){return mgRoomSrv||mgSrv}
 function mgGateUi(state,msg){
   var g=$('mgGate'),dt=$('mgDot'),tit=$('mgGateTit'),sub=$('mgGateSub'),btn=$('mgBootBtn');
@@ -1161,7 +1160,7 @@ function mgDetectLocal(){
       if(!r2.ok)return '';
       var mudou=(mgSrv!==u||mgRoomSrv!==u||mgMode!=='cloud'||!mgReadyGate);
       mgSrv=u;mgRoomSrv=u;mgMode='cloud';mgAutoOk=true;mgReadyGate=true;
-      lsSet('sala-mg-srv',mgSrv);lsSet('sala-mg-mode','cloud');
+      lsSet('sala-mg-srv',mgSrv);lsSet('sala-mg-mode2','cloud');
       if($('mgSrvUrl'))$('mgSrvUrl').value=u;
       mgModeUi();mgGateUi('ok','Conectada ('+u+') · Links magnet:? liberados!');
       if(mudou&&ch)send({t:'mgsrv',srv:u});
@@ -1278,7 +1277,7 @@ if($('mgWebtorExt')){$('mgWebtorExt').onclick=function(){
 if($('mgSrvSave')){$('mgSrvSave').onclick=function(){
   var u=($('mgSrvUrl')&&$('mgSrvUrl').value||'').trim().replace(/\/+$/,'');
   if(!/^https?:\/\//i.test(u)){toast('Digite uma URL válida começando com https:// ou http://');return}
-  mgSrv=u;mgRoomSrv=u;mgReadyGate=true;lsSet('sala-mg-srv',mgSrv);mgMode='cloud';lsSet('sala-mg-mode','cloud');mgModeUi();mgGateUi('ok','Servidor conectado ('+u+')');
+  mgSrv=u;mgRoomSrv=u;mgReadyGate=true;lsSet('sala-mg-srv',mgSrv);mgMode='cloud';lsSet('sala-mg-mode2','cloud');mgModeUi();mgGateUi('ok','Servidor conectado ('+u+')');
   if(ch)send({t:'mgsrv',srv:mgSrv});
   if(cur&&cur.isMagnet&&curUrl&&/^magnet:\?/i.test(curUrl))loadVideo(curUrl,false);
   else toast('Ponte salva e pronta! Agora cole qualquer link magnet:? e clique em “Pôr na sala” ✦',3500);
@@ -1286,7 +1285,7 @@ if($('mgSrvSave')){$('mgSrvSave').onclick=function(){
 if($('mgModeSeg')){$('mgModeSeg').addEventListener('click',function(e){
   var b=e.target.closest&&e.target.closest('button[data-mg]');if(!b)return;
   var nm=b.dataset.mg;if(nm===mgMode&&!(nm==='p2p'&&mgRoomSrv))return;
-  mgMode=nm;if(nm==='p2p')mgRoomSrv='';lsSet('sala-mg-mode',mgMode);mgModeUi();
+  mgMode=nm;if(nm==='p2p')mgRoomSrv='';lsSet('sala-mg-mode2',mgMode);mgModeUi();
   if(mgMode==='cloud'&&!mgActiveSrv()){
     if($('mgInfo'))$('mgInfo').textContent='Abra “Iniciar Ponte Magnet.bat” no PC, cole o link https://… abaixo e clique em “Usar”.';
     if($('mgSrvUrl'))$('mgSrvUrl').focus();
