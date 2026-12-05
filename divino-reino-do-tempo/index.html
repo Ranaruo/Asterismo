@@ -1670,9 +1670,21 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
     v.addEventListener('error',function(){
       if(o.destroyed||gen!==loadGen)return;
       var ec=v.error&&v.error.code;
-      var msg=(ec===4)?'⚠ A ponte não entregou um stream de vídeo compatível (verifique se o torrent tem seeders ou se o codec/áudio é suportado pelo navegador).':'⚠ Erro no stream da Ponte Magnet (código '+(ec||'?')+').';
-      st.innerHTML=msg;
-      st.classList.remove('hide');
+      var meu=v,nome=decodeURIComponent((streamUrl.split('/stream/')[1]||'').split('?')[0]);
+      function falha(m){
+        if(o.destroyed||gen!==loadGen||v!==meu)return;
+        if(window.stTemProxima&&window.stTemProxima()){toast(m+' Tentando a próxima fonte…',5000);window.stProxima();return}
+        st.textContent='⚠ '+m;st.classList.remove('hide');
+      }
+      st.textContent='⏳ Verificando o motivo da falha…';st.classList.remove('hide');
+      if(ec!==4&&ec!==3&&ec!==2){falha('Erro no stream da Ponte Magnet (código '+(ec||'?')+').');return}
+      var ac=new AbortController(),tm=setTimeout(function(){ac.abort()},20000);
+      fetch(streamUrl,{headers:{Range:'bytes=0-1'},signal:ac.signal}).then(function(r){
+        clearTimeout(tm);var ok=r.ok;ac.abort();
+        if(!ok)falha('A ponte respondeu com erro HTTP '+r.status+'.');
+        else if(/\.(avi|mpe?g|wmv|flv|mkv|mov)$/i.test(nome))falha('O navegador não conseguiu abrir este formato ('+nome.split('.').pop().toUpperCase()+'). Prefira uma fonte MP4 (H.264).');
+        else falha('A ponte respondeu, mas o navegador não conseguiu decodificar o vídeo ou o áudio.');
+      }).catch(function(){clearTimeout(tm);falha('Nenhum dado chegou da ponte (sem seeders, ponte fechada ou link antigo).')});
     });
     v.src=streamUrl;
   }
