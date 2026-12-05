@@ -184,6 +184,27 @@ body.pfsOn .wrap{z-index:200}
 .st-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;max-height:560px;overflow:auto}
 .st-card{display:flex;flex-direction:column;gap:5px;text-align:left;padding:6px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:inherit;cursor:pointer;min-width:0}
 .st-capa{aspect-ratio:2/3;width:100%;object-fit:cover;border-radius:7px;background:rgba(255,255,255,.08)}
+#stObra{position:fixed;inset:0;z-index:8000;background:#0b0914;color:#fff;--h1:260;--h2:320}
+.ob-fundo{position:absolute;inset:0;background-size:cover;background-position:center top;opacity:.45}
+.ob-rola{position:absolute;inset:0;overflow:auto;background:linear-gradient(180deg,hsla(var(--h1),45%,8%,.25),hsla(var(--h2),40%,6%,.88) 75%)}
+.ob-corpo{max-width:1000px;margin:0 auto;padding:64px 16px 40px}
+.ob-x{position:absolute;top:12px;right:16px;z-index:2;backdrop-filter:blur(8px)}
+.ob-tit{background:linear-gradient(100deg,hsl(var(--h1),95%,78%),#fff 45%,hsl(var(--h2),95%,74%),hsl(var(--h1),95%,78%));background-size:250% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:obBrilho 7s linear infinite}
+h2.ob-tit{font-size:clamp(28px,6vw,52px);margin:0 0 6px;line-height:1.15;filter:drop-shadow(0 2px 10px rgba(0,0,0,.7))}
+.ob-menor{margin:14px 0 6px;font-size:18px}
+@keyframes obBrilho{to{background-position:-250% 0}}
+@media (prefers-reduced-motion:reduce){.ob-tit{animation:none}}
+.ob-sub{opacity:.85;font-size:13px}.ob-desc{max-width:680px;line-height:1.5;text-shadow:0 1px 6px #000}
+.ob-abas{display:flex;gap:8px;overflow-x:auto;padding:12px 0}
+.ob-aba{white-space:nowrap;padding:8px 16px;border-radius:99px;border:1px solid hsla(var(--h1),80%,75%,.35);background:rgba(255,255,255,.06);color:#fff;cursor:pointer}
+.ob-aba.on{background:linear-gradient(100deg,hsl(var(--h1),65%,45%),hsl(var(--h2),65%,42%))}
+.ob-eps{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:14px}
+.ob-ep{display:flex;flex-direction:column;gap:6px;text-align:left;padding:8px;border-radius:14px;border:1px solid rgba(255,255,255,.12);background:rgba(10,8,20,.5);backdrop-filter:blur(6px);color:#fff;cursor:pointer;transition:transform .2s,border-color .2s}
+.ob-ep:hover,.ob-ep:focus-visible{transform:translateY(-3px);border-color:hsl(var(--h1),85%,70%)}
+.ob-capa{aspect-ratio:16/9;border-radius:9px;overflow:hidden;background:linear-gradient(135deg,hsl(var(--h1),45%,25%),hsl(var(--h2),45%,15%))}
+.ob-capa img{width:100%;height:100%;object-fit:cover}
+.ob-ep small{opacity:.75;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.ob-fontes .st-op{background:rgba(10,8,20,.65)}
 .st-sem{display:flex;align-items:center;justify-content:center;font-size:12px;opacity:.7}
 .st-card b{font-size:13px;line-height:1.25;overflow-wrap:anywhere}
 .st-tags,.st-filtros{display:flex;flex-wrap:wrap;gap:4px}
@@ -6409,13 +6430,42 @@ function opcoes(a,type,id,box){box.textContent='Procurando fontes…';info(a,typ
  if(i.osub)box.appendChild(el('div','hint','Há legenda em português no OpenSubtitles (pode não estar sincronizada com todas as fontes).'));
  if(!i.op.length)box.appendChild(el('div','hint',i.falhou?'O addon não respondeu. Feche e tente de novo.':'Nenhuma fonte encontrada.'));
  i.op.slice().sort(function(x,y){return nota(y.s)-nota(x.s)}).forEach(function(o,n){var b=el('button','ghost sm st-op',(n===0&&i.op.length>1?'⚡ Provável mais rápida\n':'')+'▶ '+nomeAddon(o.a)+' · '+((o.s.name||'')+'\n'+(o.s.title||o.s.description||'')).replace(/mico.?le[aã]o( dublado)?/gi,'Acervo Digital'));b.type='button';var tg=el('div','st-tags');selos(tg,o.r,true);b.appendChild(tg);b.onclick=function(){play(o.s)};box.appendChild(b)})})}
-function detalhe(a,type,it){var D=g('stDet');D.textContent='';D.classList.remove('hide');
- var x=el('button','ghost sm','✕ Fechar');x.type='button';x.onclick=function(){D.classList.add('hide')};D.appendChild(x);D.appendChild(el('h3','',it.name));
- if(it.description)D.appendChild(el('div','hint',it.description));var box=el('div');D.appendChild(box);D.scrollIntoView({block:'nearest'});
- if(type==='movie'||(type!=='series'&&!list.some(function(y){return has(y,'meta',type)})))return opcoes(a,type,it.id,box);
- var m=has(a,'meta',type)?a:list.find(function(y){return has(y,'meta',type)});if(!m){box.textContent='Nenhum addon instalado lista os episódios.';return}
- box.textContent='Carregando episódios…';get(m.base+'/meta/series/'+encodeURIComponent(it.id)+'.json').then(function(d){box.textContent='';var fontes=el('div');
-  if(!(d.meta.videos||[]).length)return opcoes(a,type,it.id,box);(d.meta.videos||[]).forEach(function(v){var b=el('button','ghost sm st-op','T'+v.season+' E'+(v.episode||v.number)+' · '+(v.title||v.name||''));b.type='button';b.onclick=function(){b.after(fontes);opcoes(a,type,v.id,fontes)};box.appendChild(b)})}).catch(function(e){box.textContent='Erro: '+e.message})}
+/* cor da obra: tirada da capa; se a imagem não permitir leitura, deriva do nome */
+function cores(nome,url,cb){var h=0;for(var i=0;i<nome.length;i++)h=(h*31+nome.charCodeAt(i))%360;cb(h,(h+60)%360);if(!url)return;
+ var im=new Image();im.crossOrigin='anonymous';im.onload=function(){try{var c=document.createElement('canvas');c.width=c.height=24;var x=c.getContext('2d');x.drawImage(im,0,0,24,24);var d=x.getImageData(0,0,24,24).data,B=[];for(var i=0;i<12;i++)B[i]=0;
+  for(var k=0;k<d.length;k+=4){var r=d[k]/255,gg=d[k+1]/255,bb=d[k+2]/255,M=Math.max(r,gg,bb),m=Math.min(r,gg,bb),q=M-m;if(q<.15)continue;var t=M===r?((gg-bb)/q+6)%6:M===gg?(bb-r)/q+2:(r-gg)/q+4;B[Math.floor(t*2)%12]+=q}
+  var o=B.map(function(v,i){return [v,i*30+15]}).sort(function(p,q){return q[0]-p[0]});if(o[0][0])cb(o[0][1],o[1][0]?o[1][1]:(o[0][1]+50)%360)}catch(e){}};im.src=url}
+function imagem(img,urls){urls=urls.filter(Boolean).map(function(u){return u.replace(/^http:/i,'https:')});img.referrerPolicy='no-referrer';img.onerror=function(){if(urls.length)img.src=urls.shift();else{img.onerror=null;img.style.visibility='hidden'}};if(urls.length)img.src=urls.shift();else img.style.visibility='hidden'}
+function fechaObra(){var o=g('stObra');if(o)o.remove()}
+document.addEventListener('keydown',function(e){if(e.key==='Escape')fechaObra()});
+function detalhe(a,type,it){fechaObra();
+ var T=el('div');T.id='stObra';var F=el('div','ob-fundo'),R=el('div','ob-rola'),C=el('div','ob-corpo');T.appendChild(F);T.appendChild(R);R.appendChild(C);
+ var x=el('button','ghost sm ob-x','✕ Voltar');x.type='button';x.onclick=fechaObra;T.appendChild(x);
+ var tit=el('h2','ob-tit',it.name),sub=el('div','ob-sub'),desc=el('p','ob-desc',it.description||''),abas=el('div','ob-abas'),eps=el('div','ob-eps'),fontes=el('div','ob-fontes');
+ [tit,sub,desc,fontes,abas,eps].forEach(function(e){C.appendChild(e)});document.body.appendChild(T);
+ var tt=/^tt\d+$/.test(it.id),fundoUrl='';
+ function fundo(u){u=(u||'').replace(/^http:/i,'https:');if(!u||u===fundoUrl)return;var im=new Image();im.referrerPolicy='no-referrer';im.onload=function(){fundoUrl=u;F.style.backgroundImage='url("'+u.replace(/"/g,'%22')+'")'};im.src=u}
+ function pinta(h1,h2){T.style.setProperty('--h1',h1);T.style.setProperty('--h2',h2)}
+ fundo(it.background||it.poster);cores(it.name,it.poster||(tt?'https://images.metahub.space/poster/medium/'+it.id+'/img':''),pinta);
+ function mostra(id,nome){fontes.textContent='';var h=el('h3','ob-tit ob-menor',nome),box=el('div');fontes.appendChild(h);fontes.appendChild(box);opcoes(a,type,id,box);fontes.scrollIntoView({behavior:'smooth',block:'nearest'})}
+ fontes.addEventListener('click',function(e){if(e.target.closest('.st-op'))fechaObra()});
+ var m=has(a,'meta',type)?a:list.find(function(y){return has(y,'meta',type)});
+ function semEps(){abas.textContent='';eps.textContent='';if(type==='series')eps.textContent='Não consegui listar os episódios desta obra.';else mostra(it.id,'Fontes')}
+ if(type==='movie')mostra(it.id,'Fontes');else eps.textContent='Carregando episódios…';
+ if(!m){if(type!=='movie')semEps();return}
+ get(m.base+'/meta/'+type+'/'+encodeURIComponent(it.id)+'.json').then(function(d){if(!T.isConnected)return;var M=d.meta||{};
+  fundo(M.background);if(M.description)desc.textContent=M.description;sub.textContent=[M.releaseInfo||it.releaseInfo,(M.genres||[]).slice(0,3).join(' · '),M.imdbRating?'★ '+M.imdbRating:''].filter(Boolean).join('  •  ');
+  if(type==='movie')return;var vs=M.videos||[];if(!vs.length)return semEps();eps.textContent='';
+  var temps={};vs.forEach(function(v){var s=v.season==null?1:v.season;(temps[s]=temps[s]||[]).push(v)});
+  var nums=Object.keys(temps).map(Number).sort(function(p,q){return (p===0)-(q===0)||p-q});
+  function abre(s,bt){[].forEach.call(abas.children,function(c){c.classList.toggle('on',c===bt)});eps.textContent='';fontes.textContent='';
+   temps[s].sort(function(p,q){return (p.episode||p.number||0)-(q.episode||q.number||0)}).forEach(function(v){var n=v.episode||v.number||'',nome=v.title||v.name||('Episódio '+n),b=el('button','ob-ep');b.type='button';
+    var cx=el('div','ob-capa'),im=el('img');im.loading='lazy';im.alt='';cx.appendChild(im);b.appendChild(cx);
+    imagem(im,[v.thumbnail,tt&&n?'https://episodes.metahub.space/'+it.id+'/'+s+'/'+n+'/w780.jpg':'',M.background,it.poster]);
+    b.appendChild(el('b','ob-tit ob-nome',(n?n+'. ':'')+nome));var r=v.overview||v.description;if(r)b.appendChild(el('small','',r));
+    b.onclick=function(){mostra(v.id,'T'+s+' E'+n+' · '+nome)};eps.appendChild(b)})}
+  nums.forEach(function(s,i){var bt=el('button','ob-aba',s===0?'Especiais':'Temporada '+s);bt.type='button';bt.onclick=function(){abre(s,bt)};abas.appendChild(bt);if(!i)abre(s,bt)})
+ }).catch(function(){if(T.isConnected&&type!=='movie')semEps()})}
 function temBusca(c){return (c.extra||[]).some(function(x){return x.name==='search'})||(c.extraSupported||[]).indexOf('search')>-1}
 function extra(c,nome){return (c.extra||[]).find(function(x){return x.name===nome})}
 function obrig(c){var r=(c.extra||[]).filter(function(x){return x.isRequired}).map(function(x){return x.name});return r.concat((c.extraRequired||[]).filter(function(n){return r.indexOf(n)<0}))}
