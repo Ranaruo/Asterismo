@@ -1712,7 +1712,7 @@ function renderInvoices(){
     box.appendChild(t);box.appendChild(el('small',null,'Fecha '+fmtDate(i.close)+' · Vence '+fmtDate(i.due)));
     var v=el('div','v',brl.format(invTotal(i)));var lt=invLate(i);
     if(lt.length)box.appendChild(el('small',null,'✦ '+brl.format(i.val)+' lançados + '+lt.map(function(x){return x.b.desc+' '+brl.format(x.i.val)}).join(', ')+' (compra feita depois)'));
-    var ed=el('button','ghost sm','✎ Editar');
+    var ed=el('button','ghost sm edbtn','✎ Editar');
     if(invPago(i)>0&&!i.paid)box.appendChild(el('small',null,'✦ Já pagou '+brl.format(invPago(i))+' · falta '+brl.format(invRest(i))));
     var pb=el('button','ghost sm',i.paid?'Desfazer':invPago(i)>0?'Pagar mais':'Paguei');
     pb.onclick=function(){if(i.paid){i.paid=false;i.pago=0;invPaidChanged(i);save();render()}else invPayAsk(i)};
@@ -1721,12 +1721,12 @@ function renderInvoices(){
     li.classList.add('inv');var acts=el('div','iacts');acts.appendChild(ed);acts.appendChild(pb);if(ub)acts.appendChild(ub);acts.appendChild(x);
     li.appendChild(l);li.appendChild(box);li.appendChild(v);li.appendChild(acts);ul.appendChild(li);
     var ef=document.createElement('li');ef.className='item invedit hide';ef.style.cssText='display:flex;flex-direction:column;align-items:stretch;gap:10px;background:rgba(255,255,255,.03)';
-    ef.innerHTML='<div class="row3" style="width:100%;margin-top:0"><div><label>Valor (R$)</label><input type="number" min="0.01" step="0.01" class="eval"></div><div><label>Fecha em</label><input type="date" class="eclose"></div><div><label>Vence em</label><input type="date" class="edue"></div></div>';
+    ef.innerHTML='<div class="row3" style="width:100%;margin-top:0"><div><label>Valor da fatura (R$)</label><input type="number" min="0.01" step="0.01" class="eval"></div><div><label>Fecha em</label><input type="date" class="eclose"></div><div><label>Vence em</label><input type="date" class="edue"></div></div>';
     var efBtns=el('div',null,null);efBtns.style.cssText='display:flex;gap:8px';
     var sv=el('button','sm','Salvar'),cc=el('button','ghost sm','Cancelar');
     efBtns.appendChild(sv);efBtns.appendChild(cc);ef.appendChild(efBtns);ul.appendChild(ef);
     ed.onclick=function(){
-      ef.querySelector('.eval').value=invTotal(i);ef.querySelector('.eclose').value=i.close;ef.querySelector('.edue').value=i.due;
+      ef.querySelector('.eval').value=i.val;ef.querySelector('.eclose').value=i.close;ef.querySelector('.edue').value=i.due;
       ef.classList.remove('hide');ed.scrollIntoView&&ed.scrollIntoView({block:'nearest'});
     };
     cc.onclick=function(){ef.classList.add('hide')};
@@ -2047,6 +2047,10 @@ function billRow(c,bl){
   else if(bl.st==='ask'){tx.appendChild(el('span',null,'💫 '+nm));tx.appendChild(el('small',null,'Venceu '+fmtDW(bl.due)+'. Você pagou essa fatura?'));btn('yes','✓ Paguei',function(){setBillPaid(c,bl,true)});btn('no','✗ Ainda não',function(){setBillPaid(c,bl,false)})}
   else{tx.appendChild(el('span',null,'⚠ '+nm+' — em atraso'));tx.appendChild(el('small',null,daysTxt(bl.days)+' ('+fmtDW(bl.due)+')'));btn('yes','✓ Paguei agora',function(){setBillPaid(c,bl,true)})}
   if(part)tx.appendChild(el('small',null,'✦ Já pagou '+brl.format(invPago(part))+' de '+brl.format(invTotal(part))+' — o resto fica em aberto.'));
+  var eb=el('button','ghost sm','✎ Editar');eb.type='button';eb.onclick=function(e){e.stopPropagation();
+    var rec=bl.rec||billRec(c,bl.dueYm);
+    if(!rec){rec={id:uid(),at:Date.now(),bank:c.bank,month:bl.dueYm,val:bl.val,close:ymd(bl.close),due:ymd(bl.due),paid:false,pago:0};S.invoices.push(rec);absorbCardPurchases(rec);save()}
+    cur=rec.month;setTab('faturas');setTimeout(function(){var li=$('inv-'+rec.id),b=li&&li.querySelector('.edbtn');if(b)b.click()},150)};bb.appendChild(eb);
   if(bl.st!=='paid'){var pp=el('button','ghost sm','Pagar parte');pp.type='button';pp.onclick=function(e){e.stopPropagation();
     var rec=bl.rec||billRec(c,bl.dueYm);
     if(!rec){rec={id:uid(),at:Date.now(),bank:c.bank,month:bl.dueYm,val:bl.val,close:ymd(bl.close),due:ymd(bl.due),paid:false,pago:0};S.invoices.push(rec);absorbCardPurchases(rec);save()}
