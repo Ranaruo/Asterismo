@@ -652,7 +652,6 @@ html.mob #mgGate{display:none!important}
         <div class="card">
           <div class="tabs" id="srcTabs">
             <button data-p="pAcv" class="on" data-i="film">Acervo</button>
-            <button data-p="pCat" data-i="film">Domínio público</button>
             <button data-p="pLink" data-i="link">Link</button>
             <button data-p="pPc" data-i="folder-open">Do meu PC</button>
             <button data-p="pTab" data-i="monitor">Tela / câmera</button>
@@ -663,12 +662,6 @@ html.mob #mgGate{display:none!important}
           <div class="pane" id="pAcv">
             <div class="urlbar"><input id="acvQ" type="text" placeholder="Procurar no acervo…"><button class="gold" id="acvAdd" data-i="plus">Adicionar vídeo</button></div>
             <div id="acvList" class="acvlist"><div class="hint">Abrindo o acervo…</div></div>
-          </div>
-          <div class="pane hide" id="pCat">
-            <div class="urlbar"><input id="catQ" type="search" placeholder="Pesquisar filme em domínio público…"><button type="button" class="gold" id="catGo">Pesquisar</button></div>
-            <div class="hint" id="catSt"></div>
-            <div id="catGrid"></div>
-            <div id="catDet"></div>
           </div>
           <div class="pane hide" id="pLink">
             <div class="urlbar"><input id="url" type="text" autocapitalize="off" autocorrect="off" autocomplete="off" spellcheck="false" inputmode="url" placeholder="Cole aqui: YouTube, Spotify, .mp4 ou magnet:?"><button id="urlGo">▶ Pôr na sala</button></div>
@@ -6304,8 +6297,9 @@ function get(u){var c=new AbortController(),t=setTimeout(function(){c.abort()},1
 function btn(txt,fn,box){var b=document.createElement('button');b.type='button';b.className='ghost sm';b.style.cssText='display:block;margin:4px 0;text-align:left;white-space:pre-line';b.textContent=txt;b.onclick=fn;box.appendChild(b)}
 function msg(t){g('adRes').textContent=t}
 function has(a,res,type){return (a.m.resources||[]).some(function(r){var n=r.name||r,t=r.types||a.m.types||[];return n===res&&t.indexOf(type)>-1})}
-function draw(){var L=g('adList');L.textContent='';list.forEach(function(a,i){btn('✕ '+a.m.name,function(){list.splice(i,1);save();draw()},L)})}
-var store=[['Cinemeta','catálogo, busca e episódios de filmes e séries','https://v3-cinemeta.strem.io/manifest.json'],['Public Domain Movies','filmes em domínio público, catálogo e streams','https://caching.stremio.net/publicdomainmovies.now.sh/manifest.json'],['WatchHub','mostra em quais serviços oficiais assistir','https://watchhub.strem.io/manifest.json']];
+function draw(){if(window.adTipos)adTipos();var L=g('adList');L.textContent='';list.forEach(function(a,i){btn('✕ '+a.m.name,function(){list.splice(i,1);save();draw()},L)})}
+var MICO='https://27a5b2bfe3c0-stremio-brazilian-addon.baby-beamup.club/manifest.json';
+var store=[['Mico-Leão Dublado','filmes dublados em português (torrent)',MICO],['Cinemeta','catálogo, busca e episódios de filmes e séries','https://v3-cinemeta.strem.io/manifest.json'],['Public Domain Movies','filmes em domínio público, catálogo e streams','https://caching.stremio.net/publicdomainmovies.now.sh/manifest.json'],['WatchHub','mostra em quais serviços oficiais assistir','https://watchhub.strem.io/manifest.json']];
 function shop(){var B=g('adStore'),q=g('adFind').value.trim().toLowerCase();B.textContent='';store.filter(function(x){return (x[0]+' '+x[1]).toLowerCase().indexOf(q)>-1}).forEach(function(x){btn('＋ '+x[0]+' · '+x[1],function(){g('adUrl').value=x[2];g('adAdd').click()},B)});if(!B.firstChild)B.textContent='Nada na lista. Você ainda pode colar o link.'}
 g('adFind').oninput=shop;shop();
 fetch('https://api.strem.io/addonscollection.json').then(function(r){if(!r.ok)throw 0;return r.json()}).then(function(d){(Array.isArray(d)?d:[]).forEach(function(x){var m=x.manifest||{},u=x.transportUrl||'';if(!/^https:.*\/manifest\.json$/i.test(u)||!m.name||store.some(function(y){return y[2]===u||y[0]===m.name}))return;store.push([m.name,m.description||'',u])});shop()}).catch(function(){});
@@ -6320,13 +6314,17 @@ function streams(type,id){var R=g('adRes');msg('');var as=list.filter(function(a
  as.forEach(function(a){get(a.base+'/stream/'+type+'/'+encodeURIComponent(id)+'.json').then(function(d){if(!(d.streams||[]).length)btn(a.m.name+': nada encontrado',null,R);(d.streams||[]).forEach(function(s){btn('▶ '+a.m.name+' · '+(s.name||'')+'\n'+(s.title||s.description||''),function(){play(s)},R)})}).catch(function(e){btn(a.m.name+': erro ('+e.message+')',null,R)})})}
 function open(type,it){if(type!=='series')return streams(type,it.id);var a=list.find(function(a){return has(a,'meta',type)});if(!a)return msg('Sem addon de metadados: digite o ID:temporada:episódio.');
  msg('Carregando episódios…');get(a.base+'/meta/series/'+encodeURIComponent(it.id)+'.json').then(function(d){msg('');(d.meta.videos||[]).forEach(function(v){btn('T'+v.season+' E'+(v.episode||v.number)+' · '+(v.title||v.name||''),function(){streams(type,v.id)},g('adRes'))})}).catch(function(e){msg('Erro: '+e.message)})}
+function tipos(){var S=g('adType');list.forEach(function(a){(a.m.types||[]).forEach(function(t){if(![].some.call(S.options,function(o){return o.value===t}))S.add(new Option(t,t))})})}
 g('adGo').onclick=function(){var q=g('adQ').value.trim(),type=g('adType').value;if(!q)return;if(/^(tt\d+|[a-z]+:\S+)/i.test(q))return streams(type,q);
  msg('');var n=0;list.forEach(function(a){(a.m.catalogs||[]).forEach(function(c){if(c.type!==type||!((c.extra||[]).some(function(x){return x.name==='search'})||(c.extraSupported||[]).indexOf('search')>-1))return;n++;
  get(a.base+'/catalog/'+type+'/'+encodeURIComponent(c.id)+'/search='+encodeURIComponent(q)+'.json').then(function(d){(d.metas||[]).slice(0,15).forEach(function(it){btn(it.name+(it.releaseInfo?' ('+it.releaseInfo+')':''),function(){open(type,it)},g('adRes'))})}).catch(function(e){btn(a.m.name+': erro ('+e.message+')',null,g('adRes'))})})});
  if(!n)msg('Nenhum addon instalado tem busca. Instale um de catálogo ou digite o ID.')};
-draw();
+window.adTipos=tipos;tipos();
+/* Mico-Leão vem instalado */
+var mb=MICO.split('/manifest.json')[0];
+if(!list.some(function(x){return x.base===mb}))get(MICO).then(function(m){if(!list.some(function(x){return x.base===mb})){list.push({base:mb,m:m});save();draw()}}).catch(function(){});
 /* Cinemeta vem instalado: sem ele a busca de títulos não funciona */
-var CM=store[0][2],cb=CM.split('/manifest.json')[0];
+var CM=store[1][2],cb=CM.split('/manifest.json')[0];
 if(!list.some(function(x){return x.base===cb}))get(CM).then(function(m){if(!list.some(function(x){return x.base===cb})){list.push({base:cb,m:m});save();draw()}}).catch(function(){});
 })();
 </script>
@@ -6336,28 +6334,6 @@ var g=function(i){return document.getElementById(i)},tv=g('tabVid'),tn=g('tabNet
 function aba(net){tv.className=net?'ghost sm':'btn-gold sm';tn.className=net?'btn-gold sm':'ghost sm';g('vidAud').style.display=net?'none':'';
 [g('autoDubQ').parentNode,g('autoDubSt'),g('autoDubList')].forEach(function(e){e.style.display=net?'':'none'})}
 tv.onclick=function(){aba(false)};tn.onclick=function(){aba(true)};aba(false);
-})();
-</script>
-<style>
-#catGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:12px;max-height:520px;overflow:auto;margin-top:10px}
-#catGrid button{display:block;padding:8px;text-align:left;background:rgba(255,255,255,.05);color:var(--text);border-radius:12px;white-space:normal}
-#catGrid img,#catDet img{width:100%;aspect-ratio:2/3;object-fit:cover;border-radius:8px;display:block;margin-bottom:6px}
-#catDet{margin-top:12px}#catDet img{max-width:150px}
-.catTag{display:inline-block;font-size:11px;border:1px solid var(--gold);color:var(--gold);border-radius:99px;padding:1px 8px;margin:4px 4px 0 0}
-</style>
-<script>
-(function(){
-var B='https://caching.stremio.net/publicdomainmovies.now.sh',g=function(i){return document.getElementById(i)},n=0,loaded=false;
-function get(p){return fetch(B+p).then(function(r){if(!r.ok)throw 0;return r.json()})}
-function el(t,txt,box,cls){var e=document.createElement(t);if(txt)e.textContent=txt;if(cls)e.className=cls;box.appendChild(e);return e}
-function img(m,box){if(!/^https:/.test(m.poster||''))return;var i=el('img','',box);i.loading='lazy';i.alt=m.name;i.src=m.poster}
-function tags(t,box){var d=/dublad|dual/i.test(t),l=/legendad|subbed|pt-?br sub/i.test(t);el('span',d?'Dublado / dual':'Dublagem: não informada',box,'catTag');el('span',l?'Legendado':'Legenda: não informada',box,'catTag')}
-function det(m){var D=g('catDet');D.textContent='';img(m,D);el('h3',m.name+(m.releaseInfo?' ('+m.releaseInfo+')':''),D);el('div',m.description||'',D,'hint');var S=el('div','Procurando versões…',D);
-get('/stream/movie/'+encodeURIComponent(m.id)+'.json').then(function(d){S.textContent='';if(!(d.streams||[]).length)S.textContent='Nenhuma versão encontrada.';(d.streams||[]).forEach(function(x){if(!x.infoHash)return;var r=el('div','',S),b=el('button','▶ '+(x.name||'')+' '+(x.title||''),r,'ghost sm');b.type='button';tags((x.name||'')+' '+(x.title||''),r);b.onclick=function(){g('url').value='magnet:?xt=urn:btih:'+x.infoHash+(Number.isInteger(x.fileIdx)?'&x.idx='+x.fileIdx:'');g('urlGo').click()}})}).catch(function(){S.textContent='Não foi possível carregar as versões.'});D.scrollIntoView({block:'nearest'})}
-function load(){var q=g('catQ').value.trim(),my=++n;loaded=true;g('catSt').textContent='Carregando…';g('catGrid').textContent='';g('catDet').textContent='';
-get('/catalog/movie/publicdomainmovies'+(q?'/search='+encodeURIComponent(q):'')+'.json').then(function(d){if(my!==n)return;var L=d.metas||[];g('catSt').textContent=L.length?L.length+' obras':'Nada encontrado.';L.forEach(function(m){var b=el('button','',g('catGrid'));b.type='button';img(m,b);el('div',m.name,b);el('div',m.releaseInfo||'',b,'hint');b.onclick=function(){det(m)}})}).catch(function(){if(my===n){loaded=false;g('catSt').textContent='Não foi possível abrir o catálogo.'}})}
-g('catGo').onclick=load;g('catQ').onkeydown=function(e){if(e.key==='Enter')load()};
-document.querySelector('#srcTabs button[data-p="pCat"]').addEventListener('click',function(){if(!loaded)load()});
 })();
 </script>
 </body>
