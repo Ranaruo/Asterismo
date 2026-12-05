@@ -3069,7 +3069,7 @@ function parseSubs(txt,name){
     lines.forEach(function(l){
       if(l.indexOf('Dialogue:')!==0)return;
       var f=l.slice(9).split(',');if(f.length<10)return;
-      var bruto=f.slice(9).join(',');if(/\{[^}]*\\(pos|move|org|clip)\(/.test(bruto))return;var t=cleanTxt(bruto);if(t)out.push([tsec(f[1]),tsec(f[2]),t]);
+      var t=cleanTxt(f.slice(9).join(','));if(t)out.push([tsec(f[1]),tsec(f[2]),t]);
     });
     out.sort(function(a,b){return a[0]-b[0]});return out;
   }
