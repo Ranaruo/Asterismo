@@ -453,7 +453,7 @@
   /* volta do Google com a sala no endereço (#SALA#access_token=…): arruma antes do Supabase ler, senão o login se perde */
   (function () { var m = location.hash.match(/^#([A-Za-z0-9]{6})#(.*access_token=.*)$/); if (m) { try { sessionStorage.setItem('ultima-sala', m[1].toUpperCase()); } catch (e) {} history.replaceState(null, '', location.pathname + location.search + '#' + m[2]); } })();
   var voltandoGoogle = /access_token=|[?&]code=/.test(location.href);
-  if (!temSessao && !lsG('divino-visitante', '') && !voltandoGoogle) document.documentElement.classList.add('dv-portal');
+  document.documentElement.classList.add('dv-portal');
   DV.conta = null;
   var portalSb = null, portalRes = [];
   function transicao(nome, cb) {
@@ -484,17 +484,55 @@
     return new Promise(function (res) {
       portalRes.push(res);
       if (DV.conta) { resolve(DV.conta, false); return; }
-      var vis = lsG('divino-visitante', '');
       var anim = false; try { anim = sessionStorage.getItem('dv-trans') === '1'; sessionStorage.removeItem('dv-trans'); } catch (e) {}
-      if (!sb) { if (vis) resolve({ tipo: 'visitante', nome: vis }, false); else abrir(); return; }
+      if (!sb) { abrir(); return; }
       sb.auth.getSession().then(function (r) {
         var s = r.data && r.data.session;
-        if (s) { lsS('divino-visitante', ''); resolve({ tipo: 'conta', user: s.user, nome: nomeDe(s.user) }, anim); }
-        else if (vis) resolve({ tipo: 'visitante', nome: vis }, false);
-        else abrir();
+        if (s) entra(s.user, anim); else abrir();
       });
     });
   };
+  /* só entra quem o dono aprovou; qualquer erro na consulta mantém a porta fechada */
+  function entra(user, anim) {
+    document.documentElement.classList.add('dv-portal');
+    portalSb.rpc('meu_acesso').then(function (r) {
+      var d = r.data;
+      if (r.error || !d || !d.aprovado) return espera(user, !!r.error);
+      resolve({ tipo: 'conta', user: user, nome: nomeDe(user) }, anim);
+      if (d.dono) painel();
+    }, function () { espera(user, true); });
+  }
+  function espera(user, erro) {
+    var old = document.getElementById('dvPortal'); if (old) old.remove();
+    var p = h('div', 'dv-portal-w'); p.id = 'dvPortal';
+    p.innerHTML = '<div class="dvp-box"><h1>' + (erro ? 'Não deu pra conferir seu acesso' : 'Aguardando aprovação') + '</h1><p class="dvp-sub">' + DV.esc(user.email || '') + '</p><p class="dvp-nota">' + (erro ? 'Tente de novo daqui a pouco.' : 'O dono do site precisa liberar a sua entrada.') + '</p><button type="button" class="dvp-vis" id="dvpDeNovo">Verificar de novo</button><button type="button" class="dvp-l" id="dvpOut">Sair</button></div>';
+    document.body.appendChild(p);
+    document.getElementById('dvpDeNovo').onclick = function () { entra(user, true); };
+    document.getElementById('dvpOut').onclick = function () { DV.sair(); };
+  }
+  function painel() {
+    if (document.getElementById('dvAprBtn')) return;
+    var b = h('button', ''); b.id = 'dvAprBtn'; b.type = 'button'; b.textContent = '🔑 Acessos';
+    b.style.cssText = 'position:fixed;left:10px;bottom:10px;z-index:9000;padding:8px 12px;border-radius:99px;border:1px solid #f4d58d;background:#17132e;color:#fff;cursor:pointer';
+    document.body.appendChild(b);
+    var cx = h('div', ''); cx.style.cssText = 'display:none;position:fixed;left:10px;bottom:56px;z-index:9000;width:min(340px,calc(100vw - 20px));max-height:60vh;overflow:auto;padding:12px;border-radius:12px;border:1px solid #f4d58d;background:#17132e;color:#fff';
+    document.body.appendChild(cx);
+    function lista() {
+      cx.textContent = 'Carregando…';
+      portalSb.rpc('listar_acessos').then(function (r) {
+        if (r.error) { cx.textContent = r.error.message; return; }
+        cx.textContent = '';
+        r.data.forEach(function (u) {
+          var l = h('div', ''); l.style.cssText = 'display:flex;gap:8px;align-items:center;justify-content:space-between;margin:6px 0;overflow-wrap:anywhere';
+          var t = h('span', ''); t.textContent = u.email + (u.aprovado ? ' ✓' : ' (aguardando)'); l.appendChild(t);
+          var a = h('button', ''); a.type = 'button'; a.textContent = u.aprovado ? 'Bloquear' : 'Aprovar';
+          a.onclick = function () { a.disabled = true; portalSb.rpc('definir_acesso', { alvo: u.id, liberar: !u.aprovado }).then(function (x) { if (x.error) cx.textContent = x.error.message; else lista(); }); };
+          l.appendChild(a); cx.appendChild(l);
+        });
+      });
+    }
+    b.onclick = function () { var ab = cx.style.display === 'none'; cx.style.display = ab ? 'block' : 'none'; if (ab) lista(); };
+  }
   DV.portalAbrir = function (modo) { abrir(modo || 'entrar'); };
   DV.sair = function () {
     lsS('divino-visitante', ''); DV.conta = null;
@@ -514,9 +552,7 @@
       '<form class="dvp-form" id="dvpF"><input id="dvpMail" type="email" autocomplete="username" placeholder="E-mail" required><input id="dvpPw" type="password" autocomplete="current-password" placeholder="Senha" required minlength="6"><button type="submit" id="dvpGo">Entrar</button></form>' +
       '<div class="dvp-links"><button type="button" class="dvp-l" id="dvpSwap">Criar conta</button><button type="button" class="dvp-l" id="dvpEsq">Esqueci a senha</button></div>' +
       '<div class="dvp-msg" id="dvpMsg"></div>' +
-      '<div class="dvp-or"><span>ou</span></div>' +
-      '<div id="dvpVis"><button type="button" class="dvp-vis" id="dvpVisB">' + DV.icon('user-round') + 'Entrar como visitante</button></div>' +
-      '<p class="dvp-nota">A conta é a mesma da Sacra Torre de Plêiades. Visitante assiste e lê, mas não tem amigos, grupos nem perfil salvo.</p>' +
+      '<p class="dvp-nota">A conta é a mesma da Sacra Torre de Plêiades. A entrada precisa ser aprovada pelo dono do site.</p>' +
       '</div>';
     document.body.appendChild(p); DV.paint(p);
     var criar = modo === 'criar', $p = function (id) { return document.getElementById(id); };
@@ -543,14 +579,9 @@
       q.then(function (r) {
         b.disabled = false;
         if (r.error) return msg(/invalid/i.test(r.error.message) ? 'E-mail ou senha errados.' : /confirm/i.test(r.error.message) ? 'Confirme seu e-mail primeiro (veja sua caixa de entrada).' : /already|registered/i.test(r.error.message) ? 'Esse e-mail já tem conta: toque em “Já tenho conta”.' : /least|6/.test(r.error.message) ? 'A senha precisa de pelo menos 6 caracteres.' : r.error.message);
-        if (r.data && r.data.session) { lsS('divino-visitante', ''); resolve({ tipo: 'conta', user: r.data.session.user, nome: nomeDe(r.data.session.user) }, true); }
+        if (r.data && r.data.session) entra(r.data.session.user, true);
         else msg('Quase lá: abra o e-mail que mandamos pra ' + m + ' e toque no link pra confirmar.', true);
       });
-    };
-    $p('dvpVisB').onclick = function () {
-      var w = $p('dvpVis'); w.innerHTML = '<form class="dvp-form" id="dvpVF"><input id="dvpNome" maxlength="20" placeholder="Como quer ser chamado(a)?" autocomplete="nickname" required><button type="submit">Entrar como visitante</button></form>';
-      var n = $p('dvpNome'); n.value = lsG('sala-nome', ''); n.focus();
-      $p('dvpVF').onsubmit = function (e) { e.preventDefault(); var v = n.value.trim().slice(0, 20); if (!v) return; lsS('divino-visitante', v); resolve({ tipo: 'visitante', nome: v }, true); };
     };
   }
   /* depois de voltar do Google a sessão chega um pouco depois do carregamento */
