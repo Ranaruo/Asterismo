@@ -4988,9 +4988,16 @@ var animeDeTv={};
 function elencoDe(inf){
   if(!inf||inf.al||!inf.tv||!inf.nome)return elencoBase(inf);
   var k=inf.tv;
-  if(!animeDeTv[k])animeDeTv[k]=aniPostFast({query:'query($s:String){Page(perPage:8){media(search:$s,type:ANIME,sort:SEARCH_MATCH){id idMal title{romaji english}}}}',variables:{s:inf.nome}}).then(function(d){
-    var n=normO(inf.nome);
-    return ((d&&d.data&&d.data.Page&&d.data.Page.media)||[]).filter(function(m){return normO(m.title.english)===n||normO(m.title.romaji)===n})[0]||null;
+  if(!animeDeTv[k])animeDeTv[k]=elencoBase(inf).then(function(T){
+    var nomes={};((T&&T.lista)||[]).forEach(function(c){nomes[nomeChave(c.perso).replace(/uu/g,'u')]=1});
+    function busca(q){return aniPostFast({query:'query($s:String){Page(perPage:5){media(search:$s,type:ANIME,sort:SEARCH_MATCH){id idMal title{romaji english}}}}',variables:{s:q}}).then(function(d){return (d&&d.data&&d.data.Page&&d.data.Page.media)||[]})}
+    var curto=inf.nome.split(/\s[-–]/)[0];
+    return busca(inf.nome).then(function(L){return L.length||curto===inf.nome?L:busca(curto)}).then(function(L){
+      var m=L[0];if(!m)return null;
+      var n=normO(inf.nome);if(normO(m.title.english)===n||normO(m.title.romaji)===n)return m;
+      /* titulo diferente: so aceita se os personagens baterem */
+      return elencoBase({al:m.id}).then(function(A){var q=((A&&A.lista)||[]).filter(function(c){return nomes[nomeChave(c.perso).replace(/uu/g,'u')]}).length;return q>=3?m:null});
+    });
   }).catch(function(){delete animeDeTv[k];return null});
   return animeDeTv[k].then(function(m){if(m){inf.al=m.id;inf.mal=m.idMal}return elencoBase(inf)});
 }
