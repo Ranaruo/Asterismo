@@ -1977,7 +1977,7 @@ function makeMagnet(magnetUri,host){
     if(wrapper.destroyed)return;
     showMagnetBox(info);
     if(ch)send({t:'mgsrv',srv:srv});
-    fetchTO(srv+'/echo',null,4000).then(function(r){return r.ok?r.text():''}).then(function(txt){
+    fetchTO(srv+'/echo',null,10000).then(function(r){return r.ok?r.text():''}).then(function(txt){
       if(wrapper.destroyed)return;
       var isTS=/MatriX|TorrServer/i.test(txt||'');
       mount(isTS?makeMagnetTorrServer(magnetUri,host,info,srv===window.mgLocalSrv?'http://127.0.0.1:8090':srv):makeMagnetCloud(magnetUri,host,info,srv));
@@ -1987,10 +1987,25 @@ function makeMagnet(magnetUri,host){
       mgDetectLocal().then(function(fresh){
         if(wrapper.destroyed)return;
         if(fresh&&fresh!==srv){bootWithSrv(fresh);return}
+        if(MOBILE){esperarPC();return}
         mount(makeMagnetP2P(magnetUri,host,info));
         startWatchLocal();
       });
     });
+  }
+  function esperarPC(){
+    if(wrapper.destroyed)return;
+    var h=$('host'),av=el('div','hint','⏳ Aguardando o motor no PC de quem criou a party… Você não precisa abrir nada. Tentando de novo sozinho.');
+    av.style.cssText='position:absolute;top:64px;left:12px;right:12px;z-index:7;background:rgba(8,7,30,.92);padding:10px 14px;border-radius:12px;font-size:13px';
+    h.appendChild(av);
+    (function tenta(){
+      if(wrapper.destroyed)return;
+      var u=mgRoomSrv;
+      (u?fetchTO(u+'/echo',null,10000).then(function(r){return r.ok}):Promise.resolve(false)).catch(function(){return false}).then(function(ok){
+        if(wrapper.destroyed)return;
+        if(ok){av.remove();bootWithSrv(u)}else setTimeout(tenta,3000);
+      });
+    })();
   }
   function startWatchLocal(){
     if(MOBILE||wrapper.waitIv||wrapper.destroyed)return;
@@ -2008,7 +2023,8 @@ function makeMagnet(magnetUri,host){
   /* sempre checa a ponte local primeiro no PC — se estiver rodando, conecta 100% automático! */
   mgDetectLocal().then(function(localSrv){
     if(wrapper.destroyed)return;
-    var srv=localSrv||((mgMode==='cloud'||mgRoomSrv)?mgActiveSrv():'');
+    var srv=localSrv||(MOBILE&&mgRoomSrv)||((mgMode==='cloud'||mgRoomSrv)?mgActiveSrv():'');
+    if(!srv&&MOBILE){esperarPC();return}
     if(srv){bootWithSrv(srv);return}
     mount(makeMagnetP2P(magnetUri,host,info));
     startWatchLocal();
