@@ -2371,9 +2371,9 @@ function loadVideo(url,silent){
         return fetch(proxyMediaUrl(sRaw)).then(function(r){return r.ok?r.arrayBuffer():null});
       }).then(function(ab){
         if(!ab)return;
-        var txt=decodeText(ab),cues=parseSubs(txt,sRaw);
+        var txt=decodeText(ab),isAss=/\[Script Info\]|\[V4\+? Styles\]|^Dialogue:/im.test(txt),cues=parseSubs(txt,isAss?'a.ass':sRaw.split('?')[0]);
         if(!cues.length)return;
-        var x={id:'adsub:'+idx+':'+(sbItem.lang||'sub'),label:(LANGS[sbItem.lang]||sbItem.lang||('Legenda '+(idx+1)))+' (addon)',cues:cues,mine:!silent,ass:/\.(ass|ssa)(\?|$)/i.test(sRaw)?txt:null};
+        var x={id:'adsub:'+idx+':'+(sbItem.lang||'sub'),label:(LANGS[sbItem.lang]||sbItem.lang||('Legenda '+(idx+1)))+' (addon)',cues:cues,mine:!silent,ass:isAss?txt:null};
         addSub(x,false);if(!silent&&ch)shareSub(x);
       }).catch(function(){});
     });
