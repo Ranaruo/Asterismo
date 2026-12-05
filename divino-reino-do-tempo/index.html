@@ -1700,7 +1700,7 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
     st.textContent='⏳ Abrindo “'+fname+'” via Ponte TorrServer…';st.classList.remove('hide');
     o.ready=false;
     ensureVideo(streamUrl);
-    (function(meu){var feito=false;function ja(){if(feito||o.destroyed||v!==meu)return;feito=true;listarAudios(f.id)}meu.addEventListener('playing',function(){setTimeout(ja,8000)},{once:true})})(v);
+    (function(meu){var feito=false;function ja(){if(feito||o.destroyed||v!==meu)return;feito=true;listarAudios(f.id)}meu.addEventListener('playing',function(){setTimeout(ja,1500)},{once:true})})(v);
     if(/\.mkv$/i.test(fname)&&f.length){
       var meu=v,sid='int:'+o.mgHash+':'+f.id;
       meu.addEventListener('playing',function(){legendaInterna(streamUrl,f.length,sid,function(){return meu},function(){return !o.destroyed&&gen===loadGen&&v===meu})},{once:true});
@@ -1749,6 +1749,11 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
       var aj=el('div','hint');function rot(){tx.textContent=' Ajuste: '+auAj.toFixed(1)+' s '}
       var tx=el('span');[['Áudio atrasado',0.1],['Áudio adiantado',-0.1]].forEach(function(p,n){var b=el('button','ghost sm',p[0]);b.type='button';b.onclick=function(){auAj=Math.round((auAj+p[1])*10)/10;rot()};aj.appendChild(b);if(!n)aj.appendChild(tx)});rot();
       setTimeout(function(){if(box.parentNode)box.appendChild(aj)},0);
+      /* escolha automática do áudio: 1º português, 2º japonês, 3º inglês */
+      var pref=[/^(por|pt|pob)\b|portugu|dublado|pt-?br/i,/^(jpn|ja)\b|japon|japanese/i,/^(eng|en)\b|ingl|english/i],auto=null;
+      pref.some(function(re){auto=L.filter(function(f){return re.test(f.lang||'')||re.test(f.title||'')})[0]||null;return !!auto});
+      if(!auto)auto=L[0]||null;
+      if(auto)setTimeout(function(){var b=box.children[L.indexOf(auto)+1];if(o.destroyed||o.mgIdx!==idx||!b)return;b.click()},0);
       var dub=L.filter(function(f){return /^(por|pt)/i.test(f.lang)})[0],outro=L.filter(function(f){return f!==dub&&/^(jpn|ja)/i.test(f.lang)})[0]||L.filter(function(f){return f!==dub})[0];
       if(dub&&outro){var noDub=false,rotB=function(){$('bLang').innerHTML=DV.icon('headphones')+'<span>'+(noDub?'Dublado':'Legendado')+'</span>';$('bLang').title='Trocar o áudio (só para você)'};
         setAlt(true);rotB();
