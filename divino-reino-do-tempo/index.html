@@ -6658,7 +6658,7 @@ function play(s,titulo){
   var bh=s.behaviorHints||{};
   var ph=bh.proxyHeaders&&bh.proxyHeaders.request;
   var dn=String(titulo||[s.name,s.title,s.description].filter(Boolean)[0]||'').split('\n')[0].trim().slice(0,100);
-  var needProxy=!!((ph&&Object.keys(ph).length)||bh.notWebReady||/^http:\/\//i.test(u));
+  var needProxy=!!((ph&&Object.keys(ph).length)||/^http:\/\//i.test(u));
   if(needProxy&&window.adProxyMedia)u=window.adProxyMedia(u,ph||null,dn);
   window.stPendingLabel=dn;
   window.stPendingSubs=Array.isArray(s.subtitles)?s.subtitles:[];
