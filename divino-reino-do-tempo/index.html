@@ -1211,14 +1211,6 @@ function makeFile(url,host){
   else startDirect(url);
 
   host.appendChild(v);
-  if(/\.mkv(\?|#|$)/i.test(unwrapProxiedUrl(url))||/\.mkv$/i.test(fileLabel(url))){
-    var genL=loadGen,vivoL=function(){return !o.destroyed&&genL===loadGen};
-    v.addEventListener('playing',function(){
-      var tentar=function(src){return fetch(src,{headers:{Range:'bytes=0-1'}}).then(function(r){var m=/\/(\d+)\s*$/.exec(r.headers.get('Content-Range')||'');if(r.status!==206||!m)throw 0;return {u:src,n:+m[1]}})};
-      var direto=curSrc;
-      tentar(direto).catch(function(){if(isProxiedUrl(direto))throw 0;return tentar(proxyMediaUrl(direto))}).then(function(a){if(vivoL())legendaInterna(a.u,a.n,'int:url:'+genL,function(){return v},vivoL)}).catch(function(){});
-    },{once:true});
-  }
   v.addEventListener('ended',function(){ended()});
   v.addEventListener('waiting',function(){if(!o.destroyed&&cur&&cur.el===v&&!v.seeking)onStall()});
   var retries=0;
@@ -1385,23 +1377,8 @@ function mgGateUi(state,msg){
   }
 }
 /* detecta automaticamente o "Iniciar Ponte Magnet.bat" rodando no PC (http://127.0.0.1:8092/url) e valida o túnel */
-var MG_LOCAL='http://127.0.0.1:8090',mgEspTunel=null;
-function mgEhLocal(u){return u===MG_LOCAL}
-/* motor já responde no PC, mas o túnel ainda não: libera aqui na hora e segue procurando o túnel pra sala */
-function mgSoLocal(){
-  return fetchTO(MG_LOCAL+'/echo',null,1500).then(function(r){return r.ok?r.text():''}).then(function(t){
-    if(!/MatriX|TorrServer|MotorTorrent/i.test(t))return '';
-    window.mgLocalSrv=MG_LOCAL;mgSrv=mgRoomSrv=MG_LOCAL;mgMode='cloud';mgAutoOk=true;mgReadyGate=true;
-    mgModeUi();mgGateUi('ok','Motor pronto neste PC. Preparando o endereço para a sala…');
-    if(!mgEspTunel)mgEspTunel=setTimeout(function(){mgEspTunel=null;if(mgEhLocal(mgSrv))mgDetectLocal()},3000);
-    return MG_LOCAL;
-  }).catch(function(){return ''});
-}
 function mgDetectLocal(){
   if(MOBILE)return Promise.resolve('');
-  return mgDetectTunel().then(function(u){return u||mgSoLocal()});
-}
-function mgDetectTunel(){
   return fetchTO('http://127.0.0.1:8092/url',null,1500).then(function(r){return r.ok?r.json():null}).then(function(d){
     var u=d&&typeof d.url==='string'?d.url.trim().replace(/\/+$/,''):'';
     if(!/^https?:\/\//i.test(u))return '';
@@ -1447,7 +1424,7 @@ setTimeout(function(){mgDetectLocal()},800);
 setInterval(function(){
   if(MOBILE||mgBootIv)return;
   if(mgReadyGate){
-    fetchTO(mgEhLocal(mgSrv)?MG_LOCAL+'/echo':'http://127.0.0.1:8092/url',null,1400).then(function(r){if(!r.ok)throw 0}).catch(function(){
+    fetchTO('http://127.0.0.1:8092/url',null,1400).then(function(r){if(!r.ok)throw 0}).catch(function(){
       mgReadyGate=false;mgAutoOk=false;mgGateUi('off','A ponte foi fechada. Clique em “Ativar Ponte Magnet” para ligar de novo.');
     });
   }
@@ -1528,7 +1505,7 @@ if($('mgSrvSave')){$('mgSrvSave').onclick=function(){
   var u=($('mgSrvUrl')&&$('mgSrvUrl').value||'').trim().replace(/\/+$/,'');
   if(!/^https?:\/\//i.test(u)){toast('Digite uma URL válida começando com https:// ou http://');return}
   mgSrv=u;mgRoomSrv=u;mgReadyGate=true;lsSet('sala-mg-srv',mgSrv);mgMode='cloud';lsSet('sala-mg-mode2','cloud');mgModeUi();mgGateUi('ok','Servidor conectado ('+u+')');
-  if(ch&&!mgEhLocal(mgSrv))send({t:'mgsrv',srv:mgSrv});
+  if(ch)send({t:'mgsrv',srv:mgSrv});
   if(cur&&cur.isMagnet&&curUrl&&/^magnet:\?/i.test(curUrl))loadVideo(curUrl,false);
   else toast('Ponte salva e pronta! Agora cole qualquer link magnet:? e clique em “Pôr na sala” ✦',3500);
 }}
@@ -2167,11 +2144,6 @@ function legendaInterna(url,tam,id,video,vivo){
     if(!t||info.firstCluster<0){toast('Legenda do vídeo: nenhuma faixa de texto em português. Faixas: '+(info.tracks.filter(function(y){return y.type===17}).map(function(y){return (y.lang||'?')+' '+y.codec.replace('S_','')}).join(', ')||'nenhuma'),12000);return}
     toast('Lendo a legenda de dentro do vídeo…',4000);
     var x={id:id,label:'🎞 '+(pts[0]?'Português':(t.lang||'Legenda'))+' (do vídeo)'+(t.name?' – '+t.name:''),cues:[],mine:false},vistos={},posto=false,todos=[],vistosF={};
-    if(/ASS|SSA/.test(t.codec)){
-      var fontes=[],fl=(info.attachments||[]).filter(MKV.isFont).slice(0,40);
-      for(var fi=0;fi<fl.length;fi++){try{fontes.push(new Blob([await arq.slice(fl[fi].off,fl[fi].off+fl[fi].len).arrayBuffer()]))}catch(e){if(!vivo())throw e;cache=[]}}
-      x.fontFiles=fontes;x.assVer=0;
-    }
     var inicio=info.firstCluster,primeiro=info.firstCluster,falhas=0,indice=null;
     while(vivo()){
       var pular=null,desde=null,n=0;
@@ -2256,7 +2228,7 @@ function makeMagnet(magnetUri,host){
   function bootWithSrv(srv){
     if(wrapper.destroyed)return;
     showMagnetBox(info);
-    if(ch&&!mgEhLocal(srv))send({t:'mgsrv',srv:srv});
+    if(ch)send({t:'mgsrv',srv:srv});
     fetchTO(srv+'/echo',null,10000).then(function(r){return r.ok?r.text():''}).then(function(txt){
       if(wrapper.destroyed)return;
       var isTS=/MatriX|TorrServer|MotorTorrent/i.test(txt||'');
@@ -2415,7 +2387,7 @@ function loadVideo(url,silent){
     });
   }
   if(pv.kind==='sp'&&!silent)sys('Spotify: cada um precisa estar logado no Spotify neste navegador pra ouvir a música inteira (sem login toca só 30 s). O volume do Spotify é o do aparelho.');
-  if(!silent){var lm={t:'load',url:url};if(pv.kind==='magnet'&&mgActiveSrv()&&!mgEhLocal(mgActiveSrv()))lm.srv=mgActiveSrv();send(lm);sys('Você carregou: '+nowLabel);}
+  if(!silent){var lm={t:'load',url:url};if(pv.kind==='magnet'&&mgActiveSrv())lm.srv=mgActiveSrv();send(lm);sys('Você carregou: '+nowLabel);}
   addHist(url);ui();
   return true;
 }
