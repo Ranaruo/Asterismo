@@ -1401,13 +1401,6 @@ function mgBotaoAudios(host,name,getBlob){
     }).catch(function(e){b.disabled=false;b.textContent='⚠ Falhou ('+(e&&e.message||e)+'). Tentar de novo'});
   };
   host.appendChild(b);
-  /* trava o play do magnet: só toca a versão extraída, depois do download completo */
-  var mv=host.querySelector('video');
-  if(mv){
-    var trava=function(){if(b.isConnected){mv.pause();toast('⏳ O play libera depois de baixar o arquivo e extrair áudios e legendas.',3000)}};
-    mv.addEventListener('play',trava);mv.addEventListener('playing',trava);trava.call&&mv.pause();
-  }
-  if(mgAuto)b.click();
 }
 
 /* Motor 2 (padrão): P2P Direto no navegador (WebTorrent com suporte a .mkv via BlobURL + seletor de episódios + legendas do torrent) */
@@ -1466,7 +1459,7 @@ function makeMagnetP2P(magnetUri,host,info){
 
     mgBotaoAudios(host,file.name,function(prog){
       return new Promise(function(res,rej){
-        var iv=setInterval(function(){if(o.destroyed){clearInterval(iv);return}prog(Math.round((file.progress||0)*100)+'%')},1000);
+        var iv=setInterval(function(){if(o.destroyed){clearInterval(iv);return}prog(((file.progress||0)*100).toFixed(1)+'% · '+((file.downloaded||0)/1048576).toFixed(1)+' de '+(file.length/1048576).toFixed(0)+' MB')},1000);
         file.getBlob(function(e,bl){clearInterval(iv);e?rej(e):res(bl)});
       });
     });
@@ -1646,7 +1639,7 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
           if(o.destroyed){rd.cancel();throw new Error('cancelado')}
           if(x.done)return new Blob(parts);
           parts.push(new Blob([x.value]));got+=x.value.length;
-          prog(total?Math.round(got/total*100)+'%':Math.round(got/1048576)+' MB');
+          prog((total?(got/total*100).toFixed(1)+'% · ':'')+(got/1048576).toFixed(1)+(total?' de '+(total/1048576).toFixed(0):'')+' MB');
           return ler();
         })})();
       });
