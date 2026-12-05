@@ -54,7 +54,7 @@ function baixar(url,o){
     var N=pl.segs.length,out=new Array(N),i=0,feitos=0;
     function um(k,t){var s=pl.segs[k];return o.pega(s.url,s.faixa).catch(function(e){if(t<4)return new Promise(function(r){setTimeout(r,1200*t)}).then(function(){return um(k,t+1)});throw e})}
     function w(){if(i>=N)return Promise.resolve();var k=i++;return um(k,1).then(function(b){out[k]=b;feitos++;o.prog('Baixando '+rot+'… '+Math.round(feitos/N*100)+'%',feitos/N);return w()})}
-    return Promise.all([w(),w(),w(),w()]).then(function(){return out});
+    return Promise.all([w(),w(),w(),w(),w(),w(),w(),w(),w(),w()]).then(function(){return out});
   }
   function mp4(u,rot,soAudio){
     return texto(u).then(function(t){var pl=media(t,u);

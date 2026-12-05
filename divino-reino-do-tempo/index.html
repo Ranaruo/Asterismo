@@ -4234,7 +4234,7 @@ function guardaHls(url,hdrs,extras,temp){
   function pega(u,f){var px=proxyMediaUrl(u,hdrs||null);return temH||/^http:/i.test(u)?busca(px,f):busca(u,f).catch(function(e){if(px===u)throw e;return busca(px,f)})}
   var o={url:'',legendas:[],audios:[],aud_leg:null,aud_dub:null,temp:temp},falhas=[],nome=(tit.replace(/[\\\/:*?"<>|]+/g,' ').trim()||'video').slice(0,80);
   function sobe(blob,n,tipo){return putFile(new File([blob],n,{type:tipo}),prog)}
-  Promise.all([import('https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/dist/bundles/mediabunny.min.mjs'),window.HLSDL||new Promise(function(ok,no){var sc=document.createElement('script');sc.src='hls-baixar.js?v=1';sc.onload=ok;sc.onerror=function(){no(new Error('não carregou o baixador'))};document.head.appendChild(sc)})])
+  Promise.all([import('https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/dist/bundles/mediabunny.min.mjs'),window.HLSDL||new Promise(function(ok,no){var sc=document.createElement('script');sc.src='hls-baixar.js?v=2';sc.onload=ok;sc.onerror=function(){no(new Error('não carregou o baixador'))};document.head.appendChild(sc)})])
   .then(function(m){return HLSDL.baixar(url,{MB:m[0],pega:pega,prog:prog})}).then(function(R){
     falhas=R.falhas;
     return sobe(R.video,nome+'.mp4','video/mp4').then(function(v){o.url=v;
@@ -4298,7 +4298,7 @@ $('aFromGo').onclick=function(){
         prog('Copiando pro seu R2 — '+Math.round(done/d.size*100)+'% de '+(d.size/1073741824).toFixed(2)+' GB · falta '+(left>90?Math.round(left/60)+' min':Math.round(left)+' s'),done/d.size);
       }).catch(function(e){if(tries<3)return new Promise(function(r){setTimeout(r,1500*tries)}).then(function(){return one(n,tries+1)});throw e})}
     function worker(){if(next>N)return Promise.resolve();var n=next++;return one(n,1).then(worker)}
-    return Promise.all([worker(),worker(),worker()]).then(function(){return parts});
+    return Promise.all([worker(),worker(),worker(),worker(),worker(),worker()]).then(function(){parts.sort(function(p,q){return p.n-q.n});return parts});
   }).then(function(parts){
     prog('Juntando as partes…',1);return r2c({action:'finish',key:st.key,uploadId:st.uploadId,parts:parts});
   }).then(function(){
@@ -4306,12 +4306,25 @@ $('aFromGo').onclick=function(){
     if(!mkv)return acvInsertFrom({url:st.publicUrl,temp:temp},d.name,serie).then(function(t){return {t:t,msg:'guardado direto'}});
     /* .mkv: traz pro navegador, separa áudios/legendas, converte H.265 → H.264 e envia o .mp4 pronto */
     prog('Baixando pro seu PC pra preparar (áudios, legendas, H.264)…',0);
+    function emSerie(){
     return fetch(st.publicUrl).then(function(res){
       if(!res.ok)throw new Error('não consegui ler a cópia ('+res.status+')');
       var total=+res.headers.get('content-length')||d.size,got=0,chunks=[],rd=res.body.getReader();
       function pump(){return rd.read().then(function(x){if(x.done)return;chunks.push(x.value);got+=x.value.length;prog('Baixando pro seu PC pra preparar… '+Math.round(got/total*100)+'%',got/total);return pump()})}
       return pump().then(function(){return new File(chunks,d.name,{type:'video/x-matroska'})});
-    }).then(function(file){return processVideo(file,prog)}).then(function(o){
+    });
+    }
+    /* várias partes ao mesmo tempo; se não der, baixa em sequência */
+    function emPartes(){
+      var T=d.size,P=16*1048576,N=Math.ceil(T/P),out=new Array(N),i=0,got=0,parou=false;
+      function um(k,t){var a=k*P,b=Math.min(T,a+P)-1;
+        return fetch(st.publicUrl,{headers:{Range:'bytes='+a+'-'+b}}).then(function(r){if(r.status!==206)throw new Error('sem partes');return r.blob()})
+          .then(function(x){if(x.size!==b-a+1)throw new Error('parte incompleta');out[k]=x;got+=x.size;prog('Baixando pro seu PC pra preparar… '+Math.round(got/T*100)+'%',got/T)})
+          .catch(function(e){if(t<3&&!parou)return um(k,t+1);throw e})}
+      function w(){if(parou||i>=N)return Promise.resolve();return um(i++,1).then(w)}
+      return Promise.all([w(),w(),w(),w(),w(),w()]).then(function(){return new File(out,d.name,{type:'video/x-matroska'})}).catch(function(e){parou=true;throw e});
+    }
+    return (T=>T?emPartes().catch(emSerie):emSerie())(d.size).then(function(file){return processVideo(file,prog)}).then(function(o){
       o.temp=temp;return acvInsertFrom(o,d.name,serie).then(function(t){r2c({action:'delete',key:st.key}).catch(function(){});return {t:t,msg:o.msg}});
     });
   }).then(function(r){
