@@ -2059,7 +2059,7 @@ function makeMagnet(magnetUri,host){
     if(ch)send({t:'mgsrv',srv:srv});
     fetchTO(srv+'/echo',null,10000).then(function(r){return r.ok?r.text():''}).then(function(txt){
       if(wrapper.destroyed)return;
-      var isTS=/MatriX|TorrServer/i.test(txt||'');
+      var isTS=/MatriX|TorrServer|MotorTorrent/i.test(txt||'');
       mount(isTS?makeMagnetTorrServer(magnetUri,host,info,srv===window.mgLocalSrv?'http://127.0.0.1:8090':srv):makeMagnetCloud(magnetUri,host,info,srv));
     }).catch(function(){
       if(wrapper.destroyed)return;
