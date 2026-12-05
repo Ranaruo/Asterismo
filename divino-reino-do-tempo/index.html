@@ -1424,7 +1424,8 @@ function mgBotaoAudios(host,name,getBlob,size){
   };
   host.appendChild(b);
   if(mgAuto&&!(size>4*1073741824))b.click();
-  if(size>4*1073741824){b.disabled=true;b.textContent='⚠ Acima de 4 GB: não dá pra extrair áudios no navegador';}
+  if(size>16*1073741824){b.disabled=true;b.textContent='⚠ Acima de 16 GB: não dá pra extrair áudios no navegador';}
+  else if(size>4*1073741824)b.textContent='🎧 Baixar e extrair (experimental, '+(size/1073741824).toFixed(1)+' GB)';
 }
 
 /* Motor 2 (padrão): P2P Direto no navegador (WebTorrent com suporte a .mkv via BlobURL + seletor de episódios + legendas do torrent) */
@@ -1656,7 +1657,7 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
     o.ready=false;
     ensureVideo(streamUrl);
     mgBotaoAudios(host,fname,function(prog){
-      if((f.length||0)>4*1073741824)return Promise.reject(new Error('arquivo acima de 4 GB não cabe no navegador'));
+      if((f.length||0)>16*1073741824)return Promise.reject(new Error('arquivo acima de 16 GB não cabe no navegador'));
       /* para o player pra banda ir toda pro download */
       if(v){try{v.pause();v.removeAttribute('src');v.load()}catch(e){}}
       var um=function(){return fetch(streamUrl).then(function(r){
