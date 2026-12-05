@@ -222,6 +222,7 @@
         inner = dEnd;
       }
       pos = restart ? inner : cEnd;
+      if (opts.parcial) await opts.parcial(out, ctime * scale / 1000);
       var p = Math.floor(pos / file.size * 100);
       if (onProgress && p !== lastP) { lastP = p; onProgress(p / 100); await new Promise(function (r) { setTimeout(r, 0); }); }
     }
