@@ -6222,7 +6222,7 @@ function lstMelhor(nome,tipo){
   }).catch(function(){return null});
 }
 var lstTentou={};
-function lstAchaCapa(item){lstTentou[item.id]=1;return lstMelhor(item.nome,item.tipo).then(function(x){if(!x){lstDesenha();return}var inf={nome:x.nome,desc:x.desc||'',nota:x.nota||null,ano:x.ano||null,mal:x.mal||null,link:x.link||null};if(item.info&&item.info.ep){inf.ep=item.info.ep;inf.temp=item.info.temp||null}return lstSalva(item,{capa:x.u,info:inf})})}
+function lstAchaCapa(item){lstTentou[item.id]=1;return lstMelhor(item.nome,item.tipo).then(function(x){if(!x){lstDesenha();return}var inf={nome:x.nome,desc:x.desc||'',nota:x.nota||null,ano:x.ano||null,mal:x.mal||null,link:x.link||null};if(item.info&&item.info.ep){inf.ep=item.info.ep;inf.temp=item.info.temp||null}if(item.info&&item.info.st)inf.st=item.info.st;return lstSalva(item,{capa:x.u,info:inf})})}
 function lstSalva(it,campos){
   Object.assign(it,campos);
   if(lst.local){lstLocalSalva();lstDesenha();return Promise.resolve()}
@@ -6366,6 +6366,16 @@ function lstUltimoEp(o){
   }).catch(function(){return false});
 }
 function lstAcha(nome){var n=normO(nome);if(!n)return null;return lst.itens.filter(function(x){if(x.visto)return false;var a=normO(x.nome),b=normO(x.info&&x.info.nome||'');return a===n||b===n||(a.length>3&&(n.indexOf(a)===0||a.indexOf(n)===0))})[0]||null}
+/* favoritos da aba Streaming = itens da Lista (a mesma que vocês compartilham) */
+function lstDoSt(st,nome){return lst.itens.filter(function(x){return (x.info&&x.info.st&&x.info.st.it.id===st.it.id)||normO(x.nome)===normO(nome||st.it.name)})[0]}
+window.stLista={
+  carrega:function(){return Promise.resolve(lstCarrega()).then(function(){return lst.itens})},
+  tem:function(st){return !!lstDoSt(st)},
+  alterna:function(st){return this.carrega().then(function(){
+    var x=lstDoSt(st);
+    if(x){lstRemove(x);return false}
+    lstAdd(st.it.name,st.type==='movie'?'filme':st.type==='anime'?'anime':'serie',false,{st:st});return true})}
+};
 function lstTerminou(){
   var o=lstObraAgora();if(!o||!o.obra)return;var key=curUrl+'|'+o.temp+'|'+o.ep;if(lstFim[key])return;lstFim[key]=1;
   var vai=function(){
@@ -6520,14 +6530,16 @@ function cores(nome,url,cb){var h=0;for(var i=0;i<nome.length;i++)h=(h*31+nome.c
 function imagem(img,urls){urls=urls.filter(Boolean).map(function(u){return u.replace(/^http:/i,'https:')});img.referrerPolicy='no-referrer';img.onerror=function(){if(urls.length)img.src=urls.shift();else{img.onerror=null;img.style.visibility='hidden'}};if(urls.length)img.src=urls.shift();else img.style.visibility='hidden'}
 function fechaObra(){var o=g('stObra');if(o)o.remove()}
 document.addEventListener('keydown',function(e){if(e.key==='Escape')fechaObra()});
-/* ===== favoritos (guardados neste navegador) ===== */
-function lerFavs(){try{var f=JSON.parse(localStorage.getItem('divino-favoritos')||'[]');return Array.isArray(f)?f:[]}catch(e){return []}}
-function acharFav(type,id){return lerFavs().findIndex(function(f){return f.type===type&&f.it.id===id})}
-function alternaFav(a,type,it){var f=lerFavs(),i=acharFav(type,it.id);if(i>-1)f.splice(i,1);else f.unshift({base:a.base,type:type,it:{id:it.id,name:it.name,poster:it.poster,background:it.background,releaseInfo:it.releaseInfo||it.year,description:it.description}});
- try{localStorage.setItem('divino-favoritos',JSON.stringify(f))}catch(e){}return i<0}
-function mostraFavs(){var f=lerFavs();ger++;cards=[];fila=[];g('stGrid').textContent='';g('stMais').classList.add('hide');g('stDet').classList.add('hide');
- g('stMsg').textContent=f.length?'★ Seus favoritos':'Nenhum favorito ainda. Abra um título e toque em “☆ Favoritar”.';
- f.forEach(function(x){var a=list.find(function(y){return y.base===x.base})||list.find(function(y){return has(y,'meta',x.type)})||list[0];if(a)card(a,x.type,x.it)})}
+/* ===== favoritos: sincronizados com a Lista de obras ===== */
+function dadosFav(a,type,it){return {base:a.base,type:type,it:{id:it.id,name:it.name,poster:it.poster||'',releaseInfo:it.releaseInfo||it.year||''}}}
+function mostraFavs(){var n=++ger;cards=[];fila=[];g('stGrid').textContent='';g('stMais').classList.add('hide');g('stDet').classList.add('hide');g('stMsg').textContent='Carregando a Lista…';
+ window.stLista.carrega().then(function(itens){if(n!==ger)return;var soNome=[];
+  itens.forEach(function(x){var f=x.info&&x.info.st;if(!f){if(!x.visto)soNome.push(x);return}var a=list.find(function(y){return y.base===f.base})||list.find(function(y){return has(y,'meta',f.type)})||list[0];if(a)card(a,f.type,f.it)});
+  g('stMsg').textContent=itens.length?'★ Favoritos e Lista':'Nenhum favorito ainda. Abra um título e toque em “☆ Favoritar”.';
+  /* itens postos direto na Lista: o toque procura pelo nome */
+  if(soNome.length){var box=el('section','st-sec');box.dataset.k=3;box.appendChild(el('h3','','Da Lista (toque para procurar)'));var l=el('div');box.appendChild(l);
+   soNome.forEach(function(x){var b=el('button','ghost sm',x.nome);b.type='button';b.onclick=function(){g('stQ').value=x.nome;g('stCat').value=-1;carrega(true)};l.appendChild(b)});g('stGrid').appendChild(box)}
+ }).catch(function(){if(n===ger)g('stMsg').textContent='Não consegui abrir a Lista.'})}
 var bFav=el('button','ghost sm','★ Favoritos');bFav.type='button';bFav.onclick=mostraFavs;g('stFil').parentNode.insertBefore(bFav,g('stFil'));
 /* ===== próximo episódio ===== */
 var serie=null;
@@ -6544,7 +6556,9 @@ function detalhe(a,type,it,irPara){fechaObra();var pend=null,auto=!!irPara;
  var T=el('div');T.id='stObra';var F=el('div','ob-fundo'),R=el('div','ob-rola'),C=el('div','ob-corpo');T.appendChild(F);T.appendChild(R);R.appendChild(C);
  var x=el('button','ghost sm ob-x','✕ Voltar');x.type='button';x.onclick=fechaObra;T.appendChild(x);
  var tit=el('h2','ob-tit',it.name),sub=el('div','ob-sub'),desc=el('p','ob-desc',it.description||''),abas=el('div','ob-abas'),eps=el('div','ob-eps'),fontes=el('div','ob-fontes');
- var fav=el('button','ghost sm',acharFav(type,it.id)>-1?'★ Nos favoritos':'☆ Favoritar');fav.type='button';fav.onclick=function(){fav.textContent=alternaFav(a,type,it)?'★ Nos favoritos':'☆ Favoritar'};
+ var fav=el('button','ghost sm','☆ Favoritar');fav.type='button';var dados=dadosFav(a,type,it),rotFav=function(on){fav.textContent=on?'★ Nos favoritos':'☆ Favoritar';fav.disabled=false};
+ window.stLista.carrega().then(function(){rotFav(window.stLista.tem(dados))});
+ fav.onclick=function(){fav.disabled=true;window.stLista.alterna(dados).then(rotFav,function(){fav.disabled=false})};
  [tit,sub,fav,desc,fontes,abas,eps].forEach(function(e){C.appendChild(e)});document.body.appendChild(T);
  var tt=/^tt\d+$/.test(it.id),fundoUrl='';
  function fundo(u){u=(u||'').replace(/^http:/i,'https:');if(!u||u===fundoUrl)return;var im=new Image();im.referrerPolicy='no-referrer';im.onload=function(){fundoUrl=u;F.style.backgroundImage='url("'+u.replace(/"/g,'%22')+'")'};im.src=u}
