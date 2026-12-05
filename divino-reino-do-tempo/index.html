@@ -1390,16 +1390,23 @@ function makeMagnetCloud(magnetUri,host,info,srvUrl){
 /* baixa em 6 partes ao mesmo tempo (pedidos Range), em ordem; se a ponte não aceitar, cai no download simples */
 function mgParalelo(url,total,prog,parou){
   if(!total)return Promise.reject(new Error('sem tamanho'));
-  var T=8*1048576,n=Math.ceil(total/T),parts=new Array(n),prox=0,got=0,falhou=false;
+  var T=8*1048576,n=Math.ceil(total/T),parts=new Array(n),prox=0,feito=0,falhou=false;
+  function mostra(){prog((feito/total*100).toFixed(1)+'% · '+(feito/1048576).toFixed(1)+' de '+(total/1048576).toFixed(0)+' MB')}
   function parte(i,tent){
+    var meu=0;
     var a=i*T,z=Math.min(total,a+T)-1;
     return fetch(url,{headers:{Range:'bytes='+a+'-'+z}}).then(function(r){
       if(r.status!==206){if(r.body)r.body.cancel();throw new Error('sem Range')}
-      return r.blob();
+      var rd=r.body.getReader(),pc=[];
+      return (function ler(){return rd.read().then(function(x){
+        if(parou()){rd.cancel();throw new Error('cancelado')}
+        if(x.done)return new Blob(pc);
+        pc.push(x.value);feito+=x.value.length;meu+=x.value.length;mostra();return ler();
+      })})();
     }).then(function(b){
       if(b.size!==z-a+1)throw new Error('parte incompleta');
-      parts[i]=b;got+=b.size;prog((got/total*100).toFixed(1)+'% · '+(got/1048576).toFixed(1)+' de '+(total/1048576).toFixed(0)+' MB');
-    }).catch(function(e){if(tent<3&&!parou())return parte(i,tent+1);throw e});
+      parts[i]=b;
+    }).catch(function(e){feito-=meu;if(tent<3&&!parou())return parte(i,tent+1);throw e});
   }
   function fila(){
     if(parou()||falhou)return Promise.reject(new Error('cancelado'));
@@ -1436,8 +1443,8 @@ function mgBotaoAudios(host,name,getBlob,size){
   var b=el('button','mg-aud','🎧 Áudios e legendas do arquivo'),gen=loadGen;b.type='button';
   b.style.cssText='position:absolute;top:12px;right:12px;z-index:8;background:rgba(8,7,30,.92);color:#fff;border:1px solid rgba(244,213,141,.35);padding:8px 12px;border-radius:12px;font-size:13px;cursor:pointer';
   b.onclick=function(){
-    b.disabled=true;b.textContent='⏳ Baixando o arquivo inteiro…';
-    getBlob(function(p){b.textContent='⏳ Baixando o arquivo inteiro… '+p}).then(function(blob){
+    b.disabled=true;b.textContent='⏳ Baixando… 0.0% · 0.0 MB'+(size?' de '+(size/1048576).toFixed(0)+' MB':'');
+    getBlob(function(p){b.textContent='⏳ Baixando… '+p}).then(function(blob){
       if(gen!==loadGen||!b.isConnected)return;
       mgForca=true;openFile(new File([blob],name,{type:'video/x-matroska'}));
     }).catch(function(e){b.disabled=false;b.textContent='⚠ Falhou ('+(e&&e.message||e)+'). Tentar de novo'});
@@ -1680,8 +1687,6 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
     mgAudioFixo(host,v,f.length||0);
     mgBotaoAudios(host,fname,function(prog){
       if((f.length||0)>16*1073741824)return Promise.reject(new Error('arquivo acima de 16 GB não cabe no navegador'));
-      /* para o player pra banda ir toda pro download */
-      if(v){try{v.pause();v.removeAttribute('src');v.load()}catch(e){}}
       var um=function(){return fetch(streamUrl).then(function(r){
         if(!r.ok)throw new Error('HTTP '+r.status);
         var total=+r.headers.get('content-length')||f.length||0,got=0,parts=[],rd=r.body.getReader();
