@@ -1401,6 +1401,7 @@ function mgBotaoAudios(host,name,getBlob){
     }).catch(function(e){b.disabled=false;b.textContent='⚠ Falhou ('+(e&&e.message||e)+'). Tentar de novo'});
   };
   host.appendChild(b);
+  if(mgAuto)b.click();
 }
 
 /* Motor 2 (padrão): P2P Direto no navegador (WebTorrent com suporte a .mkv via BlobURL + seletor de episódios + legendas do torrent) */
