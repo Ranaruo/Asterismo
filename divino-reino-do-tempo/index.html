@@ -1401,6 +1401,12 @@ function mgBotaoAudios(host,name,getBlob){
     }).catch(function(e){b.disabled=false;b.textContent='⚠ Falhou ('+(e&&e.message||e)+'). Tentar de novo'});
   };
   host.appendChild(b);
+  /* trava o play do magnet: só toca a versão extraída, depois do download completo */
+  var mv=host.querySelector('video');
+  if(mv){
+    var trava=function(){if(b.isConnected){mv.pause();toast('⏳ O play libera depois de baixar o arquivo e extrair áudios e legendas.',3000)}};
+    mv.addEventListener('play',trava);mv.addEventListener('playing',trava);trava.call&&mv.pause();
+  }
   if(mgAuto)b.click();
 }
 
