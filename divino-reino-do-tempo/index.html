@@ -1671,14 +1671,14 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
     pickFile(chosen,true);
   }
 
-  postTS({action:'add',link:magnetUri,title:info.name||'',save_to_db:false}).then(function(d){
+  postTS({action:'add',link:comTrackers(magnetUri),title:info.name||'',save_to_db:false}).then(function(d){
     if(o.destroyed||gen!==loadGen)return;
     onStat(d);
     if(!started&&o.mgHash){
       pollIv=setInterval(function(){
         if(o.destroyed||gen!==loadGen||started){clearInterval(pollIv);pollIv=null;return}
         postTS({action:'get',hash:o.mgHash}).then(onStat).catch(function(){});
-      },1500);
+      },500);
     }
   }).catch(function(err){
     if(o.destroyed||gen!==loadGen)return;
@@ -1713,6 +1713,15 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
     host.textContent='';
   };
   return o;
+}
+
+/* mais trackers = mais peers encontrados logo no inicio */
+function comTrackers(u){
+  if(!/^magnet:\?/i.test(u))return u;
+  var tem=parseMagnetInfo(u).trackers;
+  ['udp://tracker.opentrackr.org:1337/announce','udp://open.demonii.com:1337/announce','udp://open.stealth.si:80/announce','udp://tracker.torrent.eu.org:451/announce','udp://exodus.desync.com:6969/announce','udp://explodie.org:6969/announce','http://tracker.opentrackr.org:1337/announce']
+    .forEach(function(t){if(tem.indexOf(t)<0)u+='&tr='+encodeURIComponent(t)});
+  return u;
 }
 
 function makeMagnet(magnetUri,host){
