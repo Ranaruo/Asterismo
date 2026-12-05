@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Chamado da Bruxa · Divino Reino do Tempo</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1a1248"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Divino Reino"><link rel="icon" type="image/png" sizes="32x32" href="estrela-32.png?v=2"><link rel="icon" type="image/png" sizes="192x192" href="estrela-192.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="divino.css?v=10">
+<link rel="stylesheet" href="divino.css?v=99">
 <script src="divino.js?v=15"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -3178,7 +3178,7 @@ function assSync(x){
       var inst=new J({video:v,subContent:x.ass,fonts:(x.fonts||[]).concat(ff),
         workerUrl:base+(ANDROID?'jassub-worker-2d.mjs?v=1':'jassub-worker.mjs?v=2'),wasmUrl:base+'jassub-worker.wasm',modernWasmUrl:base+'jassub-worker-modern.wasm',
         wasmWorkerUrl:base+'jassub-worker.js',modernWasmWorkerUrl:base+'jassub-worker-modern.js',
-        availableFonts:{'liberation sans':base+'default.woff2'},defaultFont:'liberation sans',queryFonts:'local',maxRenderHeight:(IOS||lowEnd)?720:0,prescaleFactor:(IOS||lowEnd)?0.8:1});
+        availableFonts:{'liberation sans':base+'default.woff2'},defaultFont:'liberation sans',queryFonts:'local',maxRenderHeight:DV.leve()?480:(IOS||lowEnd)?720:0,prescaleFactor:DV.leve()?0.6:(IOS||lowEnd)?0.8:1});
       assOn={inst:inst,sub:x.id,v:v,ver:x.assVer,at:Date.now()};assBusy=false;
       if(inst.ready&&inst.ready.catch)inst.ready.catch(function(e){console.warn('ass',e);x.assFail=true;if(assOn&&assOn.inst===inst){try{inst.destroy()}catch(_){}assOn=null}});
     });
