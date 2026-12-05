@@ -1004,7 +1004,9 @@ if(MOBILE){document.documentElement.classList.add('mob');var _tb=document.queryS
 function makeFile(url,host){
   ++loadGen;
   var o={kind:'file',destroyed:false};
-  var v=document.createElement('video');if(/\.r2\.dev\//.test(url))v.crossOrigin='anonymous';v.src=url;v.playsInline=true;v.preload=DV.economia()?'metadata':'auto';
+  var v=document.createElement('video');if(/\.r2\.dev\//.test(url))v.crossOrigin='anonymous';v.playsInline=true;v.preload=DV.economia()?'metadata':'auto';
+  var hl=null,isHls=/\.m3u8(\?|#|$)/i.test(url)&&!v.canPlayType('application/vnd.apple.mpegurl');
+  if(!isHls)v.src=url;else loadHls().then(function(H){if(o.destroyed)return;if(!H.isSupported()){v.src=url;return}hl=new H();hl.on(H.Events.ERROR,function(e,d){if(!d.fatal||o.destroyed)return;if(d.type===H.ErrorTypes.MEDIA_ERROR)hl.recoverMediaError();else toast('Não consegui carregar esse stream HLS (.m3u8).',7000)});hl.loadSource(url);hl.attachMedia(v);o.hls=hl}).catch(function(){toast('Falha ao carregar o player HLS.',7000)});
   host.appendChild(v);
   v.addEventListener('ended',function(){ended()});
   v.addEventListener('waiting',function(){if(!o.destroyed&&cur&&cur.el===v&&!v.seeking)onStall()});
@@ -1016,7 +1018,7 @@ function makeFile(url,host){
   v.autoPictureInPicture=true;
   var lastReset=0;
   o.resetDecoder=function(){
-    var now=Date.now();if(now-lastReset<8000)return;lastReset=now;
+    if(isHls)return;var now=Date.now();if(now-lastReset<8000)return;lastReset=now;
     var t=v.currentTime,pl=!v.paused;
     v.src=url;
     v.addEventListener('loadedmetadata',function f(){v.removeEventListener('loadedmetadata',f);try{v.currentTime=t}catch(e){}if(pl)o.play()});
@@ -1102,6 +1104,7 @@ function makeFile(url,host){
   o.setVol=function(x,m){vv=x;vm=!!m;if(au){au.volume=Math.max(0,Math.min(1,x/100));au.muted=!!m||am;v.muted=true}else{v.volume=Math.max(0,Math.min(1,x/100));v.muted=!!m||am}};
   o.destroy=function(){
     o.destroyed=true;
+    if(o.hls){try{o.hls.destroy()}catch(e){}o.hls=null}
     document.removeEventListener('visibilitychange',onVis);
     o.setAud(null);
     v.pause();v.removeAttribute('src');v.load();
@@ -1675,7 +1678,8 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
     host.addEventListener('playing',legendas,{capture:true});setTimeout(legendas,15000);
     if(!vids.length){st.textContent='⚠ Nenhum arquivo de vídeo encontrado neste torrent.';return}
     o.mgFiles=vids;
-    var chosen=(mgReqIdx!=null&&vids.filter(function(x){return x.id===mgReqIdx})[0])||vids[0];
+    var fi=/[?&]x\.idx=(\d+)/.exec(magnetUri);
+    var chosen=(mgReqIdx==null&&fi&&vids.filter(function(x){return x.id===+fi[1]+1})[0])||(mgReqIdx!=null&&vids.filter(function(x){return x.id===mgReqIdx})[0])||vids[0];
     mgReqIdx=null;
     if(vids.length>1&&$('mgFileSel')&&$('mgFileRow')){
       var sel=$('mgFileSel');sel.textContent='';
@@ -6215,6 +6219,7 @@ g('adAdd').onclick=function(){var u=g('adUrl').value.trim().replace(/^stremio:/i
 function play(s){var u=s.url||(s.ytId?'https://www.youtube.com/watch?v='+encodeURIComponent(s.ytId):'');
  if(!u&&s.infoHash){u='magnet:?xt=urn:btih:'+encodeURIComponent(s.infoHash);(s.sources||[]).forEach(function(x){if(/^tracker:/.test(x))u+='&tr='+encodeURIComponent(x.slice(8))})}
  if(!u){if(/^https?:/i.test(s.externalUrl||''))window.open(s.externalUrl,'_blank','noopener');return}
+ if(!s.url&&s.infoHash&&Number.isInteger(s.fileIdx))u+='&x.idx='+s.fileIdx;
  g('url').value=u;g('urlGo').click()}
 function streams(type,id){var R=g('adRes');msg('');var as=list.filter(function(a){return has(a,'stream',type)});if(!as.length)return msg('Nenhum addon instalado fornece streams desse tipo.');
  as.forEach(function(a){get(a.base+'/stream/'+type+'/'+encodeURIComponent(id)+'.json').then(function(d){if(!(d.streams||[]).length)btn(a.m.name+': nada encontrado',null,R);(d.streams||[]).forEach(function(s){btn('▶ '+a.m.name+' · '+(s.name||'')+'\n'+(s.title||s.description||''),function(){play(s)},R)})}).catch(function(e){btn(a.m.name+': erro ('+e.message+')',null,R)})})}
