@@ -1789,6 +1789,47 @@ function legendaInterna(url,tam,id,video,vivo){
     }
     return lo.pos;
   }
+  /* índice do próprio .mkv (Cues): diz o byte exato de cada trecho, então o salto é direto */
+  async function lerIndice(info){
+    var ler=async function(a,n){return new Uint8Array(await arq.slice(a,a+n).arrayBuffer())};
+    var elem=function(d,o){
+      var n=1,m=0x80;while(n<=4&&!(d[o]&m)){m>>=1;n++}
+      var id=0,i;for(i=0;i<n;i++)id=id*256+d[o+i];
+      var k=1,q=0x80;while(k<=8&&!(d[o+n]&q)){q>>=1;k++}
+      if(n>4||k>8)return null;
+      var t=d[o+n]&(q-1);for(i=1;i<k;i++)t=t*256+d[o+n+i];
+      return {id:id,ini:o+n+k,fim:o+n+k+t,tam:t};
+    };
+    var filhos=function(d,a,b){var r=[],e;while(a<b-1&&(e=elem(d,a))){r.push(e);a=e.fim}return r};
+    var num=function(d,e){var v=0;for(var i=e.ini;i<e.fim;i++)v=v*256+d[i];return v};
+    var pos=info.segStart,onde=-1;
+    while(pos<info.firstCluster&&onde<0){
+      var e=elem(await ler(pos,12),0);if(!e)return [];
+      if(e.id===0x1C53BB6B)onde=pos;
+      else if(e.id===0x114D9B74){
+        var sh=await ler(pos+e.ini,e.tam);
+        filhos(sh,0,sh.length).forEach(function(sk){
+          if(sk.id!==0x4DBB)return;var alvo=0,p2=-1;
+          filhos(sh,sk.ini,sk.fim).forEach(function(c){if(c.id===0x53AB)alvo=num(sh,c);if(c.id===0x53AC)p2=num(sh,c)});
+          if(alvo===0x1C53BB6B&&p2>=0)onde=info.segStart+p2;
+        });
+      }
+      pos+=e.fim;
+    }
+    if(onde<0)return [];
+    var c=elem(await ler(onde,12),0);if(!c||c.id!==0x1C53BB6B||c.tam>16*MB)return [];
+    var d=await ler(onde+c.ini,c.tam),lista=[];
+    filhos(d,0,d.length).forEach(function(pt){
+      if(pt.id!==0xBB)return;var t=null,cp=null;
+      filhos(d,pt.ini,pt.fim).forEach(function(k){
+        if(k.id===0xB3)t=num(d,k);
+        if(k.id===0xB7)filhos(d,k.ini,k.fim).forEach(function(q){if(q.id===0xF1)cp=num(d,q)});
+      });
+      if(t!=null&&cp!=null)lista.push({t:t*info.timescale/1e9,pos:info.segStart+cp});
+    });
+    return lista.sort(function(a,b){return a.t-b.t});
+  }
+
   (async function(){
     var info=await MKV.probe(arq);
     var subsT=info.tracks.filter(function(t){return t.type===17&&!t.enc&&MKV.isTextSub(t.codec)});
@@ -1799,7 +1840,7 @@ function legendaInterna(url,tam,id,video,vivo){
     if(!t||info.firstCluster<0){toast('Legenda do vídeo: nenhuma faixa de texto em português. Faixas: '+(info.tracks.filter(function(y){return y.type===17}).map(function(y){return (y.lang||'?')+' '+y.codec.replace('S_','')}).join(', ')||'nenhuma'),12000);return}
     toast('Lendo a legenda de dentro do vídeo…',4000);
     var x={id:id,label:'🎞 Português (do vídeo)'+(t.name?' – '+t.name:''),cues:[],mine:false},vistos={},posto=false;
-    var inicio=info.firstCluster,primeiro=info.firstCluster,falhas=0;
+    var inicio=info.firstCluster,primeiro=info.firstCluster,falhas=0,indice=null;
     while(vivo()){
       var pular=null,desde=null,n=0;
       info.firstCluster=inicio;
@@ -1811,7 +1852,7 @@ function legendaInterna(url,tam,id,video,vivo){
           for(;;){
             if(!vivo())throw new Error('cancelado');
             var v=video(),agora=v?v.currentTime:0,dur=v&&v.duration;
-            if(isFinite(dur)&&dur>0&&(agora>seg+240||agora<desde-5)){pular=Math.max(0,agora-15);throw new Error('pular')}
+            if(isFinite(dur)&&dur>0&&(agora>seg+240||agora<desde-5)){pular=Math.max(0,agora-8);throw new Error('pular')}
             if(seg<agora+180)return;
             await new Promise(function(r){setTimeout(r,1000)});
           }
@@ -1822,7 +1863,7 @@ function legendaInterna(url,tam,id,video,vivo){
           /* falha de leitura (comum logo depois de pular): tenta de novo no ponto atual */
           if(!vivo()||++falhas>5)throw e;
           cache=[];await new Promise(function(r){setTimeout(r,3000)});
-          var vf=video();pular=vf?Math.max(0,vf.currentTime-15):0;
+          var vf=video();pular=vf?Math.max(0,vf.currentTime-8):0;
         }
       }
       if(pular==null){
@@ -1830,11 +1871,13 @@ function legendaInterna(url,tam,id,video,vivo){
         var v0=video();
         while(vivo()&&v0&&!(v0.currentTime<desde-5))await new Promise(function(r){setTimeout(r,2000)});
         if(!vivo()||!v0)return;
-        pular=Math.max(0,v0.currentTime-15);
+        pular=Math.max(0,v0.currentTime-8);
       }
       var vd=video();
       inicio=primeiro;
-      if(pular>60&&vd&&isFinite(vd.duration)){
+      if(indice===null){try{indice=await lerIndice(info)}catch(e){if(!vivo())throw e;cache=[];indice=[]}}
+      if(indice.length){for(var q=0;q<indice.length&&indice[q].t<=pular;q++)inicio=indice[q].pos}
+      else if(pular>60&&vd&&isFinite(vd.duration)){
         try{inicio=await acharTempo(pular,primeiro,vd.duration,info.timescale)}catch(e){if(!vivo())throw e;cache=[]}
       }
     }
