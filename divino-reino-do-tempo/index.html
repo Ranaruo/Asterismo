@@ -2264,7 +2264,9 @@ function travado(){var v=cur&&cur.kind==='file'&&cur.el;return !!(want&&v&&v.pau
 /* um clique só: se o vídeo está parado, o botão despausa */
 function toggle(){if(travado()){lPause2();window.auPrep=false;holdGrace=Date.now()+4000;lPlay();return}want?lPause():lPlay()}
 /* mantém vídeo e botão sincronizados depois das esperas */
-var travadoDesde=0;
+var travadoDesde=0,iconeParado=false;
+/* o botão mostra ▶ sempre que o vídeo estiver parado, inclusive carregando */
+setInterval(function(){var p=travado();if(p!==iconeParado){iconeParado=p;ui()}},200);
 setInterval(function(){
   if(hold.on||window.auPrep||!travado()||cur.el.readyState<3){travadoDesde=0;return}
   if(!travadoDesde){travadoDesde=Date.now();cur.play();return}
@@ -3167,7 +3169,7 @@ setInterval(function(){if(cur&&want&&ch&&isLeader()&&!document.hidden&&!(cur.el&
 var dragging=false;
 function isLive(){return !!(cur&&((cur.tab&&!cur.ext)||(cur.kind==='rx'&&cur.info&&cur.info().live)))}
 function ui(){
-  var ic=want?IC.pause:IC.play;$('bPlay').innerHTML=ic;$('cPlay').innerHTML=ic;
+  var ic=want&&!travado()?IC.pause:IC.play;$('bPlay').innerHTML=ic;$('cPlay').innerHTML=ic;
   $('empty').classList.toggle('hide',!!cur);
   $('ov').classList.toggle('hide',!cur);
   $('bMute').innerHTML=DV.icon((muted||vol===0)?'volume-x':'volume-2');
