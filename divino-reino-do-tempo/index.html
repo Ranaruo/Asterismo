@@ -2422,7 +2422,7 @@ function renderHist(){
 }
 
 window.stToast=function(t,ms){toast(t,ms)};window.stDarPlay=function(){if(cur)lPlay()};
-function ended(){want=false;ui();if(window.stAoTerminar)window.stAoTerminar(curUrl);if(hosting&&pl&&pl.i<pl.files.length-1)setTimeout(function(){plNext=1;plPlay(pl.i+1)},1200)}
+function ended(){if(typeof tempFim==='function')tempFim();want=false;ui();if(window.stAoTerminar)window.stAoTerminar(curUrl);if(hosting&&pl&&pl.i<pl.files.length-1)setTimeout(function(){plNext=1;plPlay(pl.i+1)},1200)}
 function applyVol(){if(cur)cur.setVol(vol,muted)}
 
 /* ações locais: sempre vão para o outro lado */
@@ -4038,11 +4038,40 @@ function r2c(body){
 }
 function acvInsertFrom(o,fname,serie){
   var base=fname.replace(/\.[^.]+$/,''),tit=($('aTit').value.trim()||base.replace(/[_.]+/g,' ').trim()).slice(0,160),ep=$('aEp').value.trim()||fileEp(fname)||null;
+  if(o.temp)tempGrava(tempLe().concat(o.url));
   return sb.from('acervo').insert({titulo:tit,serie:serie||null,episodio:ep,url_leg:o.url,url_dub:null,legendas:o.legendas||[],audios:o.audios||[],aud_leg:o.aud_leg||null,aud_dub:o.aud_dub||null}).then(function(r){
     if(r.error)throw new Error(r.error.message);return acvReplaceOld(serie||null,ep,tit).then(function(){return tit});
   });
 }
 var urlBusy=false;
+/* "guardar para assistir depois": itens temporários, perguntam no fim se excluem */
+var tempProx=false;
+function tempLe(){try{return JSON.parse(localStorage.getItem('divino-temp')||'[]')}catch(e){return []}}
+function tempGrava(l){try{localStorage.setItem('divino-temp',JSON.stringify(l))}catch(e){}}
+window.stGuardar=function(url,titulo){
+  if(urlBusy||upXhr||dirBusy){toast('Espere o envio atual terminar.');return}
+  if(!acvUser){toast('Entre na sua conta (acervo → Adicionar vídeo) e toque de novo.',6000);$('logM').classList.remove('hide');return}
+  $('acvAdd').click();var p=String(titulo||'').split(' · ');
+  $('aFromUrl').value=url;$('aTit').value=String(titulo||'').slice(0,160);$('aSer').value=p.length>1?p[0]:'';var m=String(titulo||'').match(/E(\d+)/);$('aEp').value=m?m[1]:'';
+  tempProx=true;$('aFromGo').onclick();
+};
+function tempFim(){
+  var id=/^acervo:/.test(curUrl)?curUrl.slice(7):'',it=id&&acvById(id);
+  if(!it||!acvUser||it.owner!==acvUser.id||tempLe().indexOf(it.url_leg)<0)return;
+  setTimeout(function(){
+    var apaga=confirm('Terminou “'+it.titulo+'”.\n\nOK = EXCLUIR do acervo\nCancelar = MANTER');
+    tempGrava(tempLe().filter(function(u){return u!==it.url_leg}));
+    if(!apaga){toast('Mantido no acervo ✦');return}
+    var base;try{base=new URL(it.url_leg).origin}catch(e){return}
+    var urls=[it.url_leg,it.url_dub,it.aud_leg,it.aud_dub].concat((it.legendas||[]).concat(it.audios||[]).map(function(x){return x&&x.url}));
+    var keys=urls.filter(function(u,i){return typeof u==='string'&&u.indexOf(base+'/')===0&&urls.indexOf(u)===i}).map(function(u){return decodeURIComponent(new URL(u).pathname.slice(1))});
+    sb.from('acervo').delete().eq('id',it.id).then(function(r){
+      if(r.error){toast('Não consegui excluir: '+r.error.message,6000);return}
+      acvFetch();
+      Promise.all(keys.map(function(k){return r2c({action:'delete',key:k})})).then(function(){toast('Excluído do acervo ✦')},function(e){toast('Saiu do acervo, mas o arquivo pode ter ficado no R2: '+(e.message||e),8000)});
+    });
+  },800);
+}
 $('aFromGo').onclick=function(){
   var raw=$('aFromUrl').value.trim();$('aErr').textContent='';
   if(!raw){$('aErr').textContent='Cole o link direto do vídeo.';return}
@@ -4050,7 +4079,7 @@ $('aFromGo').onclick=function(){
   if(!/^https?:\/\//i.test(raw)){$('aErr').textContent='O link precisa começar com https://';return}
   if(urlBusy||upXhr||dirBusy){toast('Espere o envio atual terminar.');return}
   if(!acvUser){acvAfter=function(){$('acvAdd').click()};$('logM').classList.remove('hide');return}
-  var url=normLink(raw),serie=$('aSer').value.trim()||null,st=null,d=null;
+  var url=normLink(raw),serie=$('aSer').value.trim()||null,st=null,d=null,temp=tempProx;tempProx=false;
   urlBusy=true;$('aGo').disabled=true;$('aFromGo').disabled=true;$('aUpW').classList.remove('hide');$('aUpL').textContent='';
   var prog=function(t,p){$('aUpT').textContent=t;if(p!=null)$('aUpB').style.width=(p*100).toFixed(1)+'%'};
   prog('Conferindo o link…',0);
@@ -4074,7 +4103,7 @@ $('aFromGo').onclick=function(){
     prog('Juntando as partes…',1);return r2c({action:'finish',key:st.key,uploadId:st.uploadId,parts:parts});
   }).then(function(){
     var mkv=/\.(mkv|webm)$/i.test(d.name)||/matroska|webm/i.test(d.type||'');
-    if(!mkv)return acvInsertFrom({url:st.publicUrl},d.name,serie).then(function(t){return {t:t,msg:'guardado direto'}});
+    if(!mkv)return acvInsertFrom({url:st.publicUrl,temp:temp},d.name,serie).then(function(t){return {t:t,msg:'guardado direto'}});
     /* .mkv: traz pro navegador, separa áudios/legendas, converte H.265 → H.264 e envia o .mp4 pronto */
     prog('Baixando pro seu PC pra preparar (áudios, legendas, H.264)…',0);
     return fetch(st.publicUrl).then(function(res){
@@ -4083,7 +4112,7 @@ $('aFromGo').onclick=function(){
       function pump(){return rd.read().then(function(x){if(x.done)return;chunks.push(x.value);got+=x.value.length;prog('Baixando pro seu PC pra preparar… '+Math.round(got/total*100)+'%',got/total);return pump()})}
       return pump().then(function(){return new File(chunks,d.name,{type:'video/x-matroska'})});
     }).then(function(file){return processVideo(file,prog)}).then(function(o){
-      return acvInsertFrom(o,d.name,serie).then(function(t){r2c({action:'delete',key:st.key}).catch(function(){});return {t:t,msg:o.msg}});
+      o.temp=temp;return acvInsertFrom(o,d.name,serie).then(function(t){r2c({action:'delete',key:st.key}).catch(function(){});return {t:t,msg:o.msg}});
     });
   }).then(function(r){
     urlBusy=false;$('aGo').disabled=false;$('aFromGo').disabled=false;$('aFromUrl').value='';
@@ -6805,7 +6834,7 @@ function opcoes(a,type,id,box,titulo){marcaAnime(type,id);box.textContent='Procu
  var barra=el('div'),lista=el('div');barra.style.cssText='display:flex;gap:6px;overflow-x:auto;padding:6px 0';var barra2=el('div');barra2.style.cssText=barra.style.cssText;box.appendChild(barra);box.appendChild(barra2);box.appendChild(lista);
  function mostra(f){fonteSel=f;barra.textContent='';[''].concat(nomes).forEach(function(nm){var c=el('button',nm===f?'btn-gold sm':'ghost sm',nm||'Todas');c.type='button';c.style.cssText='flex:none;width:auto';c.onclick=function(){mostra(nm)};barra.appendChild(c)});
  barra2.textContent='';[['multi','🎧 Multi áudio'],['rapida','⚡ Carrega melhor']].forEach(function(p){var c=el('button',p[0]===ordemSel?'btn-gold sm':'ghost sm',p[1]);c.type='button';c.style.cssText='flex:none;width:auto';c.onclick=function(){ordemSel=p[0];try{localStorage.setItem('sala-ordem-fontes',p[0])}catch(e){}mostra(fonteSel)};barra2.appendChild(c)});
- lista.textContent='';var ord=ordena(todas.filter(function(o){return !f||nomeAddon(o.a)===f}));aquece(ord[0]);ord.forEach(function(o,n){var b=el('button','ghost sm st-op',(n===0&&ord.length>1&&ordemSel==='rapida'?'⚡ Provável mais rápida\n':'')+'▶ '+nomeAddon(o.a)+' · '+((o.s.name||'')+'\n'+(o.s.title||o.s.description||'')).replace(/mico.?le[aã]o( dublado)?/gi,'Acervo Digital'));b.type='button';b.onclick=function(){reserva=ord.slice(n+1).map(function(y){return {s:y.s,t:titulo}}).filter(function(y){return y.s.url||y.s.infoHash}).slice(0,4);play(o.s,titulo)};lista.appendChild(b)})}
+ lista.textContent='';var guarda=function(o){var u=o.s.url;if(!/^https?:/i.test(u||'')||/\.m3u8|127\.0\.0\.1|localhost/i.test(u))return;var g2=el('button','ghost sm','⬇ Guardar para assistir depois');g2.type='button';g2.onclick=function(){fechaObra();window.stGuardar(u,titulo)};lista.appendChild(g2)};var ord=ordena(todas.filter(function(o){return !f||nomeAddon(o.a)===f}));aquece(ord[0]);ord.forEach(function(o,n){var b=el('button','ghost sm st-op',(n===0&&ord.length>1&&ordemSel==='rapida'?'⚡ Provável mais rápida\n':'')+'▶ '+nomeAddon(o.a)+' · '+((o.s.name||'')+'\n'+(o.s.title||o.s.description||'')).replace(/mico.?le[aã]o( dublado)?/gi,'Acervo Digital'));b.type='button';b.onclick=function(){reserva=ord.slice(n+1).map(function(y){return {s:y.s,t:titulo}}).filter(function(y){return y.s.url||y.s.infoHash}).slice(0,4);play(o.s,titulo)};lista.appendChild(b);guarda(o)})}
  mostra(nomes.indexOf(fonteSel)>-1?fonteSel:'')})}
 /* cor da obra: tirada da capa; se a imagem não permitir leitura, deriva do nome */
 function cores(nome,url,cb){var h=0;for(var i=0;i<nome.length;i++)h=(h*31+nome.charCodeAt(i))%360;cb(h,(h+60)%360);if(!url)return;
