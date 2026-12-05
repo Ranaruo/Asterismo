@@ -3113,7 +3113,8 @@ function isPt(n){return /portugu|pt-?br|\bpor\b|brazil|brasil/i.test(n||'')}
 /* ordem preferida: português do Brasil, português, japonês, inglês */
 function idiRank(n){n=String(n||'');if(/pt-?br|brazil|brasil|pob\b/i.test(n))return 5;if(isPt(n))return 4;if(/japan|japon|jap\b|\bjpn\b|\bja\b|日本/i.test(n))return 3;if(/english|ingl|\beng\b|\ben\b/i.test(n))return 2;return 1}
 /* entre legendas da mesma língua: completa antes de só placas, estilizada antes de simples, e com mais placas posicionadas */
-function estiloRank(x){if(!x)return -1;var n=x.label||'',so=/sign|placa|forced|for[cç]ad/i.test(n)&&!/full|complet|di[aá]log|\+|&| e /i.test(n),placas=x.ass?(x.ass.match(/\\(pos|move)\(/g)||[]).length:0;return (so?0:100000)+(x.ass?10000:0)+Math.min(placas,9999)}
+function estiloRank(x){if(!x)return -1;var n=x.label||'',so=/sign|placa|forced|for[cç]ad/i.test(n)&&!/full|complet|di[aá]log|\+|&| e /i.test(n),placas=x.ass?(x.ass.match(/\\(pos|move)\(/g)||[]).length:0;var estilos=x.ass?(x.ass.match(/^Style:/gm)||[]).length:0,fontes=((x.fonts||[]).length+(x.fontFiles||[]).length),efeitos=x.ass?(x.ass.match(/\\(fad|blur|bord|shad|fn)/g)||[]).length:0;
+  return (so?0:1000000)+(x.ass?100000:0)+(fontes?20000:0)+Math.min(placas,9999)*5+Math.min(estilos,100)*50+Math.min(efeitos,5000)}
 function autoSub(id,label){
   if(!DV.cfg('subOn')&&!subUserPick)return;
   var curS=subs.filter(function(y){return y.id===subSel})[0];
