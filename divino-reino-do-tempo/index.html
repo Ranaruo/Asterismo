@@ -2257,7 +2257,16 @@ setInterval(function(){
   if(Date.now()-hold.t0>maxWait){hold.peers={};hold.self=true}
   if(hold.self&&!Object.keys(hold.peers).length)holdEnd();
 },200);
-function toggle(){want?lPause():lPlay()}
+function travado(){var v=cur&&cur.kind==='file'&&cur.el;return !!(want&&v&&v.paused&&!v.ended)}
+/* um clique só: se o vídeo está parado, o botão despausa */
+function toggle(){if(travado()){lPause2();window.auPrep=false;holdGrace=Date.now()+4000;lPlay();return}want?lPause():lPlay()}
+/* mantém vídeo e botão sincronizados depois das esperas */
+var travadoDesde=0;
+setInterval(function(){
+  if(hold.on||window.auPrep||!travado()||cur.el.readyState<3){travadoDesde=0;return}
+  if(!travadoDesde){travadoDesde=Date.now();cur.play();return}
+  if(Date.now()-travadoDesde>2000){travadoDesde=0;want=false;ui()}
+},500);
 
 /* ações remotas */
 function remote(m){
