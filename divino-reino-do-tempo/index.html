@@ -3486,7 +3486,10 @@ function kickVideo(){
   }
 }
 document.addEventListener('visibilitychange',function(){if(!document.hidden)setTimeout(kickVideo,200)});
-['mousemove','click','keydown'].forEach(function(ev){$('stage').addEventListener(ev,wake,{passive:true})});
+['click','keydown'].forEach(function(ev){$('stage').addEventListener(ev,wake,{passive:true})});
+/* só conta como movimento se o ponteiro andou de verdade: o navegador repete mousemove parado (legenda/tela mudando) e o mouse treme */
+var mx=-99,my=-99;
+$('stage').addEventListener('mousemove',function(e){if(Math.abs(e.screenX-mx)+Math.abs(e.screenY-my)<4)return;mx=e.screenX;my=e.screenY;wake()},{passive:true});
 $('ov').addEventListener('touchstart',function(e){if(e.target.closest&&e.target.closest('button,input'))wake()},{passive:true});
 document.addEventListener('webkitfullscreenchange',fsState);
 $('bFit').onclick=function(){var c=$('stage').classList.toggle('cover');toast(c?'Preenchendo a tela (pode cortar as bordas do vídeo).':'Vídeo inteiro, sem cortes.')};
