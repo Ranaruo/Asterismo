@@ -6488,7 +6488,7 @@ function idiomas(st){var r={},t=[st.name,st.title,st.description,st.behaviorHint
 function nomeAddon(a){return /mico.?le[aã]o/i.test(a.m.name)?'Acervo Digital':a.m.name}
 function selos(box,r,pronto){box.textContent='';TAGS.forEach(function(t){if(r[t[0]])box.appendChild(el('span','',t[1]))});if(!box.firstChild)box.appendChild(el('span','',pronto?'Idioma não informado':'Verificando…'))}
 function info(a,type,id){var k=a.base+'|'+type+'|'+id;if(cache[k])return cache[k];
- var p1=has(a,'stream',type)?[a]:list.filter(function(x){return has(x,'stream',type)});
+ var p1=list.filter(function(x){return has(x,'stream',type)});
  var ps=p1.map(function(x){return get(x.base+'/stream/'+type+'/'+encodeURIComponent(id)+'.json').then(function(d){return (d.streams||[]).map(function(s){var r=idiomas(s);if(/dublado/i.test(x.m.name))r.dub=r.apt=1;return {s:s,a:x,r:r}})}).catch(function(){return null})});
  var sub=/^tt\d+/.test(id)?get(OSUB+'/subtitles/'+type+'/'+encodeURIComponent(id)+'.json').then(function(d){return (d.subtitles||[]).some(function(x){return /^(por|pob|pt)/i.test(x.lang||'')})}).catch(function(){return false}):Promise.resolve(false);
  return cache[k]=Promise.all([Promise.all(ps),sub]).then(function(v){var op=[],r={},falhou=false;v[0].forEach(function(l){if(l)op=op.concat(l);else falhou=true});op.forEach(function(o){Object.assign(r,o.r)});if(v[1])r.leg=1;if(falhou)delete cache[k];return {op:op,r:r,osub:v[1],falhou:falhou}})}
