@@ -2144,6 +2144,7 @@ function legendaInterna(url,tam,id,video,vivo){
     if(!t||info.firstCluster<0){toast('Legenda do vídeo: nenhuma faixa de texto em português. Faixas: '+(info.tracks.filter(function(y){return y.type===17}).map(function(y){return (y.lang||'?')+' '+y.codec.replace('S_','')}).join(', ')||'nenhuma'),12000);return}
     toast('Lendo a legenda de dentro do vídeo…',4000);
     var x={id:id,label:'🎞 '+(pts[0]?'Português':(t.lang||'Legenda'))+' (do vídeo)'+(t.name?' – '+t.name:''),cues:[],mine:false},vistos={},posto=false,todos=[],vistosF={};
+    if(/ASS|SSA/.test(t.codec)){x.fontFiles=[];x.assVer=0}
     var inicio=info.firstCluster,primeiro=info.firstCluster,falhas=0,indice=null;
     while(vivo()){
       var pular=null,desde=null,n=0;
