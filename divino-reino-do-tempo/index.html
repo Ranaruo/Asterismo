@@ -214,7 +214,11 @@ h2.ob-tit{font-size:clamp(28px,6vw,52px);margin:0 0 6px;line-height:1.15;filter:
 .st-sem{display:flex;align-items:center;justify-content:center;font-size:12px;opacity:.7}
 .st-card b{font-size:13px;line-height:1.25;overflow-wrap:anywhere}
 .st-tags,.st-filtros{display:flex;flex-wrap:wrap;gap:4px}
-#stGrid{grid-auto-rows:max-content;align-items:start}
+#stGrid{display:block;max-height:640px;overflow-y:auto;overflow-x:hidden}
+#stGrid .st-sec{margin-bottom:14px;min-width:0}
+#stGrid .st-sec h3{margin:4px 0 8px;font-size:17px;color:var(--gold)}
+#stGrid .st-linha{display:flex;gap:10px;overflow-x:auto;padding-bottom:8px;align-items:flex-start;scroll-snap-type:x proximity}
+#stGrid .st-linha>.st-card{flex:0 0 140px;width:140px;scroll-snap-align:start}
 #stGrid .st-card{height:auto;min-height:0;white-space:normal;justify-content:flex-start;align-items:stretch;overflow:hidden;line-height:1.3}
 #stGrid .st-capa{display:block;flex:none;height:auto;min-height:0}
 #stGrid .st-card b{flex:none;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;min-height:2.6em;line-height:1.3;white-space:normal}
@@ -6435,7 +6439,12 @@ function info(a,type,id){var k=a.base+'|'+type+'|'+id;if(cache[k])return cache[k
  return cache[k]=Promise.all([Promise.all(ps),sub]).then(function(v){var op=[],r={},falhou=false;v[0].forEach(function(l){if(l)op=op.concat(l);else falhou=true});op.forEach(function(o){Object.assign(r,o.r)});if(v[1])r.leg=1;if(falhou)delete cache[k];return {op:op,r:r,osub:v[1],falhou:falhou}})}
 function roda(){while(ativos<4&&fila.length){ativos++;fila.shift()().finally(function(){ativos--;roda()})}}
 function passa(c){return TAGS.every(function(t){return !filtro[t[0]]||c.r[t[0]]})}
-function filtra(){cards.forEach(function(c){c.el.style.display=passa(c)?'':'none'})}
+function filtra(){cards.forEach(function(c){c.el.style.display=passa(c)?'':'none'});
+ [].forEach.call(g('stGrid').children,function(sec){sec.style.display=[].some.call(sec.lastChild.children,function(c){return c.style.display!=='none'})?'':'none'})}
+/* uma seção por tipo: Filmes, Séries e o resto */
+function secao(type){var k=type==='movie'?0:type==='series'?1:2,G=g('stGrid'),sec=[].find.call(G.children,function(c){return +c.dataset.k===k});
+ if(!sec){sec=el('section','st-sec');sec.dataset.k=k;sec.appendChild(el('h3','',['Filmes','Séries','Outros'][k]));sec.appendChild(el('div','st-linha'));G.insertBefore(sec,[].find.call(G.children,function(c){return +c.dataset.k>k})||null)}
+ return sec.lastChild}
 TAGS.forEach(function(t){var b=el('button','ghost sm',t[1]);b.type='button';b.onclick=function(){filtro[t[0]]=!filtro[t[0]];b.className=filtro[t[0]]?'btn-gold sm':'ghost sm';filtra()};g('stFil').appendChild(b)});
 function card(a,type,it){var b=el('button','st-card');b.type='button';
  var im=el('img','st-capa');im.loading='lazy';im.alt='';im.referrerPolicy='no-referrer';
@@ -6444,7 +6453,7 @@ function card(a,type,it){var b=el('button','st-card');b.type='button';
  if(urls.length)im.src=urls.shift();b.appendChild(im);if(!im.getAttribute('src'))im.onerror();
  b.appendChild(el('b','',it.name+(it.releaseInfo||it.year?' ('+(it.releaseInfo||it.year)+')':'')));
  var tg=el('div','st-tags');b.appendChild(tg);var base=/dublado/i.test(a.m.name)?{dub:1,apt:1}:{};var c={el:b,r:base};cards.push(c);selos(tg,base,type==='series');
- b.onclick=function(){detalhe(a,type,it)};g('stGrid').appendChild(b);
+ b.onclick=function(){detalhe(a,type,it)};secao(type).appendChild(b);
  if(type!=='series'){var n=ger;fila.push(function(){if(n!==ger)return Promise.resolve();return info(a,type,it.id).then(function(i){c.r=Object.assign({},base,i.r);selos(tg,c.r,true);filtra()})});roda()}
  filtra()}
 function nota(s){var t=[s.name,s.title,s.description,s.url,s.behaviorHints&&s.behaviorHints.filename].join(' '),m=t.match(/(?:👤|seeds?:?|seeders?:?)\s*(\d+)/i),seeds=m?+m[1]:null,gb=+((t.match(/([\d.]+)\s*GB/i)||[])[1]||0);
