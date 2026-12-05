@@ -4247,6 +4247,7 @@ DV.portal(sb).then(function(c){
   me.name=c.nome||me.name||'Visitante';$('jName').value=me.name;
   var h=(location.hash||'').replace('#','').toUpperCase();
   var alvo=/^[A-Z0-9]{6}$/.test(h)?h:(ssGet('ultima-sala')||rid(6));
+  if(/^[A-Z0-9]{6}$/.test(h))portaOk(h); /* quem abre o link de convite entra direto */
   if(configured)enter(alvo);
 });
 if(!configured)$('jErr').textContent='O site ainda não está configurado (config.js).';
