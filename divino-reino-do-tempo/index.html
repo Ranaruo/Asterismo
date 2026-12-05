@@ -1749,8 +1749,9 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
       var aj=el('div','hint');function rot(){tx.textContent=' Ajuste: '+auAj.toFixed(1)+' s '}
       var tx=el('span');[['Áudio atrasado',0.1],['Áudio adiantado',-0.1]].forEach(function(p,n){var b=el('button','ghost sm',p[0]);b.type='button';b.onclick=function(){auAj=Math.round((auAj+p[1])*10)/10;rot()};aj.appendChild(b);if(!n)aj.appendChild(tx)});rot();
       setTimeout(function(){if(box.parentNode)box.appendChild(aj)},0);
-      /* escolha automática do áudio: 1º português, 2º japonês, 3º inglês */
+      /* escolha automática do áudio. Animação oriental: português, japonês, inglês. Filmes e séries: português, inglês, japonês. Depois, qualquer um */
       var pref=[/^(por|pt|pob)\b|portugu|dublado|pt-?br/i,/^(jpn|ja)\b|japon|japanese/i,/^(eng|en)\b|ingl|english/i],auto=null;
+      if(!/[?&]x\.an=1/.test(magnetUri))pref=[pref[0],pref[2],pref[1]];
       pref.some(function(re){auto=L.filter(function(f){return re.test(f.lang||'')||re.test(f.title||'')})[0]||null;return !!auto});
       if(!auto)auto=L[0]||null;
       if(auto)setTimeout(function(){var b=box.children[L.indexOf(auto)+1];if(o.destroyed||o.mgIdx!==idx||!b)return;b.click()},0);
@@ -6421,8 +6422,9 @@ function play(s){var u=s.url||(s.ytId?'https://www.youtube.com/watch?v='+encodeU
  if(!u&&s.infoHash){u='magnet:?xt=urn:btih:'+encodeURIComponent(s.infoHash);(s.sources||[]).forEach(function(x){if(/^tracker:/.test(x))u+='&tr='+encodeURIComponent(x.slice(8))})}
  if(!u){if(/^https?:/i.test(s.externalUrl||''))window.open(s.externalUrl,'_blank','noopener');return}
  if(!s.url&&s.infoHash&&Number.isInteger(s.fileIdx))u+='&x.idx='+s.fileIdx;
+ if(s.infoHash&&!s.url&&window.stAnime)u+='&x.an=1';
  g('url').value=u;g('urlGo').click()}
-function streams(type,id){var R=g('adRes');msg('');var as=list.filter(function(a){return has(a,'stream',type)});if(!as.length)return msg('Nenhum addon instalado fornece streams desse tipo.');
+function streams(type,id){marcaAnime(type,id);var R=g('adRes');msg('');var as=list.filter(function(a){return has(a,'stream',type)});if(!as.length)return msg('Nenhum addon instalado fornece streams desse tipo.');
  as.forEach(function(a){get(a.base+'/stream/'+type+'/'+encodeURIComponent(id)+'.json').then(function(d){if(!(d.streams||[]).length)btn(a.m.name+': nada encontrado',null,R);(d.streams||[]).forEach(function(s){btn('▶ '+a.m.name+' · '+(s.name||'')+'\n'+(s.title||s.description||''),function(){play(s)},R)})}).catch(function(e){btn(a.m.name+': erro ('+e.message+')',null,R)})})}
 function open(type,it){if(type!=='series')return streams(type,it.id);var a=list.find(function(a){return has(a,'meta',type)});if(!a)return msg('Sem addon de metadados: digite o ID:temporada:episódio.');
  msg('Carregando episódios…');get(a.base+'/meta/series/'+encodeURIComponent(it.id)+'.json').then(function(d){msg('');(d.meta.videos||[]).forEach(function(v){btn('T'+v.season+' E'+(v.episode||v.number)+' · '+(v.title||v.name||''),function(){streams(type,v.id)},g('adRes'))})}).catch(function(e){msg('Erro: '+e.message)})}
@@ -6483,7 +6485,10 @@ window.stProxima=function(){var s=reserva.shift();if(!s)return false;play(s);ret
 window.stTemProxima=function(){return reserva.length>0};
 /* adianta na ponte a busca dos dados da melhor fonte enquanto a pessoa escolhe */
 function aquece(o){var s=o&&o.s;if(!window.mgAquece||!s||s.url||!s.infoHash)return;var u='magnet:?xt=urn:btih:'+s.infoHash;(s.sources||[]).forEach(function(x){if(/^tracker:/.test(x))u+='&tr='+encodeURIComponent(x.slice(8))});window.mgAquece(u)}
-function opcoes(a,type,id,box){box.textContent='Procurando fontes…';info(a,type,id).then(function(i){box.textContent='';
+/* animação oriental: tipo/ID de anime, ou gênero Animação feito no Japão, China ou Coreia (Cinemeta) */
+function marcaAnime(type,id){window.stAnime=type==='anime'||/^(kitsu|mal|anilist|anidb):/i.test(id);var tt=/^tt\d+/.exec(id);if(window.stAnime||!tt)return;var pedido=window.stAnimeId=id;
+ get('https://v3-cinemeta.strem.io/meta/'+(type==='series'?'series':'movie')+'/'+tt[0]+'.json').then(function(d){var m=d.meta||{};if(window.stAnimeId===pedido)window.stAnime=[].concat(m.genres||m.genre||[]).some(function(x){return /anim/i.test(x)})&&/japan|china|korea|taiwan|hong kong/i.test(String(m.country||''))}).catch(function(){})}
+function opcoes(a,type,id,box){marcaAnime(type,id);box.textContent='Procurando fontes…';info(a,type,id).then(function(i){box.textContent='';
  if(i.osub)box.appendChild(el('div','hint','Há legenda em português no OpenSubtitles (pode não estar sincronizada com todas as fontes).'));
  if(!i.op.length)box.appendChild(el('div','hint',i.falhou?'O addon não respondeu. Feche e tente de novo.':'Nenhuma fonte encontrada.'));
  var ord=i.op.slice().sort(function(x,y){return nota(y.s)-nota(x.s)});aquece(ord[0]);ord.forEach(function(o,n){var b=el('button','ghost sm st-op',(n===0&&i.op.length>1?'⚡ Provável mais rápida\n':'')+'▶ '+nomeAddon(o.a)+' · '+((o.s.name||'')+'\n'+(o.s.title||o.s.description||'')).replace(/mico.?le[aã]o( dublado)?/gi,'Acervo Digital'));b.type='button';b.onclick=function(){reserva=ord.slice(n+1).map(function(y){return y.s}).filter(function(y){return y.url||y.infoHash}).slice(0,4);play(o.s)};box.appendChild(b)})})}
