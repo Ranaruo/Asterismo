@@ -505,8 +505,15 @@
   function espera(user, erro) {
     var old = document.getElementById('dvPortal'); if (old) old.remove();
     var p = h('div', 'dv-portal-w'); p.id = 'dvPortal';
-    p.innerHTML = '<div class="dvp-box"><h1>' + (erro ? 'Não deu pra conferir seu acesso' : 'Aguardando aprovação') + '</h1><p class="dvp-sub">' + DV.esc(user.email || '') + '</p><p class="dvp-nota">' + (erro ? 'Tente de novo daqui a pouco.' : 'O dono do site precisa liberar a sua entrada.') + '</p><button type="button" class="dvp-vis" id="dvpDeNovo">Verificar de novo</button><button type="button" class="dvp-l" id="dvpOut">Sair</button></div>';
+    p.innerHTML = '<div class="dvp-box"><h1>' + (erro ? 'Não deu pra conferir seu acesso' : 'Aguardando aprovação') + '</h1><p class="dvp-sub">' + DV.esc(user.email || '') + '</p><p class="dvp-nota">' + (erro ? 'Tente de novo daqui a pouco.' : 'Só entra quem o dono do site liberar.') + '</p>' + (erro ? '' : '<form class="dvp-form" id="dvpPed"><input id="dvpPedMsg" maxlength="200" placeholder="Quem é você? (recado pro dono)" required><button type="submit">Enviar solicitação</button></form><div class="dvp-msg" id="dvpPedSt"></div>') + '<button type="button" class="dvp-vis" id="dvpDeNovo">Verificar de novo</button><button type="button" class="dvp-l" id="dvpOut">Sair</button></div>';
     document.body.appendChild(p);
+    var f = document.getElementById('dvpPed');
+    if (f) f.onsubmit = function (e) {
+      e.preventDefault(); var st = document.getElementById('dvpPedSt'), b = f.querySelector('button'); b.disabled = true;
+      portalSb.rpc('pedir_acesso', { recado: document.getElementById('dvpPedMsg').value.trim() }).then(function (r) {
+        b.disabled = !r.error; st.textContent = r.error ? 'Não enviou. Tente de novo.' : 'Solicitação enviada. Aguarde a aprovação.';
+      });
+    };
     document.getElementById('dvpDeNovo').onclick = function () { entra(user, true); };
     document.getElementById('dvpOut').onclick = function () { DV.sair(); };
   }
@@ -524,13 +531,14 @@
         cx.textContent = '';
         r.data.forEach(function (u) {
           var l = h('div', ''); l.style.cssText = 'display:flex;gap:8px;align-items:center;justify-content:space-between;margin:6px 0;overflow-wrap:anywhere';
-          var t = h('span', ''); t.textContent = u.email + (u.aprovado ? ' ✓' : ' (aguardando)'); l.appendChild(t);
+          var t = h('span', ''); t.textContent = u.email + (u.aprovado ? ' ✓' : u.recado ? ' pediu: “' + u.recado + '”' : ' (sem solicitação)'); l.appendChild(t);
           var a = h('button', ''); a.type = 'button'; a.textContent = u.aprovado ? 'Bloquear' : 'Aprovar';
           a.onclick = function () { a.disabled = true; portalSb.rpc('definir_acesso', { alvo: u.id, liberar: !u.aprovado }).then(function (x) { if (x.error) cx.textContent = x.error.message; else lista(); }); };
           l.appendChild(a); cx.appendChild(l);
         });
       });
     }
+    portalSb.rpc('listar_acessos').then(function (r) { var n = (r.data || []).filter(function (u) { return u.recado && !u.aprovado; }).length; if (n) b.textContent = '🔑 Acessos (' + n + ')'; });
     b.onclick = function () { var ab = cx.style.display === 'none'; cx.style.display = ab ? 'block' : 'none'; if (ab) lista(); };
   }
   DV.portalAbrir = function (modo) { abrir(modo || 'entrar'); };
