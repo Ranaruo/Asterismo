@@ -1644,10 +1644,11 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
   function auOff(){auReq++;if(auIv){clearInterval(auIv);auIv=null}if(auHl){try{auHl.destroy()}catch(e){}auHl=null}if(au){au.pause();au.removeAttribute('src');au=null}if(v){v.volume=Math.max(0,Math.min(1,vv/100));v.muted=vm||am}}
   function auSync(){
     if(!au||!v)return;
-    var t=Math.max(0,v.currentTime+auAj),ok=au.duration>t+0.3;
+    var t=Math.max(0,v.currentTime+auAj),sk=au.seekable,fim=sk.length?sk.end(sk.length-1):0,ok=au.readyState>0&&fim>t+1;
     if(!ok){au.pause();v.muted=vm||am;return}
     v.muted=true;au.volume=Math.max(0,Math.min(1,vv/100));au.muted=vm||am;
     var d=au.currentTime-t;
+    if(Math.abs(d)>1){v.muted=vm||am;au.muted=true;if(!au.seeking&&Date.now()-auSk>1500){auSk=Date.now();au.currentTime=t}if(au.paused&&!v.paused){var q=au.play();if(q&&q.catch)q.catch(function(){})}return}
     if(Math.abs(d)>0.35&&!au.seeking&&Date.now()-auSk>1500){auSk=Date.now();au.currentTime=t+(v.paused?0:0.08)}
     au.playbackRate=v.playbackRate*(Math.abs(d)>0.04&&Math.abs(d)<=0.35?(d>0?0.95:1.05):1);
     if(v.paused||v.seeking||v.readyState<3)au.pause();else if(au.paused){var p=au.play();if(p&&p.catch)p.catch(function(){})}
@@ -1658,8 +1659,7 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
       if(req!==auReq||o.destroyed)return;if(!d.url)throw new Error(d.error);
       var el2=document.createElement('audio');el2.preload='auto';
       function go(){if(req!==auReq)return;au=el2;auIv=setInterval(auSync,200)}
-      if(el2.canPlayType('application/vnd.apple.mpegurl')){el2.src=srv+d.url;go()}
-      else loadHls().then(function(H){if(req!==auReq)return;auHl=new H({startPosition:0,maxBufferLength:60});auHl.loadSource(srv+d.url);auHl.attachMedia(el2);go()});
+      loadHls().then(function(H){if(req!==auReq)return;if(!H.isSupported()){el2.src=srv+d.url;go();return}auHl=new H({startPosition:v?v.currentTime:0,maxBufferLength:60,liveSyncDurationCount:1e6,liveMaxLatencyDurationCount:2e6});auHl.loadSource(srv+d.url);auHl.attachMedia(el2);go()});
     }).catch(function(){toast('Não consegui preparar esse áudio.',5000)});
   }
   function listarAudios(idx){
