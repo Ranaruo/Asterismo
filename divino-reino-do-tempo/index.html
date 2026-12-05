@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Chamado da Bruxa · Divino Reino do Tempo</title><link rel="manifest" href="manifest.webmanifest"><meta name="theme-color" content="#1a1248"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black"><meta name="apple-mobile-web-app-title" content="Divino Reino"><link rel="icon" type="image/png" sizes="32x32" href="estrela-32.png?v=2"><link rel="icon" type="image/png" sizes="192x192" href="estrela-192.png?v=2"><link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="stylesheet" href="divino.css?v=99">
+<link rel="stylesheet" href="divino.css?v=100">
 <script src="divino.js?v=15"></script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
@@ -1063,6 +1063,7 @@ function makeSP(uri,host){
 
 var IOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 var MOBILE=IOS||/Android|Mobi/i.test(navigator.userAgent),ANDROID=/Android/i.test(navigator.userAgent);
+if(MOBILE)document.documentElement.classList.add('sem-tec');
 if(MOBILE){document.documentElement.classList.add('mob');var _tb=document.querySelector('#srcTabs button[data-p="pTab"]');if(_tb)_tb.classList.add('hide');if($('pTab'))$('pTab').classList.add('hide')}
 
 var AD_PROXY=(cfg.ADDON_PROXY||'https://isbubvrqshptomhhypxz.supabase.co/functions/v1/addon-proxy').replace(/\/+$/,'');
@@ -1545,7 +1546,7 @@ function makeMagnetCloud(magnetUri,host,info,srvUrl){
   $('stage').classList.add('wt-cloud');
   var o={kind:'torrent',isMagnet:true,isCloud:true,ready:false,q:[],player:null,t:0,d:0,paused:true,at:Date.now(),destroyed:false,remoteLock:0,lastSentT:0};
   var wrap=el('div','wtw');
-  var st=el('div','hint','☁️ Conectando no servidor '+srv+'…');
+  var st=el('div','hint mg-tec','☁️ Conectando no servidor '+srv+'…');
   st.style.cssText='position:absolute;top:12px;left:12px;z-index:7;background:rgba(8,7,30,.9);border:1px solid rgba(244,213,141,.35);padding:9px 13px;border-radius:12px;max-width:calc(100% - 24px);font-size:13px;pointer-events:none';
   host.appendChild(wrap);host.appendChild(st);
   function run(f){if(!o.destroyed)(o.ready?f():o.q.push(f))}
@@ -1635,7 +1636,7 @@ function makeMagnetP2P(magnetUri,host,info){
   var gen=++loadGen;
   var o={kind:'file',isMagnet:true,ready:false,q:[],torrent:null,el:null,started:false,destroyed:false,pendingSeek:null,blobUrl:null};
   var am=false;
-  var st=el('div','hint','⏳ Buscando peers WebRTC para este link magnético…');
+  var st=el('div','hint mg-tec','⏳ Buscando peers WebRTC para este link magnético…');
   st.style.cssText='position:absolute;top:64px;left:12px;right:12px;z-index:7;background:rgba(8,7,30,.92);border:1px solid rgba(244,213,141,.35);padding:10px 14px;border-radius:12px;max-width:620px;line-height:1.45;font-size:13px';
   host.appendChild(st);
   function run(f){if(!o.destroyed)(o.ready?f():o.q.push(f))}
@@ -1818,7 +1819,7 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
   var gen=++loadGen;
   var o={kind:'file',isMagnet:true,isTorrServer:true,ready:false,q:[],el:null,destroyed:false,pendingSeek:null,mgHash:info.hash||'',mgIdx:null,mgFiles:[]};
   var am=false,v=null;
-  var st=el('div','hint','☁️ Conectando o link magnético na Ponte TorrServer…');
+  var st=el('div','hint mg-tec','☁️ Conectando o link magnético na Ponte TorrServer…');
   st.style.cssText='position:absolute;top:64px;left:12px;right:12px;z-index:7;background:rgba(8,7,30,.92);border:1px solid rgba(244,213,141,.35);padding:10px 14px;border-radius:12px;max-width:620px;line-height:1.45;font-size:13px';
   host.appendChild(st);
   function run(f){if(!o.destroyed)(o.ready?f():o.q.push(f))}
@@ -2316,7 +2317,7 @@ function makeMagnet(magnetUri,host){
       var p=buf/8;
       if(d){if(base===null)base=v&&v.currentTime>1?d.bytes:0;p=Math.max(p,(d.bytes-base)/8388608)}
       max=Math.max(max,Math.min(99,Math.round(p*100)));
-      if(!box){box=document.createElement('div');box.style.cssText='position:absolute;left:12px;right:12px;bottom:70px;z-index:8;background:rgba(8,7,30,.92);border:1px solid rgba(244,213,141,.35);border-radius:12px;padding:8px 12px;font-size:13px;color:#fff;';box.innerHTML='<span></span><progress max="100" style="width:100%;display:block;margin-top:4px"></progress><button type="button" class="ghost sm" style="margin-top:6px">⏭ Tentar outra fonte</button>';box.lastChild.onclick=function(){window.stProxima&&window.stProxima()};$('host').appendChild(box)}
+      if(!box){box=document.createElement('div');box.className='mg-tec';box.style.cssText='position:absolute;left:12px;right:12px;bottom:70px;z-index:8;background:rgba(8,7,30,.92);border:1px solid rgba(244,213,141,.35);border-radius:12px;padding:8px 12px;font-size:13px;color:#fff;';box.innerHTML='<span></span><progress max="100" style="width:100%;display:block;margin-top:4px"></progress><button type="button" class="ghost sm" style="margin-top:6px">⏭ Tentar outra fonte</button>';box.lastChild.onclick=function(){window.stProxima&&window.stProxima()};$('host').appendChild(box)}
       else if(!box.isConnected)$('host').appendChild(box);
       var s=Math.round((Date.now()-t0)/1000),txt='Carregando: '+max+'% (estimativa) · '+s+'s';
       if(d){txt+=' · '+Math.round(d.vel/1024)+' KB/s · peers: '+d.peers;if(s>20&&!d.bytes)txt+=' · sem dados, tente outra fonte'}
