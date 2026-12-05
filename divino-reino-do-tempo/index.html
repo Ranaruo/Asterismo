@@ -205,6 +205,12 @@ h2.ob-tit{font-size:clamp(28px,6vw,52px);margin:0 0 6px;line-height:1.15;filter:
 .ob-capa img{width:100%;height:100%;object-fit:cover}
 .ob-ep small{opacity:.75;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
 .ob-fontes .st-op{background:rgba(10,8,20,.65)}
+#stObra .ob-eps{align-items:start}
+#stObra .ob-ep{min-width:0;width:100%;height:auto;white-space:normal;justify-content:flex-start;align-items:stretch}
+#stObra .ob-capa{flex:none;width:100%}
+#stObra .ob-ep small{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;max-height:2.8em;line-height:1.4;font-size:12px;white-space:normal;overflow-wrap:anywhere}
+#stObra .ob-desc{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:4;overflow:hidden;overflow-wrap:anywhere}
+@media (max-width:600px){#stObra .ob-eps{grid-template-columns:1fr}#stObra .ob-ep{display:grid;grid-template-columns:42% 1fr;column-gap:10px;align-content:start}#stObra .ob-capa{grid-row:span 2}}
 .st-sem{display:flex;align-items:center;justify-content:center;font-size:12px;opacity:.7}
 .st-card b{font-size:13px;line-height:1.25;overflow-wrap:anywhere}
 .st-tags,.st-filtros{display:flex;flex-wrap:wrap;gap:4px}
@@ -6462,7 +6468,7 @@ function detalhe(a,type,it){fechaObra();
    temps[s].sort(function(p,q){return (p.episode||p.number||0)-(q.episode||q.number||0)}).forEach(function(v){var n=v.episode||v.number||'',nome=v.title||v.name||('Episódio '+n),b=el('button','ob-ep');b.type='button';
     var cx=el('div','ob-capa'),im=el('img');im.loading='lazy';im.alt='';cx.appendChild(im);b.appendChild(cx);
     imagem(im,[v.thumbnail,tt&&n?'https://episodes.metahub.space/'+it.id+'/'+s+'/'+n+'/w780.jpg':'',M.background,it.poster]);
-    b.appendChild(el('b','ob-tit ob-nome',(n?n+'. ':'')+nome));var r=v.overview||v.description;if(r)b.appendChild(el('small','',r));
+    b.appendChild(el('b','ob-tit ob-nome',(n?n+'. ':'')+nome));var r=String(v.overview||v.description||'').replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim();if(r)b.appendChild(el('small','',r.length>110?r.slice(0,107).trim()+'…':r));
     b.onclick=function(){mostra(v.id,'T'+s+' E'+n+' · '+nome)};eps.appendChild(b)})}
   nums.forEach(function(s,i){var bt=el('button','ob-aba',s===0?'Especiais':'Temporada '+s);bt.type='button';bt.onclick=function(){abre(s,bt)};abas.appendChild(bt);if(!i)abre(s,bt)})
  }).catch(function(){if(T.isConnected&&type!=='movie')semEps()})}
