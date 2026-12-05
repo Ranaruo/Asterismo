@@ -1996,7 +1996,7 @@ function legendaInterna(url,tam,id,video,vivo){
           for(;;){
             if(!vivo())throw new Error('cancelado');
             var v=video(),agora=v?v.currentTime:0,dur=v&&v.duration;
-            if(isFinite(dur)&&dur>0&&(agora>seg+240||agora<desde-5)){pular=Math.max(0,agora-8);throw new Error('pular')}
+            if(isFinite(dur)&&dur>0&&(agora>seg+(indice&&!indice.length?240:30)||agora<desde-5)){pular=Math.max(0,agora-8);throw new Error('pular')}
             if(seg<agora+180)return;
             await new Promise(function(r){setTimeout(r,1000)});
           }
