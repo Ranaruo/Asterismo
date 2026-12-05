@@ -4051,6 +4051,7 @@ function tempGrava(l){try{localStorage.setItem('divino-temp',JSON.stringify(l))}
 window.stGuardar=function(url,titulo){
   if(urlBusy||upXhr||dirBusy){toast('Espere o envio atual terminar.');return}
   if(!acvUser){toast('Entre na sua conta (acervo → Adicionar vídeo) e toque de novo.',6000);$('logM').classList.remove('hide');return}
+  if(acvUser.id!==ACV_DONO){toast('Só o dono do site pode guardar no acervo.',4000);return}
   $('acvAdd').click();var p=String(titulo||'').split(' · ');
   $('aFromUrl').value=url;$('aTit').value=String(titulo||'').slice(0,160);$('aSer').value=p.length>1?p[0]:'';var m=String(titulo||'').match(/E(\d+)/);$('aEp').value=m?m[1]:'';
   tempProx=true;$('aFromGo').onclick();
