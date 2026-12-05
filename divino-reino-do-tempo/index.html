@@ -3410,10 +3410,13 @@ $('shield').addEventListener('touchstart',function(){lastTouch=Date.now()},{pass
 $('shield').onclick=function(){
   if(!cur)return;
   var st=$('stage');
-  /* no celular, tocar na tela só mostra/esconde os controles; pausar só pelo botão */
-  if(Date.now()-lastTouch<700||MOBILE){if(st.classList.contains('idle'))wake();else{clearTimeout(idleT);if(cur&&want)st.classList.add('idle')}return}
-  if(isLive())return;toggle();
+  /* tocar ou clicar na tela só mostra/esconde os controles; pausar só pelo botão */
+  if(st.classList.contains('idle'))wake();else if(Date.now()-lastTouch<700||MOBILE){clearTimeout(idleT);if(cur&&want)st.classList.add('idle')}else wake();
 };
+/* toque com os controles escondidos nunca aciona o botão que aparece embaixo do dedo */
+var tocouEscondido=0;
+$('stage').addEventListener('touchstart',function(){tocouEscondido=cur&&$('stage').classList.contains('idle')?Date.now():0},{capture:true,passive:true});
+$('stage').addEventListener('click',function(e){if(tocouEscondido&&Date.now()-tocouEscondido<900){tocouEscondido=0;e.stopPropagation();e.preventDefault();wake()}},true);
 $('bPlay').onclick=function(){if(cur)toggle()};
 $('cPlay').onclick=function(e){e.stopPropagation();if(cur)toggle()};
 $('cBack').onclick=function(e){e.stopPropagation();if(cur)lSeek(cur.time()-10)};
