@@ -1730,7 +1730,11 @@ function legendasPt(subs,videoPath,qtdVideos){
   var doVideo=subs.filter(function(f){return qtdVideos<2||nome(f).toLowerCase().indexOf(vb)>=0||(ve&&epDe(nome(f))===ve)});
   var br=/(^|[^a-z])(pt[ ._-]?br|pob|brazilian|brasil)([^a-z]|$)/i,pt=/(^|[^a-z])(pt|por|portugu[eê]s[a-z]*)([^a-z]|$)/i;
   var peso=function(f){var r=nome(f).slice(-120);return br.test(r)?2:pt.test(r)?1:0};
-  return doVideo.filter(peso).sort(function(a,b){return peso(b)-peso(a)}).slice(0,2);
+  var achou=doVideo.filter(peso).sort(function(a,b){return peso(b)-peso(a)});
+  /* sem nenhuma marcada como PT: tenta as que não dizem o idioma */
+  var outro=/(^|[^a-z])(en|eng|english|es|spa|spanish|fr|fre|french|de|ger|german|it|ita|italian|ja|jpn|japanese|ru|rus|ar|ara|zh|chi|chinese|ko|kor)([^a-z]|$)/i;
+  if(!achou.length)achou=doVideo.filter(function(f){return !outro.test(nome(f).split('/').pop().replace(/\.[^.]+$/,'').slice(-14))});
+  return achou.slice(0,2);
 }
 
 /* mais trackers = mais peers encontrados logo no inicio */
