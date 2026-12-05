@@ -1759,12 +1759,35 @@ function legendaInterna(url,tam,id,video,vivo){
     while(o<b){if(!vivo())throw new Error('cancelado');var i=Math.floor(o/MB),d=await bloco(i),part=d.subarray(o-i*MB,b-i*MB);if(!part.length)throw new Error('leitura incompleta');out.set(part,o-a);o+=part.length}
     return out.buffer;
   }}}};
-  async function acharCluster(de){
+  /* primeiro bloco (cluster) de verdade a partir de um ponto, com o horário dele em segundos */
+  async function acharCluster(de,escala){
     for(var o=de;o<Math.min(tam,de+24*MB);o+=MB-3){
       var d=new Uint8Array(await arq.slice(o,o+MB).arrayBuffer());
-      for(var k=0;k+3<d.length;k++)if(d[k]===0x1F&&d[k+1]===0x43&&d[k+2]===0xB6&&d[k+3]===0x75)return o+k;
+      for(var k=0;k+3<d.length;k++){
+        if(d[k]!==0x1F||d[k+1]!==0x43||d[k+2]!==0xB6||d[k+3]!==0x75)continue;
+        var h=new Uint8Array(await arq.slice(o+k+4,o+k+40).arrayBuffer()),n=1,m=0x80;
+        while(n<=8&&!(h[0]&m)){m>>=1;n++}
+        if(n>8)continue;
+        if(h[n]===0xBF)n+=6; /* CRC antes do horário */
+        var len=h[n+1]&0x7F;
+        if(h[n]!==0xE7||!(h[n+1]&0x80)||len<1||len>8)continue;
+        var t=0;for(var i=0;i<len;i++)t=t*256+h[n+2+i];
+        return {pos:o+k,t:t*escala/1e9};
+      }
     }
-    return -1;
+    return null;
+  }
+  /* acha o ponto do arquivo um pouco antes do horário pedido (o tamanho por segundo varia muito) */
+  async function acharTempo(alvo,primeiro,dur,escala){
+    var lo={pos:primeiro,t:0},hi={pos:tam,t:dur};
+    for(var i=0;i<10&&alvo-lo.t>60&&hi.pos-lo.pos>2*MB;i++){
+      var fr=(alvo-20-lo.t)/Math.max(1,hi.t-lo.t);
+      fr=i%3===2?0.5:Math.min(0.95,Math.max(0.05,fr));
+      var chute=Math.floor(lo.pos+(hi.pos-lo.pos)*fr),c=await acharCluster(chute,escala);
+      if(!c||c.pos>=hi.pos){hi={pos:chute,t:hi.t};continue}
+      if(c.t<=alvo)lo=c;else hi=c;
+    }
+    return lo.pos;
   }
   (async function(){
     var info=await MKV.probe(arq);
@@ -1776,7 +1799,7 @@ function legendaInterna(url,tam,id,video,vivo){
     if(!t||info.firstCluster<0){toast('Legenda do vídeo: nenhuma faixa de texto em português. Faixas: '+(info.tracks.filter(function(y){return y.type===17}).map(function(y){return (y.lang||'?')+' '+y.codec.replace('S_','')}).join(', ')||'nenhuma'),12000);return}
     toast('Lendo a legenda de dentro do vídeo…',4000);
     var x={id:id,label:'🎞 Português (do vídeo)'+(t.name?' – '+t.name:''),cues:[],mine:false},vistos={},posto=false;
-    var inicio=info.firstCluster,primeiro=info.firstCluster;
+    var inicio=info.firstCluster,primeiro=info.firstCluster,falhas=0;
     while(vivo()){
       var pular=null,desde=null,n=0;
       info.firstCluster=inicio;
@@ -1788,21 +1811,32 @@ function legendaInterna(url,tam,id,video,vivo){
           for(;;){
             if(!vivo())throw new Error('cancelado');
             var v=video(),agora=v?v.currentTime:0,dur=v&&v.duration;
-            if(isFinite(dur)&&dur>0&&(agora>seg+240||agora<desde-5)){pular=Math.max(0,(agora-45)/dur);throw new Error('pular')}
+            if(isFinite(dur)&&dur>0&&(agora>seg+240||agora<desde-5)){pular=Math.max(0,agora-15);throw new Error('pular')}
             if(seg<agora+180)return;
             await new Promise(function(r){setTimeout(r,1000)});
           }
         }});
-      }catch(e){if(e.message!=='pular')throw e}
+        falhas=0;
+      }catch(e){
+        if(e.message!=='pular'){
+          /* falha de leitura (comum logo depois de pular): tenta de novo no ponto atual */
+          if(!vivo()||++falhas>5)throw e;
+          cache=[];await new Promise(function(r){setTimeout(r,3000)});
+          var vf=video();pular=vf?Math.max(0,vf.currentTime-15):0;
+        }
+      }
       if(pular==null){
         /* chegou ao fim: espera caso a pessoa volte para um trecho pulado */
         var v0=video();
         while(vivo()&&v0&&!(v0.currentTime<desde-5))await new Promise(function(r){setTimeout(r,2000)});
         if(!vivo()||!v0)return;
-        pular=Math.max(0,(v0.currentTime-45)/v0.duration);
+        pular=Math.max(0,v0.currentTime-15);
       }
-      inicio=pular>0?await acharCluster(Math.max(primeiro,Math.floor(tam*pular))):primeiro;
-      if(inicio<0)inicio=primeiro;
+      var vd=video();
+      inicio=primeiro;
+      if(pular>60&&vd&&isFinite(vd.duration)){
+        try{inicio=await acharTempo(pular,primeiro,vd.duration,info.timescale)}catch(e){if(!vivo())throw e;cache=[]}
+      }
     }
   })().catch(function(e){if(vivo()){console.warn('legenda interna:',e.message);toast('Não consegui ler a legenda do vídeo: '+e.message,12000)}});
 }
