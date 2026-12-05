@@ -3328,16 +3328,16 @@ function onMsg(m){
   else if(m.t==='mgsrv'){if(typeof m.srv==='string'&&/^https?:\/\//i.test(m.srv)){mgRoomSrv=m.srv.trim().replace(/\/+$/,'');mgModeUi()}}
   else if(m.t==='mgfile'){if(cur&&cur.pickIdx&&m.idx!=null)cur.pickIdx(m.idx)}
   else if(m.t==='load'){if(typeof m.srv==='string'&&/^https?:\/\//i.test(m.srv))mgRoomSrv=m.srv.trim().replace(/\/+$/,'');loadVideo(m.url,true);sys((m.name||'Alguém')+' carregou um vídeo.')}
-  else if(m.t==='fig'){if(okSrc(m.src,'figurinhas')){chatFig(m.name||'?',m.src,false);floatFig(m.src);plim()}}
+  else if(m.t==='fig'){if(okSrc(m.src,'figurinhas')){chatFig(m.name||'?',m.src,false);floatFig(m.src);pato()}}
   else if(m.t==='som'){if(Date.now()-(somBy[m.from]||0)<1000)return;somBy[m.from]=Date.now();tocarSom(m,false);var nm=String(m.nome||'som').slice(0,30);sys((m.name||'Alguém')+' tocou: '+nm);
     if(m.src&&okSrc(m.src,'sons')&&!meusSons.some(function(x){return x.src===m.src})){var last=$('chat').lastChild,sv=el('button','ghost sm',DV.icon('plus')+' Salvar na minha mesa');sv.type='button';sv.style.cssText='margin-left:8px;padding:2px 8px;font-size:11px;font-style:normal';sv.onclick=function(){if(meusSons.some(function(x){return x.src===m.src}))return;meusSons.push({nome:nm,src:m.src});lsJs('divino-sons',meusSons);syncPerfil();renderSons();sv.remove();toast('“'+nm+'” está na sua mesa ✦')};last.appendChild(sv)}}
   else if(m.t==='vc')vcMsg(m);
   else if(m.t==='fila'){if((!m.to||m.to===me.id)&&Array.isArray(m.f)){fila=m.f.slice(0,80).filter(function(x){return x&&typeof x.url==='string'}).map(function(x){return {id:String(x.id||rid(8)),url:x.url,obra:String(x.obra||'').slice(0,120),ep:x.ep,titulo:String(x.titulo||'').slice(0,200),yt:/^[\w-]{11}$/.test(x.yt||'')?x.yt:null}});renderFila()}}
   else if(m.t==='cd')runCd(m.name||'Alguém',false);
-  else if(m.t==='poll'){if(!polls[m.id]&&Array.isArray(m.o)){var du=Math.max(0,Math.min(3600,+m.dur||0));polls[m.id]={q:String(m.q||'').slice(0,90),o:m.o.slice(0,5).map(function(x){return String(x).slice(0,40)}),v:{},dur:du,fim:du?Date.now()+du*1000:0,troca:m.troca!==false,dono:m.from};pollCard(m.id,m.name);plim()}}
+  else if(m.t==='poll'){if(!polls[m.id]&&Array.isArray(m.o)){var du=Math.max(0,Math.min(3600,+m.dur||0));polls[m.id]={q:String(m.q||'').slice(0,90),o:m.o.slice(0,5).map(function(x){return String(x).slice(0,40)}),v:{},dur:du,fim:du?Date.now()+du*1000:0,troca:m.troca!==false,dono:m.from};pollCard(m.id,m.name);pato()}}
   else if(m.t==='vote'){var pp=polls[m.id];if(pp&&m.i>=0&&m.i<pp.o.length&&!(pp.fim&&Date.now()>pp.fim+3000)&&!pp.fechada&&(pp.troca||pp.v[m.from]==null)){pp.v[m.from]=m.i;pollDraw(m.id)}}
   else if(m.t==='pollfim'){var pq=polls[m.id];if(pq&&pq.dono===m.from){pq.fechada=true;pollDraw(m.id)}}
-  else if(m.t==='chat'){chatLine(m.name||'?',m.text,false,m.from);plim();if(/^\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}]*$/u.test(m.text||''))floatEmo(m.text)}
+  else if(m.t==='chat'){chatLine(m.name||'?',m.text,false,m.from);pato();if(/^\p{Extended_Pictographic}[\uFE0F\u200D\p{Extended_Pictographic}]*$/u.test(m.text||''))floatEmo(m.text)}
   else if(m.t==='subx'){if(MOBILE&&(!m.to||m.to===me.id))juntaFalas(m)}
   else if(m.t==='sub'){
     if(m.to&&m.to!==me.id)return;
@@ -4374,8 +4374,18 @@ function chatLine(name,text,mine,pid){
 }
 /* “plim” baixinho quando chega mensagem e você não está olhando o chat */
 var actx2=null;
-function plim(){
+function pato(){
   if(!DV.cfg('som'))return;var vis=!document.hidden&&!$('sChat').classList.contains('hide')&&!$('stage').classList.contains('fsOn');if(vis)return;
+  try{actx2=actx2||new (window.AudioContext||window.webkitAudioContext)();if(actx2.state==='suspended')actx2.resume();var c=actx2;
+  [0,.2].forEach(function(d){var t=c.currentTime+d,o=c.createOscillator(),f=c.createBiquadFilter(),g=c.createGain();
+  o.type='sawtooth';o.frequency.setValueAtTime(320,t);o.frequency.linearRampToValueAtTime(480,t+.03);o.frequency.exponentialRampToValueAtTime(230,t+.16);
+  f.type='bandpass';f.Q.value=4;f.frequency.setValueAtTime(1500,t);f.frequency.exponentialRampToValueAtTime(850,t+.16);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.35,t+.015);g.gain.setValueAtTime(.3,t+.09);g.gain.exponentialRampToValueAtTime(.0001,t+.17);
+  o.connect(f);f.connect(g);g.connect(c.destination);o.start(t);o.stop(t+.19)})}catch(e){}
+}
+/* “plim” dos convites pra entrar na sala/chamada: toca mesmo com o chat aberto */
+function plim(){
+  if(!DV.cfg('som'))return;
   try{actx2=actx2||new (window.AudioContext||window.webkitAudioContext)();var t=actx2.currentTime,o=actx2.createOscillator(),g=actx2.createGain();o.type='sine';o.frequency.setValueAtTime(1320,t);o.frequency.exponentialRampToValueAtTime(880,t+.18);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.08,t+.02);g.gain.exponentialRampToValueAtTime(.0001,t+.35);o.connect(g);g.connect(actx2.destination);o.start(t);o.stop(t+.4)}catch(e){}
 }
 function sys(text){var box=$('chat');box.appendChild(el('div','sys',text));box.scrollTop=box.scrollHeight}
