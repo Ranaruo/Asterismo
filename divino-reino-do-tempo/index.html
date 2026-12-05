@@ -1413,7 +1413,7 @@ function mgParalelo(url,total,prog,parou){
     if(prox>=n)return Promise.resolve();
     return parte(prox++,0).then(fila);
   }
-  var w=[];for(var k=0;k<16;k++)w.push(fila());
+  var w=[];for(var k=0;k<3;k++)w.push(fila());
   return Promise.all(w).then(function(){return new Blob(parts)},function(e){falhou=true;throw e});
 }
 /* streaming acima de 4 GB: escolhe o áudio fixo (só funciona se o navegador expuser v.audioTracks) */
@@ -1450,7 +1450,7 @@ function mgBotaoAudios(host,name,getBlob,size){
     }).catch(function(e){b.disabled=false;b.textContent='⚠ Falhou ('+(e&&e.message||e)+'). Tentar de novo'});
   };
   host.appendChild(b);
-  if(mgAuto&&!(size>4*1073741824))b.click();
+  /* download só por clique, pra não travar o play */
   if(size>16*1073741824){b.disabled=true;b.textContent='⚠ Acima de 16 GB: não dá pra extrair áudios no navegador';}
   else if(size>4*1073741824)b.textContent='🎧 Baixar e extrair (experimental, '+(size/1073741824).toFixed(1)+' GB)';
 }
