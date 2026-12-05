@@ -3164,10 +3164,11 @@ $('subSel').addEventListener('change',function(){subSel=this.value;subUserPick=t
 var assOn=null,assLib=null,assBusy=false;
 function assMode(){return !!DV.cfg('ass')}
 function assVideo(){var v=cur&&cur.el;return v&&v.tagName==='VIDEO'&&!v.srcObject&&(v.currentSrc||v.src)?v:null}
+function fimCue(x){var c=x&&x.cues;return c&&c.length?c[c.length-1][0]:0}
 function assSync(x){
   var v=x&&x.ass&&assMode()?assVideo():null;
   if(assOn&&(!v||assOn.sub!==x.id||assOn.v!==v)){try{assOn.inst.destroy()}catch(e){}assOn=null}
-  if(assOn&&assOn.ver!==x.assVer&&Date.now()-assOn.at>3000){var ai=assOn,nv=x.assVer,txt=x.ass;ai.ver=nv;ai.at=Date.now();Promise.resolve(ai.inst.ready).then(function(){if(assOn===ai)return ai.inst.renderer.setTrack(txt)}).catch(function(e){console.warn('ass',e)})}
+  if(assOn&&assOn.sub===x.id&&assOn.ver!==x.assVer&&Date.now()-assOn.at>3000&&(!MOBILE||Date.now()-assOn.at>45000||!(assOn.ate>v.currentTime+30)||v.currentTime<assOn.de)){var ai=assOn,nv=x.assVer,txt=x.ass;ai.ver=nv;ai.ate=fimCue(x);ai.de=v.currentTime-10;ai.at=Date.now();Promise.resolve(ai.inst.ready).then(function(){if(assOn===ai)return ai.inst.renderer.setTrack(txt)}).catch(function(e){console.warn('ass',e)})}
   if(!v||assOn||assBusy)return;
   if(x.assFail)return;
   assBusy=true;
@@ -3180,7 +3181,7 @@ function assSync(x){
         workerUrl:base+(ANDROID?'jassub-worker-2d.mjs?v=1':'jassub-worker.mjs?v=2'),wasmUrl:base+'jassub-worker.wasm',modernWasmUrl:base+'jassub-worker-modern.wasm',
         wasmWorkerUrl:base+'jassub-worker.js',modernWasmWorkerUrl:base+'jassub-worker-modern.js',
         availableFonts:{'liberation sans':base+'default.woff2'},defaultFont:'liberation sans',queryFonts:'local',maxRenderHeight:DV.leve()?480:(IOS||lowEnd)?720:0,prescaleFactor:DV.leve()?0.6:(IOS||lowEnd)?0.8:1});
-      assOn={inst:inst,sub:x.id,v:v,ver:x.assVer,at:Date.now()};assBusy=false;
+      assOn={inst:inst,sub:x.id,v:v,ver:x.assVer,at:Date.now(),ate:fimCue(x),de:v.currentTime-10};assBusy=false;
       if(inst.ready&&inst.ready.catch)inst.ready.catch(function(e){console.warn('ass',e);x.assFail=true;if(assOn&&assOn.inst===inst){try{inst.destroy()}catch(_){}assOn=null}});
     });
   }).catch(function(e){console.warn('ass',e);x.assFail=true;assBusy=false});
