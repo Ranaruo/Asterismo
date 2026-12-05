@@ -1410,7 +1410,7 @@ function mgParalelo(url,total,prog,parou){
   return Promise.all(w).then(function(){return new Blob(parts)},function(e){falhou=true;throw e});
 }
 var mgAuto=false,mgForca=false;
-function mgBotaoAudios(host,name,getBlob){
+function mgBotaoAudios(host,name,getBlob,size){
   var old=host.querySelector('.mg-aud');if(old)old.remove();
   if(!/\.mkv$/i.test(name))return;
   var b=el('button','mg-aud','🎧 Áudios e legendas do arquivo'),gen=loadGen;b.type='button';
@@ -1423,7 +1423,8 @@ function mgBotaoAudios(host,name,getBlob){
     }).catch(function(e){b.disabled=false;b.textContent='⚠ Falhou ('+(e&&e.message||e)+'). Tentar de novo'});
   };
   host.appendChild(b);
-  if(mgAuto)b.click();
+  if(mgAuto&&!(size>4*1073741824))b.click();
+  if(size>4*1073741824){b.disabled=true;b.textContent='⚠ Acima de 4 GB: não dá pra extrair áudios no navegador';}
 }
 
 /* Motor 2 (padrão): P2P Direto no navegador (WebTorrent com suporte a .mkv via BlobURL + seletor de episódios + legendas do torrent) */
@@ -1485,7 +1486,7 @@ function makeMagnetP2P(magnetUri,host,info){
         var iv=setInterval(function(){if(o.destroyed){clearInterval(iv);return}prog(((file.progress||0)*100).toFixed(1)+'% · '+((file.downloaded||0)/1048576).toFixed(1)+' de '+(file.length/1048576).toFixed(0)+' MB')},1000);
         file.getBlob(function(e,bl){clearInterval(iv);e?rej(e):res(bl)});
       });
-    });
+    },file.length);
 
     if(/\.mkv$/i.test(file.name)){
       fallbackBlob();
@@ -1655,6 +1656,7 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
     o.ready=false;
     ensureVideo(streamUrl);
     mgBotaoAudios(host,fname,function(prog){
+      if((f.length||0)>4*1073741824)return Promise.reject(new Error('arquivo acima de 4 GB não cabe no navegador'));
       /* para o player pra banda ir toda pro download */
       if(v){try{v.pause();v.removeAttribute('src');v.load()}catch(e){}}
       var um=function(){return fetch(streamUrl).then(function(r){
@@ -1669,7 +1671,7 @@ function makeMagnetTorrServer(magnetUri,host,info,srv){
         })})();
       })};
       return mgParalelo(streamUrl,f.length||0,prog,function(){return o.destroyed}).catch(function(e){if(o.destroyed)throw e;return um()});
-    });
+    },f.length||0);
     var unlocked=false;
     function unlock(){
       if(unlocked||o.destroyed||gen!==loadGen||!v)return;
