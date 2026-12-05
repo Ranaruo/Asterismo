@@ -4051,14 +4051,44 @@ var urlBusy=false;
 var tempProx=false;
 function tempLe(){try{return JSON.parse(localStorage.getItem('divino-temp')||'[]')}catch(e){return []}}
 function tempGrava(l){try{localStorage.setItem('divino-temp',JSON.stringify(l))}catch(e){}}
-window.stGuardar=function(url,titulo){
+window.stGuardar=function(url,titulo,hdrs,extras){
   if(urlBusy||upXhr||dirBusy){toast('Espere o envio atual terminar.');return}
   if(!acvUser){toast('Entre na sua conta (acervo → Adicionar vídeo) e toque de novo.',6000);$('logM').classList.remove('hide');return}
   if(acvUser.id!==ACV_DONO){toast('Só o dono do site pode guardar no acervo.',4000);return}
   $('acvAdd').click();var p=String(titulo||'').split(' · ');
   $('aFromUrl').value=url;$('aTit').value=String(titulo||'').slice(0,160);$('aSer').value=p.length>1?p[0]:'';var m=String(titulo||'').match(/E(\d+)/);$('aEp').value=m?m[1]:'';
+  if(/\.m3u8/i.test(url)){guardaHls(url,hdrs,extras,true);return}
   tempProx=true;$('aFromGo').onclick();
 };
+function guardaHls(url,hdrs,extras,temp){
+  if(urlBusy||upXhr||dirBusy){toast('Espere o envio atual terminar.');return}
+  var serie=$('aSer').value.trim()||null,tit=$('aTit').value.trim()||'video';
+  var prog=function(t,p){$('aUpT').textContent=t;if(p!=null)$('aUpB').style.width=(p*100).toFixed(1)+'%'};
+  urlBusy=true;$('aGo').disabled=true;$('aFromGo').disabled=true;$('aErr').textContent='';$('aUpL').textContent='';$('aUpW').classList.remove('hide');prog('Lendo a lista do vídeo…',0);
+  var temH=hdrs&&Object.keys(hdrs).length;
+  function busca(u,f){return fetch(u,f?{headers:{Range:'bytes='+f[0]+'-'+f[1]}}:{}).then(function(r){if(!r.ok)throw new Error('o servidor respondeu '+r.status);if(f&&r.status!==206)throw new Error('o servidor não entrega em partes');return r.arrayBuffer()})}
+  function pega(u,f){var px=proxyMediaUrl(u,hdrs||null);return temH||/^http:/i.test(u)?busca(px,f):busca(u,f).catch(function(e){if(px===u)throw e;return busca(px,f)})}
+  var o={url:'',legendas:[],audios:[],aud_leg:null,aud_dub:null,temp:temp},falhas=[],nome=(tit.replace(/[\\\/:*?"<>|]+/g,' ').trim()||'video').slice(0,80);
+  function sobe(blob,n,tipo){return putFile(new File([blob],n,{type:tipo}),prog)}
+  Promise.all([import('https://cdn.jsdelivr.net/npm/mediabunny@1.66.5/dist/bundles/mediabunny.min.mjs'),window.HLSDL||new Promise(function(ok,no){var sc=document.createElement('script');sc.src='hls-baixar.js?v=1';sc.onload=ok;sc.onerror=function(){no(new Error('não carregou o baixador'))};document.head.appendChild(sc)})])
+  .then(function(m){return HLSDL.baixar(url,{MB:m[0],pega:pega,prog:prog})}).then(function(R){
+    falhas=R.falhas;
+    return sobe(R.video,nome+'.mp4','video/mp4').then(function(v){o.url=v;
+      var ch=Promise.resolve(),usadas={};
+      if(R.audios.length>1||(R.audios[0]&&R.audios[0].blob))R.audios.forEach(function(a,i){ch=ch.then(function(){
+        return (a.blob?sobe(a.blob,nome+' audio '+(i+1)+'.m4a','audio/mp4'):Promise.resolve(v)).then(function(u){
+          var l=(a.lang+' '+a.nome).toLowerCase(),k=/\bpt|por|dublad/.test(l)?'dub':/^(ja|jpn|en|eng)\b/.test(l)?'leg':'a'+i;if(usadas[k])k='a'+i;usadas[k]=1;
+          o.audios.push({key:k,lang:a.lang,nome:a.nome||a.lang||('Áudio '+(i+1)),url:u});if(k==='dub')o.aud_dub=u;if(k==='leg')o.aud_leg=u});
+      })});
+      R.legendas.forEach(function(x,i){ch=ch.then(function(){return sobe(new Blob([x.texto]),nome+' legenda '+(i+1)+'.vtt','text/vtt').then(function(u){o.legendas.push({nome:x.nome||x.lang||'Legenda',url:u})})})});
+      (extras||[]).forEach(function(x,i){if(!x||!x.url)return;ch=ch.then(function(){return pega(x.url).then(function(b){var h=new TextDecoder().decode(b.slice(0,600)),ext=/\[Script Info\]/i.test(h)?'ass':/WEBVTT/.test(h)?'vtt':'srt';return sobe(new Blob([b]),nome+' extra '+(i+1)+'.'+ext,ext==='vtt'?'text/vtt':'application/x-subrip').then(function(u){o.legendas.push({nome:x.lang||x.label||'Legenda',url:u})})}).catch(function(){falhas.push(x.lang||'legenda do addon')})})});
+      return ch;
+    });
+  }).then(function(){return acvInsertFrom(o,nome+'.mp4',serie)}).then(function(t){
+    urlBusy=false;$('aGo').disabled=false;$('aFromGo').disabled=false;
+    prog('✓ “'+t+'” está no acervo · '+(o.audios.length||1)+' áudio(s), '+o.legendas.length+' legenda(s)'+(falhas.length?' · FALHOU: '+falhas.join(', '):''),1);acvFetch();toast('Guardado no acervo ✦');
+  }).catch(function(e){urlBusy=false;$('aGo').disabled=false;$('aFromGo').disabled=false;$('aUpW').classList.add('hide');$('aErr').textContent='Não consegui guardar: '+(e.message||e)});
+}
 function tempFim(){
   var id=/^acervo:/.test(curUrl)?curUrl.slice(7):'',it=id&&acvById(id);
   if(!it||!acvUser||it.owner!==acvUser.id||tempLe().indexOf(it.url_leg)<0)return;
@@ -4083,6 +4113,7 @@ $('aFromGo').onclick=function(){
   if(!/^https?:\/\//i.test(raw)){$('aErr').textContent='O link precisa começar com https://';return}
   if(urlBusy||upXhr||dirBusy){toast('Espere o envio atual terminar.');return}
   if(!acvUser){acvAfter=function(){$('acvAdd').click()};$('logM').classList.remove('hide');return}
+  if(/\.m3u8/i.test(raw)){var tp=tempProx;tempProx=false;guardaHls(raw,null,[],tp);return}
   var url=normLink(raw),serie=$('aSer').value.trim()||null,st=null,d=null,temp=tempProx;tempProx=false;
   urlBusy=true;$('aGo').disabled=true;$('aFromGo').disabled=true;$('aUpW').classList.remove('hide');$('aUpL').textContent='';
   var prog=function(t,p){$('aUpT').textContent=t;if(p!=null)$('aUpB').style.width=(p*100).toFixed(1)+'%'};
@@ -6838,7 +6869,7 @@ function opcoes(a,type,id,box,titulo){marcaAnime(type,id);box.textContent='Procu
  var barra=el('div'),lista=el('div');barra.style.cssText='display:flex;gap:6px;overflow-x:auto;padding:6px 0';var barra2=el('div');barra2.style.cssText=barra.style.cssText;box.appendChild(barra);box.appendChild(barra2);box.appendChild(lista);
  function mostra(f){fonteSel=f;barra.textContent='';[''].concat(nomes).forEach(function(nm){var c=el('button',nm===f?'btn-gold sm':'ghost sm',nm||'Todas');c.type='button';c.style.cssText='flex:none;width:auto';c.onclick=function(){mostra(nm)};barra.appendChild(c)});
  barra2.textContent='';[['multi','🎧 Multi áudio'],['rapida','⚡ Carrega melhor'],['baixa','⬇ Baixáveis']].forEach(function(p){var c=el('button',p[0]===ordemSel?'btn-gold sm':'ghost sm',p[1]);c.type='button';c.style.cssText='flex:none;width:auto';c.onclick=function(){ordemSel=p[0];try{localStorage.setItem('sala-ordem-fontes',p[0])}catch(e){}mostra(fonteSel)};barra2.appendChild(c)});
- lista.textContent='';var baixavel=function(o){var u=o.s.url;return /^https?:/i.test(u||'')&&!/\.m3u8|127\.0\.0\.1|localhost/i.test(u)};var guarda=function(o){var u=o.s.url;if(!baixavel(o))return;var g2=el('button','ghost sm','⬇ Guardar para assistir depois');g2.type='button';g2.onclick=function(){fechaObra();window.stGuardar(u,titulo)};lista.appendChild(g2)};var ord=ordena(todas.filter(function(o){return (!f||nomeAddon(o.a)===f)&&(ordemSel!=='baixa'||baixavel(o))}));if(!ord.length&&ordemSel==='baixa')lista.appendChild(el('div','hint','Nenhuma fonte baixável aqui: só torrent/magnet ou HLS. Tente outro addon ou volte para outra aba.'));aquece(ord[0]);ord.forEach(function(o,n){var b=el('button','ghost sm st-op',(n===0&&ord.length>1&&ordemSel==='rapida'?'⚡ Provável mais rápida\n':'')+'▶ '+nomeAddon(o.a)+' · '+((o.s.name||'')+'\n'+(o.s.title||o.s.description||'')).replace(/mico.?le[aã]o( dublado)?/gi,'Acervo Digital'));b.type='button';b.onclick=function(){reserva=ord.slice(n+1).map(function(y){return {s:y.s,t:titulo}}).filter(function(y){return y.s.url||y.s.infoHash}).slice(0,4);play(o.s,titulo)};lista.appendChild(b);guarda(o)})}
+ lista.textContent='';var baixavel=function(o){var u=o.s.url;return /^https?:/i.test(u||'')&&!/127\.0\.0\.1|localhost/i.test(u)};var guarda=function(o){var u=o.s.url;if(!baixavel(o))return;var g2=el('button','ghost sm','⬇ Guardar para assistir depois');g2.type='button';g2.onclick=function(){fechaObra();var bh=o.s.behaviorHints||{};window.stGuardar(u,titulo,bh.proxyHeaders&&bh.proxyHeaders.request,o.s.subtitles)};lista.appendChild(g2)};var ord=ordena(todas.filter(function(o){return (!f||nomeAddon(o.a)===f)&&(ordemSel!=='baixa'||baixavel(o))}));if(!ord.length&&ordemSel==='baixa')lista.appendChild(el('div','hint','Nenhuma fonte baixável aqui: só torrent/magnet. Tente outro addon ou volte para outra aba.'));aquece(ord[0]);ord.forEach(function(o,n){var b=el('button','ghost sm st-op',(n===0&&ord.length>1&&ordemSel==='rapida'?'⚡ Provável mais rápida\n':'')+'▶ '+nomeAddon(o.a)+' · '+((o.s.name||'')+'\n'+(o.s.title||o.s.description||'')).replace(/mico.?le[aã]o( dublado)?/gi,'Acervo Digital'));b.type='button';b.onclick=function(){reserva=ord.slice(n+1).map(function(y){return {s:y.s,t:titulo}}).filter(function(y){return y.s.url||y.s.infoHash}).slice(0,4);play(o.s,titulo)};lista.appendChild(b);guarda(o)})}
  mostra(nomes.indexOf(fonteSel)>-1?fonteSel:'')})}
 /* cor da obra: tirada da capa; se a imagem não permitir leitura, deriva do nome */
 function cores(nome,url,cb){var h=0;for(var i=0;i<nome.length;i++)h=(h*31+nome.charCodeAt(i))%360;cb(h,(h+60)%360);if(!url)return;
