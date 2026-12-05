@@ -1104,6 +1104,8 @@ function makeFile(url,host){
     else v.removeAttribute('crossorigin');
   }
 
+  var audSel=null;
+  function chaveAud(t){return t?(t.lang||'')+'|'+(t.name||''):''}
   function setupHlsAudio(){
     if(!hl||o.destroyed)return;
     var tracks=hl.audioTracks||[];
@@ -1116,7 +1118,7 @@ function makeFile(url,host){
         b.type='button';
         b.onclick=function(){
           if(!hl)return;
-          hl.audioTrack=idx;
+          hl.audioTrack=idx;audSel=chaveAud(tracks[idx]);
           [].forEach.call(box.children,function(c){c.className='ghost sm'});
           b.className='btn-gold sm';
         };
@@ -1132,6 +1134,8 @@ function makeFile(url,host){
       }
       return false;
     });
+    if(audSel!==null){for(var q=0;q<tracks.length;q++)if(chaveAud(tracks[q])===audSel){autoIdx=q;break}}
+    else audSel=chaveAud(tracks[autoIdx>=0?autoIdx:hl.audioTrack]);
     if(autoIdx>=0&&hl.audioTrack!==autoIdx){
       hl.audioTrack=autoIdx;
       if(box&&box.children[autoIdx]){
@@ -1145,14 +1149,14 @@ function makeFile(url,host){
       else if(origIdx<0)origIdx=j;
     }
     if(dubIdx>=0&&origIdx>=0){
-      var noDub=(hl.audioTrack===dubIdx);
+      var noDub=(autoIdx>=0?autoIdx:hl.audioTrack)===dubIdx;
       var rotB=function(){$('bLang').innerHTML=DV.icon('headphones')+'<span>'+(noDub?'Dublado':'Legendado')+'</span>';$('bLang').title='Trocar o áudio (só para você)'};
       setAlt(true);rotB();hlsTroca=true;
       window.mgTroca=function(){
         if(!hl)return;
         noDub=!noDub;
         var alvo=noDub?dubIdx:origIdx;
-        hl.audioTrack=alvo;
+        hl.audioTrack=alvo;audSel=chaveAud(tracks[alvo]);
         if(box&&box.children[alvo])[].forEach.call(box.children,function(c,i){c.className=i===alvo?'btn-gold sm':'ghost sm'});
         rotB();
       };
@@ -3063,7 +3067,7 @@ function parseSubs(txt,name){
     lines.forEach(function(l){
       if(l.indexOf('Dialogue:')!==0)return;
       var f=l.slice(9).split(',');if(f.length<10)return;
-      var t=cleanTxt(f.slice(9).join(','));if(t)out.push([tsec(f[1]),tsec(f[2]),t]);
+      var bruto=f.slice(9).join(',');if(/\{[^}]*\\(pos|move|org|clip)\(/.test(bruto))return;var t=cleanTxt(bruto);if(t)out.push([tsec(f[1]),tsec(f[2]),t]);
     });
     out.sort(function(a,b){return a[0]-b[0]});return out;
   }
@@ -6718,6 +6722,7 @@ function card(a,type,it){var b=el('button','st-card');b.type='button';
  b.onclick=function(){detalhe(a,type,it)};secao(type).appendChild(b);
  if(type!=='series'){var n=ger;fila.push(function(){if(n!==ger)return Promise.resolve();return info(a,type,it.id).then(function(i){c.r=Object.assign({},base,i.r);selos(tg,c.r,true);filtra()})});roda()}
  filtra()}
+function multi(s){var t=[s.name,s.title,s.description,s.behaviorHints&&s.behaviorHints.filename].join(' ');return (/multi[ ._-]?(audio|[aá]udio)|dual[ ._-]?([aá]udio)?\b/i.test(t)?2:0)+(/multi[ ._-]?(subs?\b|subtitles?|legendas?)/i.test(t)?2:0)+(/\bmulti\b/i.test(t)?1:0)}
 function nota(s){var t=[s.name,s.title,s.description,s.url,s.behaviorHints&&s.behaviorHints.filename].join(' '),m=t.match(/(?:👤|seeds?:?|seeders?:?)\s*(\d+)/i),seeds=m?+m[1]:null,gb=+((t.match(/([\d.]+)\s*GB/i)||[])[1]||0);
  var n=(s.url?10000:0)+(seeds===null?0:seeds?Math.min(seeds,200)*10:-40000);
  if(gb)n-=gb<=4?gb*100:400+(gb-4)*500;
@@ -6735,7 +6740,7 @@ var fonteSel='';
 function opcoes(a,type,id,box,titulo){marcaAnime(type,id);box.textContent='Procurando fontes…';info(a,type,id).then(function(i){box.textContent='';
  if(i.osub)box.appendChild(el('div','hint','Há legenda em português no OpenSubtitles (pode não estar sincronizada com todas as fontes).'));
  if(!i.op.length)box.appendChild(el('div','hint',i.falhou?'O addon não respondeu. Feche e tente de novo.':'Nenhuma fonte encontrada.'));
- var todas=i.op.slice().sort(function(x,y){return nota(y.s)-nota(x.s)});if(!todas.length)return;
+ var todas=i.op.slice().sort(function(x,y){return multi(y.s)-multi(x.s)||nota(y.s)-nota(x.s)});if(!todas.length)return;
  var nomes=todas.map(function(o){return nomeAddon(o.a)}).filter(function(v,k,v2){return v2.indexOf(v)===k}).sort();
  var barra=el('div'),lista=el('div');barra.style.cssText='display:flex;gap:6px;overflow-x:auto;padding:6px 0';box.appendChild(barra);box.appendChild(lista);
  function mostra(f){fonteSel=f;barra.textContent='';[''].concat(nomes).forEach(function(nm){var c=el('button',nm===f?'btn-gold sm':'ghost sm',nm||'Todas');c.type='button';c.style.cssText='flex:none;width:auto';c.onclick=function(){mostra(nm)};barra.appendChild(c)});
