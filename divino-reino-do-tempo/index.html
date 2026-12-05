@@ -739,8 +739,10 @@ html.mob #mgGate{display:none!important}
           </div>
           <div class="pane hide" id="pDub">
             <div class="amed">
-              <div class="amed-h"><b>✦ Dublagem</b><button type="button" class="ghost sm" id="autoDubBtn" data-i="search">Buscar dublagem</button></div>
-              <div class="amed-dub" id="autoDubSt"><span class="hint">Coloque um vídeo e toque em “Buscar dublagem” pra ver se a obra tem dublagem em português do Brasil e se existe uma versão dublada no acervo.</span></div>
+              <div class="amed-h"><b>✦ Buscar dublagem (1º PT · 2º JA · 3º EN)</b><button type="button" class="ghost sm" id="autoDubBtn" data-i="search">Buscar dublagem</button></div>
+              <div class="amed-q"><input id="autoDubQ" type="text" placeholder="Nome da obra / episódio (ex.: Black Clover S02E06)"><button type="button" class="ghost sm" id="autoDubGo" data-i="search">Buscar</button></div>
+              <div class="amed-dub" id="autoDubSt"><span class="hint">Coloque um vídeo ou pesquise acima: o site procura faixas e fontes dubladas seguindo a ordem <b>1º Português → 2º Japonês → 3º Inglês</b>.</span></div>
+              <div class="amed-l" id="autoDubList"></div>
             </div>
             <div class="filebar hide" id="audRow"><label class="inl" for="audPick">Áudio (só seu)</label><select id="audPick" title="Idioma do áudio (só para você)"></select></div>
             <div class="filebar"><button class="ghost sm" id="dubAltBtn" data-i="upload">Carregar áudio dublado separado (do PC)</button></div>
@@ -5309,85 +5311,291 @@ DV.on('cfg',function(k){if(k==='xray')xrayUpd()});
     });
   }
 
-  /* busca se existe dublagem PT-BR em múltiplas fontes (Acervo + AniList + MAL/Jikan + Dublapédia + Wikipedia PT) */
-  function buscarDublagemWeb(o,inf){
-    var res={noVideo:!!altAvail,noAcervo:null,vozesPt:0,dublapedia:null,wiki:null};
-    /* 1) Checa se existe versão dublada desse mesmo episódio no acervo da sala */
-    if(o&&acv&&acv.length){
-      var ko=normO(o.obra);
-      res.noAcervo=acv.filter(function(a){
-        if(!a||(cur&&cur.acv&&a.id===cur.acv.id))return false;
-        var oa=obraDe(a);
-        if(normO(oa.obra)!==ko)return false;
-        if(o.ep!=null&&oa.ep!=null&&String(oa.ep)!==String(o.ep))return false;
-        return !!(a.url_dub||a.aud_dub||(a.audios&&a.audios.length>1)||/dublado|\bdub\b/i.test(a.titulo||''));
-      })[0]||null;
+  /* Ordem de preferência das dublagens/áudios: 1º Português (pt), 2º Japonês (ja), 3º Inglês (en) */
+  var DUB_PREF=['pt','ja','en'];
+  var DUB_INFO={
+    pt:{nome:'🇧🇷 Português (BR)',rank:300,tag:'1º · PT-BR'},
+    ja:{nome:'🇯🇵 Japonês',rank:200,tag:'2º · JA'},
+    en:{nome:'🇺🇸 Inglês',rank:100,tag:'3º · EN'}
+  };
+  function dubLangKey(x){
+    var c=idiCod(x);
+    return (c==='pt'||c==='ja'||c==='en')?c:'';
+  }
+  function dubScore(langKey){
+    return DUB_INFO[langKey]?DUB_INFO[langKey].rank:10;
+  }
+
+  /* Procura dublagens e fontes de áudio do que está transmitindo na ordem: 1º Português, 2º Japonês, 3º Inglês */
+  function buscarDublagemWeb(o,inf,customQ){
+    var baseObra=customQ?String(customQ).replace(/\bS\d+\s*E\d+\b|\bE[Pp]?\.?\s*\d+\b/gi,' ').trim():((o&&o.obra)||(inf&&inf.nome)||'');
+    var parsedQ=customQ?parseObra(customQ):null;
+    var epAlvo=(parsedQ&&parsedQ.ep!=null)?parsedQ.ep:(o&&o.ep!=null?o.ep:null);
+    var tempAlvo=(parsedQ&&parsedQ.temp!=null)?parsedQ.temp:(o&&o.temp!=null?o.temp:null);
+    var qBusca=(customQ||(baseObra+(tempAlvo?' S'+(tempAlvo<10?'0':'')+tempAlvo:'')+(epAlvo!=null?' E'+(epAlvo<10?'0':'')+epAlvo:''))).trim();
+
+    var opcoes=[]; /* cada item: {lang, titulo, desc, fonte, score, action, url} */
+    var seenKeys={};
+    function pushOp(op){
+      if(!op||!op.lang)return;
+      var k=op.lang+'|'+op.fonte+'|'+op.titulo;
+      if(seenKeys[k])return;
+      seenKeys[k]=1;
+      op.score=dubScore(op.lang)+(op.bonus||0);
+      opcoes.push(op);
     }
-    var q=(inf&&inf.nome)||(o&&o.obra)||'';
-    if(!q)return Promise.resolve(res);
 
-    var pElenco=inf?elencoDe(inf).then(function(E){
-      if(!E||!E.anime)return 0;
-      return elencoIdioma(inf,E,'pt').then(function(E2){
-        return (E2&&E2.lista||[]).filter(function(c){return c.vas&&c.vas.pt}).length;
+    /* 1) Faixas de áudio embutidas no vídeo atual (Acervo / MKV / HTML5 audioTracks) */
+    if(cur&&cur.acv){
+      acvAudList(cur.acv).forEach(function(a){
+        var lk=dubLangKey(a.lang)||dubLangKey(a.nome)||dubLangKey(a.key);
+        if(!lk)return;
+        pushOp({
+          lang:lk,
+          titulo:DUB_INFO[lk].nome+' · '+a.nome,
+          desc:'Faixa já embutida neste vídeo do acervo — troca instantânea só para você.',
+          fonte:'No vídeo atual',
+          bonus:90,
+          action:function(){
+            audPref=a.key;lsSet('sala-audpref',audPref);
+            lang=a.key==='dub'?'dub':'leg';lsSet('sala-lang',lang);updLang();
+            if(a.sep&&cur.setAud)cur.setAud(a.url);else if(cur.swap)cur.swap(a.url);
+            renderAudPick();
+            toast('Áudio ativado: '+DUB_INFO[lk].nome+' ✦',2500);
+          }
+        });
       });
-    }).catch(function(){return 0}):Promise.resolve(0);
+    }
+    if(hosting&&lastMain){
+      var lkOrig=dubLangKey(origIdioma);
+      var lkDub=dubLangKey(dubIdioma);
+      if(lkOrig){
+        pushOp({
+          lang:lkOrig,
+          titulo:DUB_INFO[lkOrig].nome+' · Faixa original do arquivo',
+          desc:'Disponível no arquivo transmitido do seu PC.',
+          fonte:'No vídeo atual',
+          bonus:85,
+          action:function(){
+            if(audSob&&!altAvail){extrairAudioSob();return}
+            lang='leg';lsSet('sala-lang',lang);updLang();applyAudioMode();
+            toast('Áudio original ('+DUB_INFO[lkOrig].nome+') selecionado.',2200);
+          }
+        });
+      }
+      if(lkDub&&(altAvail||audSob)){
+        pushOp({
+          lang:lkDub,
+          titulo:DUB_INFO[lkDub].nome+' · Faixa dublada do arquivo',
+          desc:altAvail?'Pronta para alternar sem interromper a sala.':'Clique para separar e ativar a faixa dublada deste MKV.',
+          fonte:'No vídeo atual',
+          bonus:88,
+          action:function(){
+            if(audSob&&!altAvail){extrairAudioSob();return}
+            lang='dub';lsSet('sala-lang',lang);updLang();applyAudioMode();
+            toast('Dublagem ('+DUB_INFO[lkDub].nome+') ativada ✦',2200);
+          }
+        });
+      }
+    }
+    if(cur&&cur.el&&cur.el.audioTracks&&cur.el.audioTracks.length>1){
+      for(var ai=0;ai<cur.el.audioTracks.length;ai++){
+        (function(idx,tr){
+          var lk=dubLangKey(tr.language)||dubLangKey(tr.label);
+          if(!lk)return;
+          pushOp({
+            lang:lk,
+            titulo:DUB_INFO[lk].nome+' · '+(tr.label||tr.language||('Faixa '+(idx+1))),
+            desc:'Faixa nativa do player.',
+            fonte:'No vídeo atual',
+            bonus:85,
+            action:function(){
+              for(var j=0;j<cur.el.audioTracks.length;j++)cur.el.audioTracks[j].enabled=(j===idx);
+              toast('Áudio trocado para '+DUB_INFO[lk].nome,2200);
+            }
+          });
+        })(ai,cur.el.audioTracks[ai]);
+      }
+    }
 
+    /* 2) Outras versões do mesmo episódio no Acervo da sala */
+    if(baseObra&&acv&&acv.length){
+      var ko=normO(baseObra);
+      acv.forEach(function(a){
+        if(!a)return;
+        var oa=obraDe(a);
+        if(normO(oa.obra)!==ko)return;
+        if(epAlvo!=null&&oa.ep!=null&&String(oa.ep)!==String(epAlvo))return;
+        var hasDub=!!(a.url_dub||a.aud_dub||(a.audios&&a.audios.length>1)||/dublado|\bdub\b/i.test(a.titulo||''));
+        if(hasDub&&!(cur&&cur.acv&&a.id===cur.acv.id)){
+          pushOp({
+            lang:'pt',
+            titulo:'🇧🇷 Português (BR) · '+acvName(a),
+            desc:'Versão dublada disponível no acervo da sala.',
+            fonte:'Acervo',
+            bonus:70,
+            action:function(){loadVideo('acervo:'+a.id,false)}
+          });
+        }
+        (a.audios||[]).forEach(function(au){
+          var lk=dubLangKey(au.lang)||dubLangKey(au.nome)||dubLangKey(au.key);
+          if(!lk)return;
+          pushOp({
+            lang:lk,
+            titulo:DUB_INFO[lk].nome+' · '+acvName(a)+' ('+au.nome+')',
+            desc:'Faixa de áudio encontrada no acervo da sala.',
+            fonte:'Acervo',
+            bonus:65,
+            action:function(){
+              audPref=au.key;lsSet('sala-audpref',audPref);
+              lang=au.key==='dub'?'dub':'leg';lsSet('sala-lang',lang);
+              loadVideo('acervo:'+a.id,false);
+            }
+          });
+        });
+      });
+    }
+
+    var q=baseObra||(inf&&inf.nome)||'';
+    if(!q){
+      opcoes.sort(function(a,b){return b.score-a.score});
+      return Promise.resolve({opcoes:opcoes,qBusca:qBusca});
+    }
+
+    /* 3) Catálogo de dubladores por idioma no AniList + MyAnimeList (PT-BR, JA, EN) */
+    var pElenco=inf?elencoDe(inf).then(function(E){
+      if(!E)return;
+      if(!E.anime){
+        pushOp({
+          lang:'en',
+          titulo:'🇺🇸 Inglês / Original · '+(inf.nome||q),
+          desc:'Elenco original registrado no TVmaze.',
+          fonte:'TVmaze',
+          bonus:20
+        });
+        return;
+      }
+      return Promise.all(DUB_PREF.map(function(lk){return elencoIdioma(inf,E,lk)})).then(function(){
+        DUB_PREF.forEach(function(lk){
+          var cnt=(E.lista||[]).filter(function(c){return c.vas&&c.vas[lk]}).length;
+          if(cnt>0){
+            pushOp({
+              lang:lk,
+              titulo:DUB_INFO[lk].nome+' · '+cnt+' dublador(es) confirmados',
+              desc:'Dublagem oficial catalogada no AniList / MyAnimeList.',
+              fonte:'AniList / MAL',
+              bonus:30+Math.min(20,cnt)
+            });
+          }
+        });
+      });
+    }).catch(function(){}):Promise.resolve();
+
+    /* 4) Dublapédia PT-BR (confirma estúdio, elenco e existência da dublagem brasileira) */
     var pDubla=fetch('https://dublagem.fandom.com/api.php?action=query&list=search&srsearch='+encodeURIComponent(q)+'&srlimit=4&format=json&origin=*')
       .then(function(r){return r.ok?r.json():null})
       .then(function(d){
-        var list=(d&&d.query&&d.query.search)||[];
-        var alvo=normO(q);
+        var list=(d&&d.query&&d.query.search)||[],alvo=normO(q);
         var hit=list.filter(function(x){var n=normO(x.title);return n===alvo||n.indexOf(alvo)===0||alvo.indexOf(n)===0})[0];
-        if(!hit)return null;
+        if(!hit)return;
+        var u='https://dublagem.fandom.com/wiki/'+encodeURIComponent(hit.title.replace(/ /g,'_'));
         return fetch('https://dublagem.fandom.com/api.php?action=query&prop=extracts&exintro=1&explaintext=1&titles='+encodeURIComponent(hit.title)+'&format=json&origin=*')
           .then(function(r){return r.ok?r.json():null})
           .then(function(d2){
             var pgs=(d2&&d2.query&&d2.query.pages)||{},pk=Object.keys(pgs)[0],pg=pk&&pgs[pk];
-            return {title:hit.title,url:'https://dublagem.fandom.com/wiki/'+encodeURIComponent(hit.title.replace(/ /g,'_')),resumo:String(pg&&pg.extract||'').trim().slice(0,220)};
-          }).catch(function(){return {title:hit.title,url:'https://dublagem.fandom.com/wiki/'+encodeURIComponent(hit.title.replace(/ /g,'_')),resumo:''}});
-      }).catch(function(){return null});
+            var resTxt=String(pg&&pg.extract||'').trim().slice(0,220);
+            pushOp({
+              lang:'pt',
+              titulo:'🇧🇷 Português (BR) · '+hit.title+' (Dublapédia)',
+              desc:resTxt||'Ficha oficial da dublagem brasileira catalogada na Dublapédia.',
+              fonte:'Dublapédia',
+              bonus:45,
+              url:u
+            });
+          }).catch(function(){
+            pushOp({
+              lang:'pt',
+              titulo:'🇧🇷 Português (BR) · '+hit.title+' (Dublapédia)',
+              desc:'Ficha oficial da dublagem brasileira catalogada na Dublapédia.',
+              fonte:'Dublapédia',
+              bonus:45,
+              url:u
+            });
+          });
+      }).catch(function(){});
 
-    var pWiki=fetch('https://pt.wikipedia.org/w/api.php?action=query&list=search&srsearch='+encodeURIComponent(q+' dublagem')+'&srlimit=3&format=json&origin=*')
-      .then(function(r){return r.ok?r.json():null})
-      .then(function(d){
-        var list=(d&&d.query&&d.query.search)||[],alvo=normO(q);
-        var hit=list.filter(function(x){var n=normO(x.title);return n.indexOf(alvo)===0||alvo.indexOf(n)===0})[0];
-        return hit?{title:hit.title,url:'https://pt.wikipedia.org/wiki/'+encodeURIComponent(hit.title.replace(/ /g,'_'))}:null;
-      }).catch(function(){return null});
+    /* 5) Busca na web de fontes/torrents dublados na ordem: 1º Português, 2º Japonês, 3º Inglês */
+    var termosWeb=[
+      {lang:'pt',suf:'dublado pt br',lbl:'Buscar episódio dublado em Português (PT-BR)'},
+      {lang:'ja',suf:'dual audio japanese',lbl:'Buscar episódio com áudio original em Japonês (JA)'},
+      {lang:'en',suf:'english dub',lbl:'Buscar episódio dublado em Inglês (EN)'}
+    ];
+    termosWeb.forEach(function(tw){
+      var fullQ=(qBusca+' '+tw.suf).trim();
+      pushOp({
+        lang:tw.lang,
+        titulo:DUB_INFO[tw.lang].nome+' · '+tw.lbl,
+        desc:'Pesquisa direta para “'+fullQ+'”',
+        fonte:'Busca Web',
+        bonus:0,
+        url:'https://www.google.com/search?q='+encodeURIComponent(fullQ)
+      });
+    });
 
-    return Promise.all([pElenco,pDubla,pWiki]).then(function(rs){
-      res.vozesPt=rs[0]||0;res.dublapedia=rs[1];res.wiki=rs[2];
-      return res;
+    return Promise.all([pElenco,pDubla]).then(function(){
+      opcoes.sort(function(a,b){return b.score-a.score});
+      return {opcoes:opcoes,qBusca:qBusca};
     });
   }
 
   function renderAutoDub(d,o){
-    var box=$('autoDubSt');if(!box)return;
-    var tem=d&&(d.noVideo||d.noAcervo||d.vozesPt>0||d.dublapedia);
-    box.className='amed-dub'+(tem?' ok':'');
-    var linhas=[],acts=[];
-    if(d.noVideo){
-      linhas.push('<b>🎙 Dublagem disponível neste vídeo!</b> Use o botão <b>Dublado/Legendado</b> no player.');
-    }else if(d.noAcervo){
-      linhas.push('<b>🎙 Achei este episódio dublado no acervo da sala:</b> '+DV.esc(acvName(d.noAcervo)));
-      acts.push('<button type="button" class="sm btn-gold" id="autoDubAcv">Carregar versão dublada</button>');
-    }else if(d.dublapedia||d.vozesPt>0){
-      var det=[];
-      if(d.vozesPt>0)det.push(d.vozesPt+' dubladores BR registrados no AniList/MAL');
-      if(d.dublapedia)det.push('ficha na Dublapédia PT-BR');
-      linhas.push('<b>🎙 Existe dublagem em Português (BR) para esta obra!</b> <span style="color:var(--muted)">('+det.join(' · ')+')</span>');
-      if(d.dublapedia&&d.dublapedia.resumo)linhas.push('<small style="color:var(--soft)">'+DV.esc(d.dublapedia.resumo)+'</small>');
-      linhas.push('<small style="color:var(--muted)">Este arquivo de vídeo está sem a faixa dublada. Se você tiver o áudio dublado separado, carregue em <b>Do meu PC → Áudio dublado separado</b>.</small>');
+    var box=$('autoDubSt'),listEl=$('autoDubList');
+    if(!box)return;
+    var ops=(d&&d.opcoes)||[];
+    var prontas=ops.filter(function(x){return typeof x.action==='function'});
+    var temPt=ops.some(function(x){return x.lang==='pt'&&x.fonte!=='Busca Web'});
+    var temJa=ops.some(function(x){return x.lang==='ja'&&x.fonte!=='Busca Web'});
+    var temEn=ops.some(function(x){return x.lang==='en'&&x.fonte!=='Busca Web'});
+
+    box.className='amed-dub'+(prontas.length||temPt||temJa||temEn?' ok':'');
+    var resumo=[];
+    if(prontas.length){
+      var melhor=prontas[0];
+      resumo.push('<b>✦ Melhor áudio pronto encontrado: '+DV.esc(DUB_INFO[melhor.lang].nome)+'</b> ('+DV.esc(melhor.fonte)+')');
     }else{
-      linhas.push('<b>🎙 Dublagem PT-BR:</b> não encontrei registro de dublagem brasileira para esta obra nas fontes consultadas.');
+      var disp=[];
+      if(temPt)disp.push('1º Português (BR)');
+      if(temJa)disp.push('2º Japonês');
+      if(temEn)disp.push('3º Inglês');
+      if(disp.length){
+        resumo.push('<b>✦ Dublagens catalogadas para esta obra:</b> '+disp.join(' · '));
+        resumo.push('<small style="color:var(--muted)">Este vídeo não possui a faixa de áudio embutida. Use uma das buscas abaixo ou carregue o áudio separado do PC.</small>');
+      }else{
+        resumo.push('<b>🎙 Busca concluída</b> — nenhuma faixa embutida detectada. Use os links ordenados abaixo (1º PT → 2º JA → 3º EN):');
+      }
     }
-    var qBusca=(o&&o.obra||'')+(o&&o.ep!=null?' episodio '+o.ep:'')+' dublado pt br';
-    if(d.dublapedia)acts.push('<a class="ghost" href="'+DV.esc(d.dublapedia.url)+'" target="_blank" rel="noopener">Ver na Dublapédia</a>');
-    if(!d.noVideo&&qBusca.trim())acts.push('<a class="ghost" href="https://www.google.com/search?q='+encodeURIComponent(qBusca.trim())+'" target="_blank" rel="noopener">Procurar dublado na web</a>');
-    box.innerHTML=linhas.join('')+(acts.length?'<div class="amed-acts">'+acts.join('')+'</div>':'');
-    var bAcv=$('autoDubAcv');
-    if(bAcv&&d.noAcervo)bAcv.onclick=function(){loadVideo('acervo:'+d.noAcervo.id,false)};
+    box.innerHTML=resumo.join('');
+
+    if(!listEl)return;
+    listEl.textContent='';
+    ops.forEach(function(op){
+      var info=DUB_INFO[op.lang]||{nome:op.lang,tag:op.lang.toUpperCase()};
+      var isReady=typeof op.action==='function';
+      var row=el('div','amed-it'+(isReady?' on':''));
+      var tagCls=op.lang==='pt'?' pt':op.lang==='ja'?' ex':' ass';
+      row.innerHTML='<div class="amed-m"><b title="'+DV.esc(op.titulo)+'">'+DV.esc(op.titulo)+'</b><small><span class="amed-tag'+tagCls+'">'+DV.esc(info.tag)+'</span><span>'+DV.esc(op.fonte)+'</span>'+(op.desc?'<span>· '+DV.esc(op.desc)+'</span>':'')+'</small></div><div class="amed-b"></div>';
+      var bb=row.querySelector('.amed-b');
+      if(isReady){
+        var btn=el('button','sm btn-gold','Ativar');btn.type='button';
+        btn.onclick=function(){op.action()};
+        bb.appendChild(btn);
+      }else if(op.url){
+        var a=el('a','ghost','Abrir');a.href=op.url;a.target='_blank';a.rel='noopener';
+        a.style.cssText='display:inline-flex;align-items:center;padding:5px 10px;border-radius:9px;background:rgba(255,255,255,.07);border:1px solid var(--panel-b);color:var(--soft);font-size:12px;font-weight:600;text-decoration:none';
+        bb.appendChild(a);
+      }
+      listEl.appendChild(row);
+    });
   }
 
   function renderAutoSubList(){
@@ -5417,21 +5625,27 @@ DV.on('cfg',function(k){if(k==='xray')xrayUpd()});
   var autoModo='';
   function rodarBuscaAuto(manual,customQ,modo){
     if(modo!==undefined)autoModo=modo||'';modo=autoModo;var querSub=modo!=='dub',querDub=modo!=='sub';
-    if(!cur){if(manual)toast('Coloque um vídeo primeiro.');return}
+    if(!cur&&!customQ){if(manual)toast('Coloque um vídeo primeiro ou digite o nome na busca.');return}
     var o=xrayObra();
     var raw=(cur.acv&&cur.acv.titulo)||(hosting&&lastMain&&lastMain.name)||nowName()||'';
     if(!o&&!customQ){if(manual)toast('Esse vídeo não tem título identificável. Digite o nome na busca.');return}
     var g=++autoGen;autoBusy=true;
     var box=$('autoMedBox');if(box&&querSub)box.classList.remove('hide');
 
-    if(querSub&&!customQ&&$('autoSubQ'))$('autoSubQ').value=o?(o.obra+(o.temp?' S'+(o.temp<10?'0':'')+o.temp:'')+(o.ep!=null?' E'+(o.ep<10?'0':'')+o.ep:'')):raw;
-    if(querDub)$('autoDubSt').innerHTML='<span class="hint">🎙 Procurando dublagem PT-BR no acervo, AniList, MyAnimeList e Dublapédia…</span>';
+    var defQ=o?(o.obra+(o.temp?' S'+(o.temp<10?'0':'')+o.temp:'')+(o.ep!=null?' E'+(o.ep<10?'0':'')+o.ep:'')):raw;
+    if(querSub&&!customQ&&$('autoSubQ'))$('autoSubQ').value=defQ;
+    if(querDub&&!customQ&&$('autoDubQ'))$('autoDubQ').value=defQ;
+    if(querDub){
+      $('autoDubSt').innerHTML='<span class="hint">🎙 Procurando dublagem na ordem: <b>1º Português → 2º Japonês → 3º Inglês</b>…</span>';
+      if($('autoDubList'))$('autoDubList').textContent='';
+    }
     if(querSub)$('autoSubSt').textContent='🔎 Procurando legendas em todos os cantos (hash exato, OpenSubtitles, Stremio)…';
     if(querSub)$('autoSubList').textContent='';
 
-    (o?obraInfo(o.obra,o.temp):Promise.resolve(null)).catch(function(){return null}).then(function(inf){
+    var oBusca=customQ?parseObra(customQ):o;
+    (oBusca?obraInfo(oBusca.obra,oBusca.temp):Promise.resolve(null)).catch(function(){return null}).then(function(inf){
       if(g!==autoGen)return;
-      if(querDub)buscarDublagemWeb(o,inf).then(function(d){if(g===autoGen){renderAutoDub(d,o);if(!querSub)autoBusy=false}});
+      if(querDub)buscarDublagemWeb(oBusca,inf,customQ).then(function(d){if(g===autoGen){renderAutoDub(d,oBusca);if(!querSub)autoBusy=false}});
       if(!querSub)return;
       return buscarLegendasWeb(o,inf,raw,customQ).then(function(list){
         if(g!==autoGen)return;
@@ -5454,6 +5668,8 @@ DV.on('cfg',function(k){if(k==='xray')xrayUpd()});
 
   if($('autoSubBtn'))$('autoSubBtn').onclick=function(){rodarBuscaAuto(true,'','sub')};
   if($('autoDubBtn'))$('autoDubBtn').onclick=function(){rodarBuscaAuto(true,'','dub')};
+  if($('autoDubGo'))$('autoDubGo').onclick=function(){var q=$('autoDubQ').value.trim();rodarBuscaAuto(true,q,'dub')};
+  if($('autoDubQ'))$('autoDubQ').addEventListener('keydown',function(e){if(e.key==='Enter')$('autoDubGo').click()});
   if($('dubAltBtn'))$('dubAltBtn').onclick=function(){$('altBtn').click()};
   if($('autoMedRef'))$('autoMedRef').onclick=function(){rodarBuscaAuto(true,'','sub')};
   if($('autoSubGo'))$('autoSubGo').onclick=function(){var q=$('autoSubQ').value.trim();if(q)rodarBuscaAuto(true,q,'sub')};
