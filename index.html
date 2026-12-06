@@ -4185,17 +4185,19 @@ function guardaMagnet(magnetUri,extras,temp){
       var fi=/[?&]x\.idx=(\d+)/.exec(magnetUri);
       var fnM=/[?&]x\.fn=([^&]+)/.exec(magnetUri);
       var fnWant='';if(fnM){try{fnWant=decodeURIComponent(fnM[1]).split(/[\\\/]/).pop().toLowerCase()}catch(e){}}
-      var semSample=vids.filter(function(x){return !/\bsample\b/i.test(x.path||'')});
+      var semSample=vids.filter(function(x){return !/\b(sample|trailer|preview|teaser|ncop|nced|promo)\b/i.test(x.path||'')});
       var pool=semSample.length?semSample:vids;
+      var bySize=function(arr){return arr.slice().sort(function(a,b){return (b.length||0)-(a.length||0)})};
       var chosen=(fi&&vids.filter(function(x){return x.id===+fi[1]+1})[0])||null;
       if(!chosen&&fnWant){
         chosen=vids.filter(function(x){return String(x.path||'').split('/').pop().toLowerCase()===fnWant})[0]||null;
       }
       if(!chosen&&epWant&&pool.length>1){
-        chosen=pool.filter(function(x){return fileEp(String(x.path||'').split('/').pop())===String(+epWant)})[0]||null;
+        var epM=pool.filter(function(x){return fileEp(String(x.path||'').split('/').pop())===String(+epWant)});
+        if(epM.length)chosen=bySize(epM)[0];
       }
       if(!chosen){
-        chosen=pool.length>1&&!epWant?pool.slice().sort(function(a,b){return (b.length||0)-(a.length||0)})[0]:pool[0];
+        chosen=bySize(pool)[0];
       }
       var fname=String(chosen.path||info.name||'video.mp4').split('/').pop();
       var total=chosen.length||0;
@@ -4269,25 +4271,28 @@ function guardaMagnet(magnetUri,extras,temp){
         var mime=/\.mkv$/i.test(fname)?'video/x-matroska':/\.webm$/i.test(fname)?'video/webm':'video/mp4';
         return Promise.all(subJobs).then(function(){return new File(chunks,fname,{type:mime})});
       }).then(function(file){
-        /* verifica se há áudios incompatíveis no navegador (EAC3, AC3, DTS, TrueHD, FLAC...) ou multi-áudio em .mp4/.mkv gigante;
-           se houver, usa o ffmpeg da própria Ponte Magnet (/faixas + /audio) pra converter todos para AAC .m4a antes de soltar o torrent! */
-        var precisaPonte=function(){
-          if(window.MKV&&/\.(mkv|webm)$/i.test(fname)){
-            return MKV.probe(file).then(function(info){
-              var allA=info.tracks.filter(function(t){return t.type===2});
-              if(!allA.length)return false;
-              if(file.size>4*1073741824)return true;
-              return allA.some(function(t){return !MKV.supportedAudio(t.codec)});
-            }).catch(function(){return true});
-          }
-          return Promise.resolve(true);
-        };
-        return precisaPonte().then(function(precisa){
-          if(!precisa)return null;
-          return baixaAudiosPonte(base,hash,chosen.id,fname,prog,ac.signal).catch(function(err){
-            if(ac.signal.aborted)throw err;
-            console.warn('baixaAudiosPonte:',err);
-            return {audios:[],failed:[],err:(err&&err.message)||String(err)};
+        return mediaDur(file,'video').then(function(origDur){
+          if($('aUpL'))$('aUpL').insertAdjacentHTML('beforeend','<div>📥 Baixado: '+esc(fname)+' ('+(file.size/1048576).toFixed(0)+' MB'+(origDur?' · '+fmt(origDur):'')+')</div>');
+          /* verifica se há áudios incompatíveis no navegador (EAC3, AC3, DTS, TrueHD, FLAC...) ou multi-áudio em .mp4/.mkv gigante;
+             se houver, usa o ffmpeg da própria Ponte Magnet (/faixas + /audio) pra converter todos para AAC .m4a antes de soltar o torrent! */
+          var precisaPonte=function(){
+            if(window.MKV&&/\.(mkv|webm)$/i.test(fname)){
+              return MKV.probe(file).then(function(info){
+                var allA=info.tracks.filter(function(t){return t.type===2});
+                if(!allA.length)return false;
+                if(file.size>4*1073741824)return true;
+                return allA.some(function(t){return !MKV.supportedAudio(t.codec)});
+              }).catch(function(){return true});
+            }
+            return Promise.resolve(true);
+          };
+          return precisaPonte().then(function(precisa){
+            if(!precisa)return null;
+            return baixaAudiosPonte(base,hash,chosen.id,fname,prog,ac.signal,origDur).catch(function(err){
+              if(ac.signal.aborted)throw err;
+              console.warn('baixaAudiosPonte:',err);
+              return {audios:[],failed:[],err:(err&&err.message)||String(err)};
+            });
           });
         }).then(function(ponteAud){
           dropTorrent();
@@ -4436,7 +4441,32 @@ function aacFramesToM4a(frames,meta){
   var moov0=mkMoov(0);
   var moov=mkMoov(ftyp.length+moov0.length+8);
   var mdatHdr=cat([u32(8+mdatLen),str('mdat')]);
-  return new Blob([ftyp,moov,mdatHdr].concat(frames),{type:'audio/mp4'});
+  var mdatBody=new Uint8Array(mdatLen),mp=0;
+  for(var j=0;j<n;j++){mdatBody.set(frames[j],mp);mp+=frames[j].length}
+  return new Blob([ftyp,moov,mdatHdr,mdatBody],{type:'audio/mp4'});
+}
+function mediaDur(blob,kind){
+  return new Promise(function(res){
+    var u='',el2=document.createElement(kind==='audio'?'audio':'video'),done=false;
+    function fin(d){if(done)return;done=true;clearTimeout(to);try{el2.removeAttribute('src');el2.load()}catch(e){}if(u)try{URL.revokeObjectURL(u)}catch(e){}res(isFinite(d)&&d>0?d:0)}
+    var to=setTimeout(function(){fin(0)},8000);
+    el2.preload='metadata';el2.muted=true;
+    el2.onloadedmetadata=function(){fin(el2.duration)};
+    el2.onerror=function(){fin(0)};
+    try{u=URL.createObjectURL(blob);el2.src=u}catch(e){fin(0)}
+  });
+}
+function mkvFramesDur(vf){
+  if(!Array.isArray(vf)||vf.length<2)return 0;
+  var minT=Infinity,maxT=0;
+  for(var i=0;i<vf.length;i++){
+    var t=vf[i]&&vf[i].t;
+    if(typeof t==='number'&&isFinite(t)){if(t<minT)minT=t;if(t>maxT)maxT=t}
+  }
+  if(!isFinite(minT)||maxT<=minT)return 0;
+  var d=maxT-minT;
+  if(d>86400*100)d/=1e6;else if(d>86400)d/=1000;
+  return d;
 }
 async function empacotaAudioPonte(parts,initBuf,lastU){
   var total=0;for(var i=0;i<parts.length;i++)total+=parts[i].byteLength||parts[i].length||0;
@@ -4482,7 +4512,7 @@ async function empacotaAudioPonte(parts,initBuf,lastU){
   }
   throw new Error('formato de áudio da ponte não reconhecido (primeiros bytes: '+Array.prototype.slice.call(all,0,8).map(function(b){return b.toString(16)}).join(' ')+')');
 }
-async function baixaHlsAudioPonte(m3u8Url,prog,label,signal){
+async function baixaHlsAudioPonte(m3u8Url,prog,label,signal,expectedDur){
   function chk(){if(signal&&signal.aborted)throw new Error('download cancelado')}
   async function fetchBuf(u,tries,rng){
     for(var t=0;t<tries;t++){
@@ -4516,7 +4546,7 @@ async function baixaHlsAudioPonte(m3u8Url,prog,label,signal){
     }
     await Promise.all([worker(),worker(),worker()]);
   }
-  while(Date.now()-t0<360000){
+  while(Date.now()-t0<720000){
     chk();
     var ab=null;
     try{
@@ -4577,7 +4607,8 @@ async function baixaHlsAudioPonte(m3u8Url,prog,label,signal){
     for(var di=0;di<segOrder.length;di++)if(segOrder[di].st==='done')doneDur+=(segDur[segOrder[di].k]||0);
     prog(label+' — '+(doneDur?fmt(doneDur):segOrder.length+' segs')+(ended?' (montando .m4a…)':' convertendo na Ponte…'),null);
     if(ended)break;
-    if(segOrder.length>0&&Date.now()-lastGrowth>35000){await drain(segOrder.length);break}
+    var stallLim=(expectedDur&&doneDur<expectedDur*0.90)?90000:35000;
+    if(segOrder.length>0&&Date.now()-lastGrowth>stallLim){await drain(segOrder.length);break}
     if(segOrder.length===0&&Date.now()-t0>75000)throw new Error('a Ponte não gerou áudio a tempo');
     await new Promise(function(ok){setTimeout(ok,700)});
   }
@@ -4589,7 +4620,7 @@ async function baixaHlsAudioPonte(m3u8Url,prog,label,signal){
   var lastU=segOrder.length?segOrder[segOrder.length-1].u:curUrl;
   return empacotaAudioPonte(parts,initBuf,lastU);
 }
-async function baixaAudiosPonte(base,hash,idx,fname,prog,signal){
+async function baixaAudiosPonte(base,hash,idx,fname,prog,signal,expectedDur){
   function logUp(html){if($('aUpL'))$('aUpL').insertAdjacentHTML('beforeend',html)}
   prog('Lendo as faixas de áudio na Ponte Magnet…',null);
   var r=await fetchTO(base+'/faixas?link='+encodeURIComponent(hash)+'&index='+idx,{signal:signal},65000);
@@ -4626,9 +4657,11 @@ async function baixaAudiosPonte(base,hash,idx,fname,prog,signal){
       var ad=await ar.json();
       if(!ad||!ad.url)throw new Error((ad&&ad.error)||'sem URL de áudio');
       var m3u8Url=/^https?:\/\//i.test(ad.url)?ad.url:(base+(ad.url.charAt(0)==='/'?'':'/')+ad.url);
-      var res=await baixaHlsAudioPonte(m3u8Url,prog,stepLbl,signal);
+      var res=await baixaHlsAudioPonte(m3u8Url,prog,stepLbl,signal,expectedDur);
+      var audDur=await mediaDur(res.blob,'audio');
       out.push({key:k,lang:f.lang||'',nome:nome.slice(0,40),blob:res.blob,ext:res.ext,type:res.type});
-      logUp('<div>✓ '+esc(nome)+' convertido ('+(res.blob.size/1048576).toFixed(1)+' MB .'+esc(res.ext)+')</div>');
+      var warnCurto=(expectedDur>120&&audDur>0&&audDur<expectedDur*0.5)?' <span style="color:var(--bad,#ff8a8a)">(⚠ curto: '+fmt(audDur)+' de '+fmt(expectedDur)+')</span>':'';
+      logUp('<div>✓ '+esc(nome)+' convertido ('+(res.blob.size/1048576).toFixed(1)+' MB'+(audDur?' · '+fmt(audDur):'')+' .'+esc(res.ext)+')'+warnCurto+'</div>');
     }catch(e){
       if(signal&&signal.aborted)throw e;
       var em=(e&&e.message)||String(e);
@@ -4794,19 +4827,71 @@ function mkvPrep(f,prog,hasExtAud){
       pp.frames=frames;
       if(!remux)return pp;
       var vt=vid,vf=frames[vid.num];
-      var conv=pp.hevc&&$('aConv')&&$('aConv').checked&&MKV.transcodeToAvc?MKV.canTranscode(vid):Promise.resolve(false);
-      return conv.then(function(ok){
-        if(!ok){if(pp.hevc&&$('aConv')&&$('aConv').checked)pp.convMsg='⚠ este navegador não conseguiu converter o H.265 (use o Converter para H264.bat)';return}
-        var t0=Date.now();
-        return MKV.transcodeToAvc(f,vid,vf,function(p){var el=(Date.now()-t0)/1000,left=p>0.02?el/p-el:0;prog('Convertendo H.265 → H.264 no seu PC… '+Math.round(p*100)+'%'+(left?' · falta ~'+(left>90?Math.round(left/60)+' min':Math.round(left)+' s'):''),p)},function(){return false})
-          .then(function(r){vt=r.track;vf=r.frames;pp.hevc=false;pp.converted=true})
-          .catch(function(e){console.warn('transcode',e);pp.convMsg='⚠ não deu pra converter ('+(e.message||e)+'), enviei como H.265'});
-      }).then(function(){
-        try{
-          var blob=MKV.videoToMp4(f,vt,vf,mainA,mainA?frames[mainA.num]:null);
-          pp.mp4=new File([blob],f.name.replace(/\.[^.]+$/,'')+'.mp4',{type:'video/mp4'});
-        }catch(e){console.warn('remux',e)}
-        return pp;
+      var logUp=function(h){if($('aUpL'))$('aUpL').insertAdjacentHTML('beforeend',h)};
+      var fDur=mkvFramesDur(vf);
+      var probeDur=Number(info.dur||info.duration||0);
+      if(probeDur>86400*100)probeDur/=1e6;else if(probeDur>86400)probeDur/=1000;
+      return mediaDur(f,'video').then(function(vDur){
+        var origDur=Math.max(vDur||0,probeDur||0,fDur||0);
+        var conv=pp.hevc&&$('aConv')&&$('aConv').checked&&MKV.transcodeToAvc?MKV.canTranscode(vid):Promise.resolve(false);
+        return conv.then(function(ok){
+          if(!ok){if(pp.hevc&&$('aConv')&&$('aConv').checked)pp.convMsg='⚠ este navegador não conseguiu converter o H.265 (use o Converter para H264.bat)';return}
+          var t0=Date.now();
+          return MKV.transcodeToAvc(f,vid,vf,function(p){var el=(Date.now()-t0)/1000,left=p>0.02?el/p-el:0;prog('Convertendo H.265 → H.264 no seu PC… '+Math.round(p*100)+'%'+(left?' · falta ~'+(left>90?Math.round(left/60)+' min':Math.round(left)+' s'):''),p)},function(){return false})
+            .then(function(r){
+              var cDur=mkvFramesDur(r&&r.frames);
+              if(origDur>60&&cDur>0&&cDur<origDur*0.85){
+                pp.convMsg='⚠ conversão H.265 cortou em '+fmt(cDur)+' (mantive o vídeo inteiro)';
+                logUp('<div style="color:var(--bad,#ff8a8a)">⚠ Conversão H.265 ficou incompleta ('+fmt(cDur)+' de '+fmt(origDur)+'); descartada.</div>');
+                return;
+              }
+              vt=r.track;vf=r.frames;pp.hevc=false;pp.converted=true;
+            })
+            .catch(function(e){console.warn('transcode',e);pp.convMsg='⚠ não deu pra converter ('+(e.message||e)+'), enviei como H.265'});
+        }).then(function(){
+          try{
+            var blob=MKV.videoToMp4(f,vt,vf,mainA,mainA?frames[mainA.num]:null);
+            pp.mp4=new File([blob],f.name.replace(/\.[^.]+$/,'')+'.mp4',{type:'video/mp4'});
+          }catch(e){console.warn('remux',e);pp.mp4=null}
+          if(!pp.mp4)return pp;
+          return mediaDur(pp.mp4,'video').then(function(mp4Dur){
+            var cortou=(!mp4Dur)||(origDur>60&&mp4Dur<origDur*0.85)||(!pp.converted&&f.size>5*1048576&&pp.mp4.size<f.size*0.15);
+            if(!cortou){
+              logUp('<div>✓ Vídeo .mp4 pronto ('+(pp.mp4.size/1048576).toFixed(0)+' MB · '+fmt(mp4Dur)+')</div>');
+              return pp;
+            }
+            console.warn('remux mkv.js cortado:',mp4Dur,'vs orig:',origDur,'size:',pp.mp4.size,'vs',f.size);
+            logUp('<div style="color:var(--bad,#ff8a8a)">⚠ Remux rápido ficou cortado ('+(mp4Dur?fmt(mp4Dur):'inválido')+(origDur?' de '+fmt(origDur):'')+') — tentando remux alternativo…</div>');
+            pp.mp4=null;
+            if(pp.converted){pp.converted=false;pp.hevc=!!(vid&&/HEVC/.test(vid.codec))}
+            if(pp.hevc)return pp;
+            prog('Remuxando o vídeo inteiro para .mp4 (alternativo)…',null);
+            return loadMediabunny().then(function(MB){
+              var inp=new MB.Input({formats:MB.ALL_FORMATS,source:new MB.BlobSource(f)});
+              var outp=new MB.Output({format:new MB.Mp4OutputFormat({fastStart:'in-memory'}),target:new MB.BufferTarget()});
+              return MB.Conversion.init({input:inp,output:outp,audio:hasExtAud?{discard:true}:undefined}).then(function(cv){
+                if(!cv.isValid)throw new Error('remux alternativo inválido');
+                return cv.execute().then(function(){
+                  try{if(inp.dispose)inp.dispose()}catch(_){}
+                  var buf=outp.target&&outp.target.buffer;
+                  if(!buf||buf.byteLength<1024)throw new Error('remux vazio');
+                  var cand=new File([buf],f.name.replace(/\.[^.]+$/,'')+'.mp4',{type:'video/mp4'});
+                  return mediaDur(cand,'video').then(function(cDur){
+                    if(!cDur||(origDur>60&&cDur<origDur*0.85))throw new Error('remux alternativo também ficou com '+fmt(cDur));
+                    pp.mp4=cand;
+                    logUp('<div>✓ Remux alternativo OK ('+(cand.size/1048576).toFixed(0)+' MB · '+fmt(cDur)+')</div>');
+                    return pp;
+                  });
+                });
+              });
+            }).catch(function(err){
+              console.warn('remux alternativo falhou:',err);
+              logUp('<div>ℹ Mantive o arquivo original completo ('+(f.size/1048576).toFixed(0)+' MB'+(origDur?' · '+fmt(origDur):'')+') com os áudios convertidos separados.</div>');
+              pp.mp4=null;
+              return pp;
+            });
+          });
+        });
       });
     });
   });
